@@ -190,15 +190,9 @@ func TestCellRoundTrip(t *testing.T) {
 	}
 }
 
-// The tacklebox pin must equal tuna-os/iso-builder native/go.mod's: the engine
+// The tacklebox pin must equal ../iso-builder/native/go.mod's: the engine
 // shipped with the Media Writer is the one the website and the Fyne app use.
-// That file lives in another repository; CI checks it out and sets
-// ISO_BUILDER_DIR (helper.yml).
 func TestTackleboxPinMatchesNative(t *testing.T) {
-	dir := os.Getenv("ISO_BUILDER_DIR")
-	if dir == "" {
-		t.Skip("ISO_BUILDER_DIR is not set; helper.yml sets it to an iso-builder checkout")
-	}
 	pin := func(path string) string {
 		b, err := os.ReadFile(path)
 		if err != nil {
@@ -215,7 +209,7 @@ func TestTackleboxPinMatchesNative(t *testing.T) {
 		t.Fatalf("no tacklebox requirement in %s", path)
 		return ""
 	}
-	helper, native := pin("../../go.mod"), pin(filepath.Join(dir, "native", "go.mod"))
+	helper, native := pin("../../go.mod"), pin("../../../iso-builder/native/go.mod")
 	if helper != native {
 		t.Fatalf("helper pins tacklebox %s, iso-builder native/ pins %s", helper, native)
 	}

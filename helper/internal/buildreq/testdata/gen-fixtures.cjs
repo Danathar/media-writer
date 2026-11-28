@@ -2,17 +2,14 @@
 // app/public/app.js buildRequestFromForm produces when the guided picker
 // selects each target below, computed by running the real app.js functions in
 // a VM against the catalog copies embedded in the helper. Run via
-// `ISO_BUILDER_DIR=<iso-builder checkout> go generate ./...` in helper/
-// (internal/catalog/catalog.go), never by hand-editing output.
+// `go generate ./...` in helper/ (internal/catalog/catalog.go), never by
+// hand-editing output.
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-if (!process.env.ISO_BUILDER_DIR) {
-  throw new Error('ISO_BUILDER_DIR must name a tuna-os/iso-builder checkout');
-}
-const pub = path.join(process.env.ISO_BUILDER_DIR, 'app/public');
+const pub = path.join(__dirname, '../../../../iso-builder/app/public');
 const embedded = path.join(__dirname, '../../catalog/embedded');
 const TARGETS = [
   'skipjack:gnome:linux/amd64', // browser-qualified

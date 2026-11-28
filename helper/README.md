@@ -26,9 +26,9 @@ Every app bundles **two** executables side by side:
   `catalog`, `build`, `drives`, `write`; see [`PROTOCOL.md`](PROTOCOL.md)).
 - `tunaos-media-engine[.exe]` — tacklebox's own `cmd/purebuild`, built from
   the tacklebox version pinned in [`go.mod`](go.mod), which must equal
-  tuna-os/iso-builder `native/go.mod`'s pin (a test enforces it when
-  `ISO_BUILDER_DIR` names an iso-builder checkout). The helper finds it next
-  to its own executable (override: `TUNAOS_MEDIA_ENGINE`).
+  [`../iso-builder/native/go.mod`](../iso-builder/native/go.mod)'s pin (a test
+  enforces it). The helper finds it next to its own executable (override:
+  `TUNAOS_MEDIA_ENGINE`).
 
 ```bash
 cd helper
@@ -85,8 +85,8 @@ darwin/amd64, windows/amd64, linux/amd64 and linux/arm64 as
 - **Catalog.** Fetched from `--base-url` (default `https://iso.tunaos.org`);
   if that fails, the copy embedded at build time is used and a `log` warn
   says so. Refresh the embedded copy and the parity fixtures with
-  `ISO_BUILDER_DIR=<iso-builder checkout> go generate ./...` in `helper/`
-  (needs Node); CI warns when they lag iso-builder's `app/public`.
+  `go generate ./...` in `helper/` (needs Node); CI warns when they lag
+  `../iso-builder/app/public`.
 - **Free space.** Checked before anything is downloaded. Model (see
   `internal/engine/space.go`): unpacked tree ≈ 3.0 × compressed size;
   scratch needs tree + compressed + 1 GiB, the ISO tree + compressed +

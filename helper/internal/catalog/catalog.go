@@ -17,11 +17,11 @@ import (
 	"time"
 )
 
-// Refresh the embedded fallback copies from iso-builder's app/public, then
+// Refresh the embedded fallback copies from ../iso-builder/app/public, then
 // regenerate the BuildRequest parity fixtures from app.js against those exact
 // copies (order matters: the fixtures must be computed from the documents
-// embedded here). ISO_BUILDER_DIR names a tuna-os/iso-builder checkout.
-//go:generate go run ./gen ${ISO_BUILDER_DIR}/app/public embedded
+// embedded here).
+//go:generate go run ./gen ../../../iso-builder/app/public embedded
 //go:generate node ../buildreq/testdata/gen-fixtures.cjs
 
 //go:embed embedded/catalog-snapshot.json embedded/builder-config.json embedded/guided-catalog.json

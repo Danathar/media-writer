@@ -17,11 +17,18 @@ on:
   pull_request:
     paths:
       - helper/**
+      # safedrives (go.mod replace), the tacklebox pin to match, the catalog source
+      - iso-builder/safedrives/**
+      - iso-builder/native/go.mod
+      - iso-builder/app/public/**
       - .github/workflows/helper.yml
   push:
     branches: [main]
     paths:
       - helper/**
+      - iso-builder/safedrives/**
+      - iso-builder/native/go.mod
+      - iso-builder/app/public/**
       - .github/workflows/helper.yml
   workflow_dispatch:
     inputs:
@@ -51,21 +58,9 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
-    # iso-builder's native/go.mod (TestTackleboxPinMatchesNative) and
-    # app/public (go generate ./internal/catalog) live in that repo, checked
-    # out beside this one.
-    env:
-      ISO_BUILDER_DIR: ${{ github.workspace }}/iso-builder
     steps:
       - uses: actions/checkout@v7.0.1
         with:
-          persist-credentials: false
-
-      - uses: actions/checkout@v7.0.1
-        with:
-          repository: tuna-os/iso-builder
-          ref: main
-          path: iso-builder
           persist-credentials: false
 
       - uses: actions/setup-go@v7.1.0
@@ -91,14 +86,14 @@ jobs:
         run: go test -race -count=1 -tags testdevices ./...
 
       # The embedded catalog is the offline fallback; it should track
-      # iso-builder's app/public. Stale is not wrong (the build verifies pinned digests),
+      # ../iso-builder/app/public. Stale is not wrong (the build verifies pinned digests),
       # so this warns instead of failing.
       - name: embedded catalog freshness
         if: runner.os == 'Linux'
         run: |
           go generate ./internal/catalog
           if ! git diff --quiet -- . ; then
-            echo "::warning::helper embedded catalog or parity fixtures are stale; run 'ISO_BUILDER_DIR=<iso-builder checkout> go generate ./...' in helper"
+            echo "::warning::helper embedded catalog or parity fixtures are stale; run 'go generate ./...' in helper"
             git diff --stat -- .
           fi
 
