@@ -265,7 +265,9 @@ class KnownFlakeSignature(unittest.TestCase):
                 self.assertFalse(self.matches(log))
 
     def test_workflow_retries_once_and_only_on_the_signature(self):
-        workflow = (ROOT / ".github/workflows/e2e-tests.yml").read_text()
+        workflow = (
+            ROOT.parent / ".github/workflows/bootc-migrate-e2e-tests.yml"
+        ).read_text()
         step = workflow[workflow.index("- name: Run E2E test suite") :]
         step = step[: step.index("\n      - name:", 1)]
         self.assertEqual(step.count("./tests/run-e2e.sh"), 2)

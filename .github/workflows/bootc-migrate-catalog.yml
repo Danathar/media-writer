@@ -4,12 +4,12 @@ on:
   push:
     branches: [main]
     paths:
-      - catalog/**
-      - .github/workflows/catalog.yml
+      - bootc-migrate/catalog/**
+      - .github/workflows/bootc-migrate-catalog.yml
   pull_request:
     paths:
-      - catalog/**
-      - .github/workflows/catalog.yml
+      - bootc-migrate/catalog/**
+      - .github/workflows/bootc-migrate-catalog.yml
   workflow_dispatch: {}
   schedule:
     - cron: '17 3 * * *'
@@ -18,8 +18,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: image-catalog-feed
+  group: bootc-migrate-catalog-feed
   cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: bootc-migrate
 
 jobs:
   compose:
@@ -39,7 +43,7 @@ jobs:
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: catalog-feed
-          path: public/*.json
+          path: bootc-migrate/public/*.json
 
   publish:
     if: github.ref == 'refs/heads/main'
@@ -48,29 +52,34 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7.0.1  # zizmor: ignore[artipacked] a later step pushes the catalog-feed branch with these credentials
+      - uses: actions/checkout@v7.0.1  # zizmor: ignore[artipacked] a later step pushes the bootc-migrate-catalog-feed branch with these credentials
         with:
           fetch-depth: 0
       - uses: actions/download-artifact@v8.0.2
         with:
           name: catalog-feed
           path: catalog-output
+      # The feed branch holds only images.json and apps.json at its root (the
+      # migrator fetches raw.githubusercontent.com/<repo>/bootc-migrate-catalog-feed/
+      # images.json), so this step works on the whole checkout, not bootc-migrate/.
       - name: Publish stable raw JSON feed
+        working-directory: .
         run: |
           set -euo pipefail
+          branch=bootc-migrate-catalog-feed
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if git ls-remote --exit-code --heads origin catalog-feed >/dev/null; then
-            git fetch origin catalog-feed
-            git checkout -B catalog-feed origin/catalog-feed
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            git fetch origin "$branch"
+            git checkout -B "$branch" "origin/$branch"
           else
-            git checkout --orphan catalog-feed
-            git rm -rf .
+            git checkout --orphan "$branch"
+            git rm -rfq .
           fi
           cp catalog-output/images.json images.json
           cp catalog-output/apps.json apps.json
           git add images.json apps.json
           if ! git diff --cached --quiet; then
             git commit -m "catalog: Refresh published feeds"
-            git push origin catalog-feed
+            git push origin "$branch"
           fi

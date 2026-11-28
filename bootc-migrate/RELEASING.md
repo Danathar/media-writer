@@ -1,13 +1,14 @@
 # Releasing
 
 The release contract this project had been missing (#171). Releases are cut
-automatically by `release.yml` — there is no tag to push — so read this before
+automatically by `bootc-migrate-release.yml` (in the monorepo's root
+`.github/workflows/`) — there is no tag to push — so read this before
 bumping the version, because that bump *is* the release. The checklist is the
 contract, not ceremony.
 
 ## What ships
 
-`release.yml` packages both workspace binaries. `bootc-migrate` is the stable
+`bootc-migrate-release.yml` packages both workspace binaries. `bootc-migrate` is the stable
 OSTree → ComposeFS migrator covered end to end by the E2E matrix. `bootc-rebase`
 is included for package-host and backend re-base testing, but remains
 experimental: `ROADMAP.md`'s "Unvalidated paths" table lists the routes that
@@ -35,12 +36,19 @@ automation produced.
 Keep them in step from now on:
 
 - `Cargo.toml`'s workspace `version` is the source of truth — literally, now:
-  it is the value `release.yml` reads to decide whether to release.
+  it is the value `bootc-migrate-release.yml` reads to decide whether to release.
 - Every `CHANGELOG.md` section must correspond to a tag that exists. If work
   lands but is not released, it belongs under `[Unreleased]` — not under a
   version heading with a date.
-- The tag is `v<version>`, matching Cargo exactly. Nothing constructs it by
-  hand, so the two cannot drift.
+- The tag is `bootc-migrate-v<version>`, matching Cargo exactly. Nothing
+  constructs it by hand, so the two cannot drift. The prefix exists because
+  `tuna-os/media-writer` also tags wootc (`v*`) and TunaOS Media Writer
+  (`media-writer-v*`). Releases cut before the move into the monorepo are the
+  `v<version>` tags of `tuna-os/bootc-migrate`.
+- These releases are never marked `latest`: `releases/latest` in
+  `tuna-os/media-writer` belongs to TunaOS Media Writer. Link a release by its
+  tag, `releases/download/bootc-migrate-v<version>/<asset>`. The container
+  image keeps `ghcr.io/tuna-os/bootc-migrate:v<version>` and `:latest`.
 
 ## Cutting it
 
@@ -55,8 +63,8 @@ merging it to `main` is what cuts the release:
 +version = "0.7.0"
 ```
 
-On every push to `main`, `release.yml`'s `resolve` job reads that version and
-asks whether `v<version>` is already tagged. If it is, the run stops there and
+On every push to `main`, `bootc-migrate-release.yml`'s `resolve` job reads that version and
+asks whether `bootc-migrate-v<version>` is already tagged. If it is, the run stops there and
 costs seconds. If it is not, the same run builds all three targets, creates the
 GitHub Release — which creates the tag — and pushes the container image.
 
@@ -78,12 +86,12 @@ cannot be added afterwards. `gh release create` creates the tag itself and runs
 only after all three builds succeed, so a failed build leaves no orphan tag to
 clean up — re-running the job is the whole recovery.
 
-Pushing a `v*` tag by hand still works and is the escape hatch for releasing
+Pushing a `bootc-migrate-v*` tag by hand still works and is the escape hatch for releasing
 a commit that is not the head of `main`.
 
 ### What gates a release
 
-Nothing in `release.yml`. The gate is `required-checks` in `ci.yml` — the
+Nothing in `bootc-migrate-release.yml`. The gate is `required-checks` in `bootc-migrate-ci.yml` — the
 single context branch protection watches — and every other gate feeds into
 it, the `e2e` job included. No pull request reaches `main` without CI *and*
 its round-robin slice of the gating E2E cells green on its head commit; the
@@ -102,7 +110,7 @@ Two consequences worth knowing:
   the one respect in which this is weaker than a human tagging a commit whose
   own E2E run they had watched go green.
 
-`release.yml` deliberately does not re-check CI or E2E itself. A second gate
+`bootc-migrate-release.yml` deliberately does not re-check CI or E2E itself. A second gate
 would have to wait for the same multi-hour matrix the `e2e` job already runs
 (see #235), occupying a runner for hours per release and giving releases a new
 way to fail that has nothing to do with releasing.

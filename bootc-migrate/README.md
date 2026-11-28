@@ -1,7 +1,7 @@
 # bootc-migrate
 
-[![CI](https://github.com/tuna-os/bootc-migrate/actions/workflows/ci.yml/badge.svg)](https://github.com/tuna-os/bootc-migrate/actions/workflows/ci.yml)
-[![E2E](https://github.com/tuna-os/bootc-migrate/actions/workflows/e2e-tests.yml/badge.svg?branch=main)](https://github.com/tuna-os/bootc-migrate/actions/workflows/e2e-tests.yml?query=branch%3Amain)
+[![CI](https://github.com/tuna-os/media-writer/actions/workflows/bootc-migrate-ci.yml/badge.svg)](https://github.com/tuna-os/media-writer/actions/workflows/bootc-migrate-ci.yml)
+[![E2E](https://github.com/tuna-os/media-writer/actions/workflows/bootc-migrate-e2e-tests.yml/badge.svg?branch=main)](https://github.com/tuna-os/media-writer/actions/workflows/bootc-migrate-e2e-tests.yml?query=branch%3Amain)
 
 In-place conversion tool for an OSTree-backend bootc system (for example,
 Bluefin) to a ComposeFS-backend bootc system (for example, Dakota). It keeps
@@ -37,15 +37,28 @@ glibc systems, or `aarch64-unknown-linux-musl` on arm64 musl systems such as
 postmarketOS and Alpine:
 
 > **Release-naming note.** The project changed its repository name from
-> `bootc-migrate-composefs` to `bootc-migrate` after v0.2.0. `release.yml`
-> publishes under the new name, so from **v0.6.0** the tarball, binary, and
+> `bootc-migrate-composefs` to `bootc-migrate` after v0.2.0. The release
+> workflow publishes under the new name, so from **v0.6.0** the tarball, binary, and
 > container image are all `bootc-migrate`. The commands below reflect that.
 > To install the older v0.2.0 artifacts, substitute `bootc-migrate-composefs`
 > in the paths.
 
+> **Where releases live.** The
+> [`tuna-os/media-writer`](https://github.com/tuna-os/media-writer) monorepo
+> holds bootc-migrate in `bootc-migrate/`. Its tags for this tool are
+> `bootc-migrate-v<version>` (for example
+> `releases/download/bootc-migrate-v0.7.0/<asset>`). Its `releases/latest`
+> is the Media Writer, not this tool, so the commands below look up the newest
+> `bootc-migrate-v*` tag. `gh release list -R tuna-os/media-writer | grep
+> bootc-migrate-v` lists them all. `tuna-os/bootc-migrate` keeps the releases
+> up to v0.6.0 under plain `v*` tags, for example
+> `https://github.com/tuna-os/bootc-migrate/releases/download/v0.6.0/bootc-migrate-x86_64-unknown-linux-gnu.tar.gz`.
+
 ```bash
+tag=$(curl -fsSL 'https://api.github.com/repos/tuna-os/media-writer/releases?per_page=100' \
+  | grep -o '"tag_name": *"bootc-migrate-v[^"]*"' | head -n1 | cut -d'"' -f4)
 curl -fsSL -o bmc.tar.gz \
-  https://github.com/tuna-os/bootc-migrate/releases/latest/download/bootc-migrate-x86_64-unknown-linux-gnu.tar.gz
+  "https://github.com/tuna-os/media-writer/releases/download/${tag}/bootc-migrate-x86_64-unknown-linux-gnu.tar.gz"
 tar xzf bmc.tar.gz
 sudo install -m755 bootc-migrate /usr/local/bin/bootc-migrate
 sudo install -m755 bootc-rebase /usr/local/bin/bootc-rebase
@@ -72,8 +85,8 @@ sudo install -m755 bootc-migrate /usr/local/bin/bootc-migrate
 <details><summary>…or build from source (needs Rust)</summary>
 
 ```bash
-git clone https://github.com/tuna-os/bootc-migrate
-cd bootc-migrate
+git clone https://github.com/tuna-os/media-writer
+cd media-writer/bootc-migrate
 cargo build --release
 sudo install -m755 target/release/bootc-migrate /usr/local/bin/
 ```
@@ -121,7 +134,8 @@ partition**, the tool handles those automatically — see
 > **Status: CI-validated, released, and tested on real hardware.**
 > Each push to `main` runs a round-robin slice of the gating E2E cells.
 > The nightly run does all cells in `.github/e2e-scenarios.yml`.
-> Prebuilt binaries are on the [Releases](https://github.com/tuna-os/bootc-migrate/releases) page.
+> Prebuilt binaries are on the [Releases](https://github.com/tuna-os/media-writer/releases?q=bootc-migrate-v&expanded=true) page
+> (`bootc-migrate-v*` tags; v0.6.0 and older are in [`tuna-os/bootc-migrate`](https://github.com/tuna-os/bootc-migrate/releases)).
 
 ## Interactive wizard (TUI)
 

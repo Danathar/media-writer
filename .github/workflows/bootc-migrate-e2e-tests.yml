@@ -3,12 +3,12 @@ name: E2E Migration Tests
 permissions:
   contents: read
 
-# Pull requests and pushes to main reach this workflow through ci.yml, which
-# calls it (workflow_call) so `required-checks` can depend on the matrix
-# directly instead of a runner sitting in a polling loop for hours. Those
-# calls keep a round-robin baseline and add the TUI cell for TUI changes.
-# The nightly runs alternate cells (every cell every other night); manual runs
-# use every cell. See .github/e2e-scenarios.yml.
+# Pull requests and pushes to main reach this workflow through
+# bootc-migrate-ci.yml, which calls it (workflow_call) so `required-checks` can
+# depend on the matrix directly instead of a runner sitting in a polling loop
+# for hours. Those calls keep a round-robin baseline and add the TUI cell for
+# TUI changes. The nightly runs alternate cells (every cell every other night);
+# manual runs use every cell. See bootc-migrate/.github/e2e-scenarios.yml.
 on:
   workflow_call: {}
   workflow_dispatch: {}
@@ -18,8 +18,12 @@ on:
 # Cancel superseded runs on the same ref so PR pushes don't queue up redundant
 # jobs. The event name keeps a push to main from cancelling the nightly run.
 concurrency:
-  group: e2e-${{ github.event_name }}-${{ github.ref }}
+  group: bootc-migrate-e2e-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: bootc-migrate
 
 # The scenarios boot full VMs via QEMU and need hardware KVM acceleration.
 # GitHub-hosted Linux runners DO expose /dev/kvm (proven 2026-08-27 by the
@@ -64,8 +68,8 @@ jobs:
           # Exact PR/push ranges can span multiple commits.
           fetch-depth: 0
           sparse-checkout: |
-            .github/e2e-scenarios.yml
-            scripts/select_e2e.py
+            bootc-migrate/.github/e2e-scenarios.yml
+            bootc-migrate/scripts/select_e2e.py
           sparse-checkout-cone-mode: false
       - name: Pick scenarios
         id: pick
@@ -183,6 +187,8 @@ jobs:
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2.9.3
+        with:
+          workspaces: bootc-migrate
 
       - name: Build migration binary
         run: cargo build --release && cargo test --release
@@ -260,7 +266,7 @@ jobs:
         run: df -h /
 
       # The tui-migrate cell records both interactive flows as asciicast
-      # v2 and saves a per-screen text screenshot (see e2e-single.yml's
+      # v2 and saves a per-screen text screenshot (see bootc-migrate-e2e-single.yml's
       # twin steps for details). Rendered GIF timelapse + raw casts +
       # screenshots are published on every run of that cell, pass or fail.
       - name: Render TUI timelapse GIFs
@@ -287,11 +293,11 @@ jobs:
         with:
           name: tui-walkthrough-${{ strategy.job-index }}
           path: |
-            tui-migrate.cast
-            tui-drift.cast
-            tui-migrate.gif
-            tui-drift.gif
-            tui-snapshots/
+            bootc-migrate/tui-migrate.cast
+            bootc-migrate/tui-drift.cast
+            bootc-migrate/tui-migrate.gif
+            bootc-migrate/tui-drift.gif
+            bootc-migrate/tui-snapshots/
           if-no-files-found: warn
           retention-days: 14
 
@@ -331,8 +337,8 @@ jobs:
         with:
           name: e2e-logs-${{ strategy.job-index }}
           path: |
-            e2e-run.log
-            qemu.log
-            ovmf_vars.fd
+            bootc-migrate/e2e-run.log
+            bootc-migrate/qemu.log
+            bootc-migrate/ovmf_vars.fd
           if-no-files-found: warn
           retention-days: 7

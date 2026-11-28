@@ -51,14 +51,19 @@ modules:
       - type: dir
         path: ../helper
         dest: helper
+      # helper/go.mod replaces github.com/tuna-os/iso-builder/safedrives
+      # with ../iso-builder/safedrives; stage it at that relative path.
+      - type: dir
+        path: ../iso-builder/safedrives
+        dest: iso-builder/safedrives
 
-  # bootc-rebase (tuna-os/bootc-migrate) for "Move this computer to TunaOS".
-  # It runs on the host (flatpak-spawn --host pkexec <app-path>/libexec/
-  # bootc-rebase), not on this runtime, so it is a static musl binary with
-  # vendored OpenSSL, as upstream builds its musl release. No upstream
-  # release ships bootc-rebase yet (v0.6.0 has only bootc-migrate, which has
-  # no scan/rebase), so it is built from a pinned commit with a pinned Rust
-  # toolchain and musl. Crate downloads need the network at build time.
+  # bootc-rebase (bootc-migrate/ in this repository) for "Move this computer
+  # to TunaOS". It runs on the host (flatpak-spawn --host pkexec <app-path>/
+  # libexec/bootc-rebase), not on this runtime, so it is a static musl binary
+  # with vendored OpenSSL, as the bootc-migrate musl release is. It is built
+  # from the in-repo tree, so the app ships the bootc-rebase of its own
+  # commit, with a pinned Rust toolchain and musl. Crate downloads need the
+  # network at build time.
   - name: bootc-rebase
     buildsystem: simple
     build-options:
@@ -91,10 +96,11 @@ modules:
         fi
         install -Dm755 "target/$target/release/bootc-rebase" /app/libexec/bootc-rebase
     sources:
-      - type: archive
-        url: https://github.com/tuna-os/bootc-migrate/archive/9803b28f95062efd7db0e10976f0d43e67f33ff4.tar.gz
-        sha256: 82af047a4acaba8dde97d62ce1ef8ce82f80d7ad6b636a4d7223795076074e4c
+      - type: dir
+        path: ../bootc-migrate
         dest: src
+        # A local cargo build's output; the build makes its own.
+        skip: [target]
       - type: archive
         url: https://musl.libc.org/releases/musl-1.2.6.tar.gz
         sha256: d585fd3b613c66151fc3249e8ed44f77020cb5e6c1e635a616d3f9f82460512a

@@ -16,7 +16,7 @@ SCRIPT = ROOT / "scripts/select_e2e.py"
 SPEC = importlib.util.spec_from_file_location("select_e2e", SCRIPT)
 selector = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(selector)
-TUI_PATH = "crates/bootc-migrate/src/tui/mod.rs"
+TUI_PATH = "bootc-migrate/crates/bootc-migrate/src/tui/mod.rs"
 SCENARIOS = [
     {"name": "btrfs", "disk_size": "40G"},
     {"name": "exploratory", "allow_failure": True},
@@ -53,13 +53,14 @@ class SelectionTests(unittest.TestCase):
     def test_path_scope(self):
         cases = [(path, True) for path in sorted(selector.TUI_PATHS)] + [
             (TUI_PATH, True),
-            ("crates/bootc-migrate/src/tui/nested/new.rs", True),
-            ("crates/bootc-migrate/src/tui/new\n name.rs", True),
-            ("crates/bootc-migrate/src/tui_other/mod.rs", False),
-            ("crates/bootc-migrate-core/src/migration/boot.rs", False),
-            ("docs/testing.md", False),
-            ("Cargo.lock.backup", False),
-            ("tests/tui-e2e-driver.py.bak", False),
+            ("bootc-migrate/crates/bootc-migrate/src/tui/nested/new.rs", True),
+            ("bootc-migrate/crates/bootc-migrate/src/tui/new\n name.rs", True),
+            ("bootc-migrate/crates/bootc-migrate/src/tui_other/mod.rs", False),
+            ("bootc-migrate/crates/bootc-migrate-core/src/migration/boot.rs", False),
+            ("crates/bootc-migrate/src/tui/mod.rs", False),
+            ("bootc-migrate/docs/testing.md", False),
+            ("bootc-migrate/Cargo.lock.backup", False),
+            ("bootc-migrate/tests/tui-e2e-driver.py.bak", False),
         ]
         for path, expected in cases:
             with self.subTest(path=path):
@@ -233,7 +234,7 @@ class GitRangeTests(unittest.TestCase):
     def test_renames_deletions_and_nul_filenames(self):
         moved = "elsewhere/name with\nnewline.rs"
         self.git("mv", TUI_PATH, "removed.rs")
-        unusual_tui = "crates/bootc-migrate/src/tui/new\n file.rs"
+        unusual_tui = "bootc-migrate/crates/bootc-migrate/src/tui/new\n file.rs"
         self.write(unusual_tui, "new\n")
         self.write(moved, "rename into TUI next\n")
         first = self.commit()
@@ -250,11 +251,14 @@ class GitRangeTests(unittest.TestCase):
     def test_new_branch_reads_entire_tree(self):
         self.write("README.md", "last commit only touched docs\n")
         head = self.commit()
-        paths = selector.changed_paths(
-            "push", {"before": selector.ZERO_SHA, "after": head}, self.repo,
-        )
-        self.assertEqual(set(paths), {"README.md", TUI_PATH})
-        self.assertTrue(selector.affects_tui(paths))
+        # CI runs the planner from bootc-migrate/; paths stay root-relative.
+        for repo in (self.repo, self.repo / "bootc-migrate"):
+            with self.subTest(repo=repo):
+                paths = selector.changed_paths(
+                    "push", {"before": selector.ZERO_SHA, "after": head}, repo,
+                )
+                self.assertEqual(set(paths), {"README.md", TUI_PATH})
+                self.assertTrue(selector.affects_tui(paths))
 
     def test_missing_history_and_unrelated_pr_fail_closed(self):
         with self.assertRaises(subprocess.CalledProcessError):

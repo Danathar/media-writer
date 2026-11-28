@@ -15,6 +15,10 @@ on:
     - cron: '23 6 * * 1,4'
   workflow_dispatch: {}
 
+defaults:
+  run:
+    working-directory: bootc-migrate
+
 jobs:
   canary:
     runs-on: ubuntu-latest
@@ -35,14 +39,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          title="Upstream drift canary: cfs CLI generation changed"
-          body="The scheduled canary detected a cfs CLI generation drift against \`tests/canary-baseline.tsv\`:
+          title="bootc-migrate upstream drift canary: cfs CLI generation changed"
+          body="The scheduled canary detected a cfs CLI generation drift against \`bootc-migrate/tests/canary-baseline.tsv\`:
 
           \`\`\`
           $(grep -E '^(DRIFT|PROBE-FAILED|ok)' canary.log)
           \`\`\`
 
-          Consequences and fix paths: \`docs/cfs-cli-generations.md\`, issues #72 / #13.
+          Consequences and fix paths: \`bootc-migrate/docs/cfs-cli-generations.md\`, issues tuna-os/bootc-migrate#72 / tuna-os/bootc-migrate#13.
           If the **pinned legacy builder** (fedora-bootc pin) drifted, the delegation
           ladder is broken — that is a release blocker for the MVP.
 

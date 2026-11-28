@@ -17,7 +17,7 @@
 # `bootc-migrate` after the v0.2.0 release, and the published image and binary
 # still carry the old name until the next (post-rename) release.
 #
-# Built by CI (.github/workflows/release.yml) from the per-arch release
+# Built by CI (.github/workflows/bootc-migrate-release.yml) from the per-arch release
 # binaries — see ctx/linux/$TARGETARCH/ staged there before this build.
 # Digest-pinned (was implicit :latest) — Renovate updates the digest.
 FROM gcr.io/distroless/cc-debian12@sha256:e5d81ddde149641e2a9ba55be4545bc125c67de07508b03ba4c22e6eb0ded5aa

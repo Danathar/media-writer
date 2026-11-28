@@ -10,7 +10,7 @@ members = [
 version = "0.6.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/tuna-os/bootc-migrate"
+repository = "https://github.com/tuna-os/media-writer"
 rust-version = "1.88.0"
 
 [workspace.dependencies]

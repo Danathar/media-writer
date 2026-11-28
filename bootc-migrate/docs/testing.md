@@ -11,7 +11,7 @@ automates validation. This text complements `ROADMAP.md` and
 | Unit | Pure logic: parsers, planners, mergetc tables, routing, digest handling, probe classification | `just test` / CI `validate`, every push | seconds |
 | Feature-matrix | Same, with every cargo feature on (`composefs-native` is invisible to the default build) | `just test-all-features` (part of `just check`) | seconds |
 | Integration (host) | Real repositories on loopback filesystems, real podman probes of real images — no VM | developer machines + scheduled canary | minutes |
-| E2E (VM) | Full migrations in QEMU: partition → install → migrate → reboot → assert | e2e-tests.yml, called from ci.yml's `e2e` job: a round-robin slice of the gating cells per PR/push, alternate cells each night (every cell every other night) | ~30 min/cell |
+| E2E (VM) | Full migrations in QEMU: partition → install → migrate → reboot → assert | bootc-migrate-e2e-tests.yml, called from bootc-migrate-ci.yml's `e2e` job: a round-robin slice of the gating cells per PR/push, alternate cells each night (every cell every other night) | ~30 min/cell |
 
 Rules of thumb:
 
@@ -300,16 +300,16 @@ The nightly schedule runs alternate cells, so each cell runs every other night.
 | Budget | Value | Reason |
 |---|---|---|
 | Per-cell job timeout | 90 min | The tui-migrate cell measured 65 min end to end (image bake + migration + reboot + rollback + commit, driven through the wizard). |
-| `e2e` job (ci.yml) | — | No wait window: ci.yml calls e2e-tests.yml as a reusable workflow, so `required-checks` depends on the matrix result directly. The old `e2e-gate` polled for a separately triggered run and held a runner for up to five hours per PR. |
+| `e2e` job (bootc-migrate-ci.yml) | — | No wait window: bootc-migrate-ci.yml calls bootc-migrate-e2e-tests.yml as a reusable workflow, so `required-checks` depends on the matrix result directly. The old `e2e-gate` polled for a separately triggered run and held a runner for up to five hours per PR. |
 
 The `Enable KVM access` step checks `/dev/kvm` and warns if KVM is absent.
 
 ## Narrow dispatch
 
-`e2e-single.yml` runs a single matrix cell:
+`bootc-migrate-e2e-single.yml` runs a single matrix cell:
 
 ```bash
-gh workflow run e2e-single.yml -f filesystem=btrfs -f mode=composefs-migrate
+gh workflow run bootc-migrate-e2e-single.yml -R tuna-os/media-writer -f filesystem=btrfs -f mode=composefs-migrate
 ```
 
 This tests one scenario without the full matrix.
@@ -326,7 +326,7 @@ The summary contains the last phase banner, failed assertions, and log tails.
 
 ## Upstream drift canary
 
-`.github/workflows/upstream-drift-canary.yml` runs twice a week and on dispatch.
+`.github/workflows/bootc-migrate-upstream-drift-canary.yml` (monorepo root) runs twice a week and on dispatch.
 `tests/drift-canary.sh` probes every image in `tests/canary-baseline.tsv`.
 It checks the cfs CLI generation. Exit 1 means drift and creates or updates a
 canary issue. Exit 2 means that probe infrastructure failed. The next run tries
@@ -357,7 +357,7 @@ docs updated), update `canary-baseline.tsv` in the same PR that absorbs it.
   cancellation and a new run.
 - **Disk size is part of the test.** ENOSPC inside the guest can cause errors
   later in the run. See the probe asymmetry note in CONTEXT.md.
-  The cells explain their disk sizes in e2e-tests.yml.
+  The cells explain their disk sizes in bootc-migrate-e2e-tests.yml.
 - **Mount errors on new-gen hosts:** Phases 4/5 use podman fallbacks until
   PR #76 lands. Do not treat those expected mount errors as the failure signal.
 - **The LVM-on-LUKS cell has the least free space.** Its disk is 60G. It

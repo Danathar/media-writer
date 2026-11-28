@@ -8,11 +8,20 @@ unselectable if its tag disappears. Utah is listed as "Utah (pre-alpha)" with it
 `:testing` tag, the only tag it publishes.
 
 `python3 catalog/generate.py --probe` composes `images.json` using `skopeo`
-manifest checks. The `Published catalogs` workflow runs on source changes and
-daily, then publishes both JSON files to the `catalog-feed` branch:
+manifest checks. The `Published catalogs` workflow
+(`.github/workflows/bootc-migrate-catalog.yml` at the monorepo root) runs on
+source changes and daily, then publishes both JSON files to the
+`bootc-migrate-catalog-feed` branch of `tuna-os/media-writer`:
 
-- `images.json`: <https://raw.githubusercontent.com/tuna-os/bootc-migrate/catalog-feed/images.json>
-- `apps.json`: <https://raw.githubusercontent.com/tuna-os/bootc-migrate/catalog-feed/apps.json>
+- `images.json`: <https://raw.githubusercontent.com/tuna-os/media-writer/bootc-migrate-catalog-feed/images.json>
+- `apps.json`: <https://raw.githubusercontent.com/tuna-os/media-writer/bootc-migrate-catalog-feed/apps.json>
+
+Binaries released before the move into `tuna-os/media-writer` (v0.6.0 and
+older) fetch the old feed,
+`https://raw.githubusercontent.com/tuna-os/bootc-migrate/catalog-feed/images.json`.
+Nothing publishes to it any more, so they keep reading that frozen copy while
+GitHub serves it, and fall back to their cached copy and then their packaged
+snapshot once it is gone. Upgrading the binary moves them to the live feed.
 
 The migrator fetches the image feed at startup, caches the last valid copy, and
 uses the packaged JSON snapshot when the network is unavailable. The picker

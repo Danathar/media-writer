@@ -9,7 +9,7 @@ Its start page offers two modes:
   together with its sibling engine `tunaos-media-engine`.
 - **Move this computer to TunaOS**: re-bases a running bootc system onto a
   TunaOS image with `bootc-rebase` from
-  [tuna-os/bootc-migrate](https://github.com/tuna-os/bootc-migrate), run on the host.
+  [`../bootc-migrate/`](../bootc-migrate/), run on the host.
 
 ## Layout
 
@@ -154,19 +154,18 @@ flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakr
 The helper module downloads Go modules, so it builds with `--share=network`
 (fine for our own bundle; Flathub would need vendored sources).
 
-The `bootc-rebase` module builds tuna-os/bootc-migrate at a pinned commit
-(no release ships `bootc-rebase` yet: the v0.6.0 assets hold only
-`bootc-migrate`, which has no `scan`/`rebase`). It runs on the host, not on
-the GNOME runtime, so it is a fully static musl binary with vendored
-OpenSSL; the module pins Rust 1.100.1 (`rustc`, `cargo`, `rust-std` for the
-GNU and musl targets) and musl 1.2.6 by URL and sha256, and fails the build
-if the result has a dynamic loader. Crates download with `--share=network`.
-To move the pin: update the source archive URL and sha256 together (`curl
--sL <url> | sha256sum`). When upstream publishes a release that contains a
-static `bootc-rebase`, replace the module with that release asset.
+The `bootc-rebase` module builds [`../bootc-migrate/`](../bootc-migrate/)
+from this repository (a `dir` source). Thus each bundle carries the
+`bootc-rebase` of its own commit, and no pin needs an update.
+The binary runs on the host, not on the GNOME runtime. It is a fully static
+musl binary with vendored OpenSSL. The module pins Rust 1.100.1 (`rustc`,
+`cargo`, `rust-std` for the GNU and musl targets) and musl 1.2.6 by URL and
+sha256. The build fails if the result has a dynamic loader.
+Crates download with `--share=network`.
 
 CI: [`.github/workflows/linux.yml`](../.github/workflows/linux.yml)
-(also triggered by `catalog/**`, for the embedded copy check)
+(also triggered by `catalog/**` for the embedded copy check, by
+`bootc-migrate/**` for `bootc-rebase`, and by `iso-builder/safedrives/**` for the helper)
 builds x86_64 and aarch64 bundles in `ghcr.io/flathub-infra/flatpak-github-actions:gnome-51`,
 then installs each bundle on a clean runner and runs, inside the sandbox, the
 helper (`version`, `drives`, `catalog`), the pytest suite against the

@@ -2,9 +2,9 @@
 #
 # Following the bootc/composefs-rs convention, nearly everything here runs
 # through `just` so it can be reproduced locally with a single command
-# (`just check`). The QEMU end-to-end matrix lives in e2e-tests.yml and is
-# called from the `e2e` job below.
-name: CI
+# (`just check`). The QEMU end-to-end matrix lives in bootc-migrate-e2e-tests.yml
+# and is called from the `e2e` job below.
+name: bootc-migrate CI
 
 permissions:
   contents: read
@@ -12,8 +12,10 @@ permissions:
 on:
   push:
     branches: [main]
+    paths: ['bootc-migrate/**', '.github/workflows/bootc-migrate-*.yml']
   pull_request:
     branches: [main]
+    paths: ['bootc-migrate/**', '.github/workflows/bootc-migrate-*.yml']
   workflow_dispatch: {}
 
 env:
@@ -22,6 +24,10 @@ env:
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: bootc-migrate
 
 jobs:
   # Linting, formatting, and unit tests — everything `just check` runs.
@@ -35,6 +41,8 @@ jobs:
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          workspaces: bootc-migrate
       - uses: extractions/setup-just@v4.0.0  # zizmor: ignore[unpinned-tools] installs the latest just release, as before; a pinned version would have no updater
       - name: Run checks (clippy, rustfmt, unit tests, shellcheck)
         run: just check
@@ -53,6 +61,8 @@ jobs:
         with:
           components: llvm-tools-preview
       - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          workspaces: bootc-migrate
       - uses: taiki-e/install-action@cargo-llvm-cov
       - name: Coverage with regression floor
         run: |
@@ -67,7 +77,8 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   # Workflow-file lint: catches broken expressions/needs/inputs in the CI
-  # definitions themselves before they bite at dispatch time.
+  # definitions themselves before they bite at dispatch time. Scoped to this
+  # tree's workflows; the root `Workflow lint` covers every workflow.
   actionlint:
     runs-on: ubuntu-26.04
     # Style-level shellcheck findings stay advisory, matching the repo's
@@ -90,7 +101,14 @@ jobs:
         # this pin does not change current lint behavior)
         uses: docker://rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
         with:
-          args: -color
+          args: >-
+            -color
+            .github/workflows/bootc-migrate-catalog.yml
+            .github/workflows/bootc-migrate-ci.yml
+            .github/workflows/bootc-migrate-e2e-single.yml
+            .github/workflows/bootc-migrate-e2e-tests.yml
+            .github/workflows/bootc-migrate-release.yml
+            .github/workflows/bootc-migrate-upstream-drift-canary.yml
 
   # Dependency advisory, license, and source policy (deny.toml).
   cargo-deny:
@@ -102,6 +120,7 @@ jobs:
       - uses: EmbarkStudios/cargo-deny-action@v2.1.2
         with:
           log-level: warn
+          manifest-path: bootc-migrate/Cargo.toml
           # `advisories` must be listed explicitly: `cargo deny check` runs
           # only the checks it is named, so omitting it skips the RustSec
           # database entirely and deny.toml's [advisories] section is never
@@ -140,4 +159,4 @@ jobs:
   e2e:
     needs: [validate]
     if: github.event_name != 'workflow_dispatch'
-    uses: $/.github/workflows/e2e-tests.yml
+    uses: $/.github/workflows/bootc-migrate-e2e-tests.yml

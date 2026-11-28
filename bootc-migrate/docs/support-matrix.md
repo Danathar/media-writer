@@ -2,7 +2,7 @@
 
 A re-base depends on six axes: **backend**, **bootloader**, **LUKS**,
 **UKI**, **package manager** and **DE**. This file records what the
-E2E matrix in [e2e-tests.yml](../.github/workflows/e2e-tests.yml) has proven
+E2E matrix in [bootc-migrate-e2e-tests.yml](../../.github/workflows/bootc-migrate-e2e-tests.yml) has proven
 about each axis — and refuses to record anything else.
 
 ## The evidence rule
@@ -19,7 +19,8 @@ Every status below carries its proof. There are exactly three statuses:
   This applies to docs, TUI copy and refusal messages. The honest word is
   "unknown", plus what would prove it.
 
-Reference runs used below (both `e2e-tests.yml`):
+Reference runs used below (both `e2e-tests.yml`, run in `tuna-os/bootc-migrate`
+before the move to `bootc-migrate-e2e-tests.yml` in `tuna-os/media-writer`):
 
 - `main` 33891928677 (2026-09-04): the last main run when we wrote this.
   It shows all gating cells green, except LVM-on-LUKS (red).

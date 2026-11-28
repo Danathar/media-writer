@@ -104,7 +104,7 @@ migrator's path byte-compatible.
 - `registry`, `mergetc`, `xattr`, `reflink`, `ostree`, `transaction`,
   `types::VerityDigest`.
 
-## E2E harness (`tests/run-e2e.sh` + `e2e-tests.yml`)
+## E2E harness (`tests/run-e2e.sh` + `bootc-migrate-e2e-tests.yml`)
 
 - Matrix **cells** = (base image, target image, `FILESYSTEM`, `DISK_SIZE`,
   `E2E_MODE`). Modes: `composefs-migrate` (default, the four MVP cells),

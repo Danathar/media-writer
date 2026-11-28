@@ -235,6 +235,14 @@ The binary embeds the git SHA at build time (`bootc-migrate --version`).
 
 ### Changed
 
+- Development moved into the `tuna-os/media-writer` monorepo
+  (`bootc-migrate/`). Releases are tagged `bootc-migrate-v<version>` there and
+  are never marked latest; asset names and the
+  `ghcr.io/tuna-os/bootc-migrate` image are unchanged. The image catalog feed
+  moved to
+  `https://raw.githubusercontent.com/tuna-os/media-writer/bootc-migrate-catalog-feed/images.json`;
+  older binaries keep the frozen `tuna-os/bootc-migrate` feed, then their
+  cached and packaged copies.
 - `mergetc` grew a merge policy (identity-DB precedence and per-path
   states); the default behaviour is unchanged.
 - `bootc-rebase`'s routing table marks every backend pair implemented;

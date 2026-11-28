@@ -9,8 +9,13 @@
 # A push to main whose version already has a tag does nothing but the cheap
 # `resolve` job, so ordinary merges cost seconds.
 #
-# Pushing a v* tag by hand still works and is the escape hatch for releasing
-# outside this flow.
+# Tags are `bootc-migrate-v<version>`: this monorepo also tags wootc (`v*`,
+# windows-release.yml) and the Media Writer (`media-writer-v*`,
+# release.yml), which owns `releases/latest`, so these releases are never
+# marked latest. The container image keeps its `v<version>` tags.
+#
+# Pushing a bootc-migrate-v* tag by hand still works and is the escape hatch
+# for releasing outside this flow.
 #
 # WHY THE TAG IS NOT PUSHED SEPARATELY
 #
@@ -26,12 +31,14 @@
 #     `gh release create` below carries every artifact at once, and it runs
 #     only after the builds have succeeded — `gh release create` creates the
 #     tag itself, so a failed build leaves no tag behind to clean up.
-name: Release
+name: bootc-migrate Release
 
 on:
   push:
     branches: ["main"]
-    tags: ["v*"]
+    # Path filters do not apply to tag pushes.
+    paths: ['bootc-migrate/**', '.github/workflows/bootc-migrate-*.yml']
+    tags: ["bootc-migrate-v*"]
   workflow_dispatch: {}
 
 permissions:
@@ -41,8 +48,12 @@ permissions:
 # decide to release the same version, and a half-finished release is worse
 # than a slow one.
 concurrency:
-  group: release
+  group: bootc-migrate-release
   cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: bootc-migrate
 
 env:
   CARGO_TERM_COLOR: always
@@ -54,6 +65,8 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.r.outputs.tag }}
+      version: ${{ steps.r.outputs.version }}
+      notes_start: ${{ steps.r.outputs.notes_start }}
       build: ${{ steps.r.outputs.build }}
       publish: ${{ steps.r.outputs.publish }}
     steps:
@@ -66,17 +79,30 @@ jobs:
         run: |
           set -euo pipefail
 
+          # The bootc-migrate release before $1, for --notes-start-tag: other
+          # products' tags must not bound the generated notes.
+          notes_start() {
+            local prev="" t
+            while read -r t; do
+              [[ "$t" == "$1" ]] && break
+              prev="$t"
+            done < <({ git tag -l 'bootc-migrate-v*'; echo "$1"; } | sort -uV)
+            echo "$prev"
+          }
+
           # A hand-pushed tag releases exactly what it names.
-          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            printf 'tag=%s\nbuild=true\npublish=true\n' "${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
-            echo "::notice::tag push — releasing ${GITHUB_REF_NAME}"
+          if [[ "${GITHUB_REF}" == refs/tags/bootc-migrate-v* ]]; then
+            tag="${GITHUB_REF_NAME}"
+            printf 'tag=%s\nversion=%s\nnotes_start=%s\nbuild=true\npublish=true\n' \
+              "$tag" "${tag#bootc-migrate-v}" "$(notes_start "$tag")" >> "$GITHUB_OUTPUT"
+            echo "::notice::tag push — releasing ${tag}"
             exit 0
           fi
 
           # Manual dispatch builds without releasing, so the Containerfile and
           # all architecture builds stay validated between releases.
           if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
-            printf 'tag=\nbuild=true\npublish=false\n' >> "$GITHUB_OUTPUT"
+            printf 'tag=\nversion=\nnotes_start=\nbuild=true\npublish=false\n' >> "$GITHUB_OUTPUT"
             echo "::notice::dispatch — building without releasing"
             exit 0
           fi
@@ -89,18 +115,19 @@ jobs:
           ' Cargo.toml)"
 
           if [[ -z "$version" ]]; then
-            echo "::error file=Cargo.toml::could not read version from [workspace.package]"
+            echo "::error file=bootc-migrate/Cargo.toml::could not read version from [workspace.package]"
             exit 1
           fi
 
-          tag="v${version}"
+          tag="bootc-migrate-v${version}"
           if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
-            printf 'tag=%s\nbuild=false\npublish=false\n' "$tag" >> "$GITHUB_OUTPUT"
+            printf 'tag=%s\nversion=%s\nnotes_start=\nbuild=false\npublish=false\n' "$tag" "$version" >> "$GITHUB_OUTPUT"
             echo "::notice::${tag} is already released — nothing to do"
             exit 0
           fi
 
-          printf 'tag=%s\nbuild=true\npublish=true\n' "$tag" >> "$GITHUB_OUTPUT"
+          printf 'tag=%s\nversion=%s\nnotes_start=%s\nbuild=true\npublish=true\n' \
+            "$tag" "$version" "$(notes_start "$tag")" >> "$GITHUB_OUTPUT"
           echo "::notice::version ${version} has no ${tag} tag — releasing it"
 
   build:
@@ -149,7 +176,7 @@ jobs:
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: dist-${{ matrix.target }}
-          path: dist/
+          path: bootc-migrate/dist/
 
   release:
     name: Publish release
@@ -163,21 +190,28 @@ jobs:
         with:
           pattern: dist-*
           merge-multiple: true
-          path: dist/
+          path: bootc-migrate/dist/
       - name: Create release with all assets (atomic — immutable-safe)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.resolve.outputs.tag }}
+          NOTES_START: ${{ needs.resolve.outputs.notes_start }}
         run: |
           set -euo pipefail
           ls -la dist/
+          notes=(--generate-notes)
+          if [[ -n "$NOTES_START" ]]; then
+            notes+=(--notes-start-tag "$NOTES_START")
+          fi
           # --target pins the tag gh creates to the commit that was built.
           # It is ignored when the tag already exists (the hand-pushed path).
+          # --latest=false: releases/latest belongs to the Media Writer.
           gh release create "$TAG" dist/* \
             --repo "${GITHUB_REPOSITORY}" \
             --title "$TAG" \
             --target "${GITHUB_SHA}" \
-            --generate-notes
+            --latest=false \
+            "${notes[@]}"
 
   container:
     name: Publish container image
@@ -195,7 +229,7 @@ jobs:
         with:
           pattern: dist-*
           merge-multiple: true
-          path: dist/
+          path: bootc-migrate/dist/
       - name: Stage per-arch binaries for the multi-platform build context
         run: |
           set -euo pipefail
@@ -214,10 +248,10 @@ jobs:
       - name: Build and push image
         uses: docker/build-push-action@v7.4.0
         with:
-          context: ctx
-          file: Containerfile
+          context: bootc-migrate/ctx
+          file: bootc-migrate/Containerfile
           platforms: linux/amd64,linux/arm64
           push: ${{ needs.resolve.outputs.publish == 'true' }}
           tags: |
-            ${{ env.IMAGE }}:${{ needs.resolve.outputs.tag || 'dev' }}
+            ${{ env.IMAGE }}:${{ needs.resolve.outputs.version && format('v{0}', needs.resolve.outputs.version) || 'dev' }}
             ${{ env.IMAGE }}:latest

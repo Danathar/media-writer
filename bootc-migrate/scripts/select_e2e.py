@@ -9,20 +9,22 @@ import sys
 from pathlib import Path
 
 FULL_EVENTS = {"schedule", "workflow_dispatch"}
-TUI_PREFIX = "crates/bootc-migrate/src/tui/"
+# Git reports paths from the monorepo root, where this tree is bootc-migrate/
+# and its workflows are .github/workflows/bootc-migrate-*.yml.
+TUI_PREFIX = "bootc-migrate/crates/bootc-migrate/src/tui/"
 TUI_PATHS = {
-    "crates/bootc-migrate/src/main.rs",
-    "crates/bootc-migrate/src/drift_review.rs",
-    "crates/bootc-migrate/Cargo.toml",
-    "Cargo.toml",
-    "Cargo.lock",
-    "tests/tui-e2e-driver.py",
-    "tests/run-e2e.sh",
-    ".github/e2e-scenarios.yml",
-    ".github/workflows/e2e-tests.yml",
-    ".github/workflows/ci.yml",
-    "scripts/select_e2e.py",
-    "tests/test_select_e2e.py",
+    "bootc-migrate/crates/bootc-migrate/src/main.rs",
+    "bootc-migrate/crates/bootc-migrate/src/drift_review.rs",
+    "bootc-migrate/crates/bootc-migrate/Cargo.toml",
+    "bootc-migrate/Cargo.toml",
+    "bootc-migrate/Cargo.lock",
+    "bootc-migrate/tests/tui-e2e-driver.py",
+    "bootc-migrate/tests/run-e2e.sh",
+    "bootc-migrate/.github/e2e-scenarios.yml",
+    ".github/workflows/bootc-migrate-e2e-tests.yml",
+    ".github/workflows/bootc-migrate-ci.yml",
+    "bootc-migrate/scripts/select_e2e.py",
+    "bootc-migrate/tests/test_select_e2e.py",
 }
 ZERO_SHA = "0" * 40
 # Local tree comparisons should finish quickly; never leave the planner hung.
@@ -102,7 +104,8 @@ def event_diff(event, payload):
         raise ValueError("event contains a null commit ID")
     if base == ZERO_SHA:
         # A newly created branch has no previous tree: inspect every tracked path.
-        return ["ls-tree", "-r", "--name-only", "-z", head]
+        # --full-tree keeps paths root-relative when run from bootc-migrate/.
+        return ["ls-tree", "-r", "--full-tree", "--name-only", "-z", head]
     separator = "..." if event == "pull_request" else ".."
     # Disabling rename detection includes both sides of moves into/out of TUI paths.
     return [

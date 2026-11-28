@@ -1,5 +1,5 @@
 # OSTree → ComposeFS Migration Tool — just tasks
-# https://github.com/tuna-os/bootc-migrate
+# https://github.com/tuna-os/media-writer/tree/main/bootc-migrate
 
 default:
     @just --list

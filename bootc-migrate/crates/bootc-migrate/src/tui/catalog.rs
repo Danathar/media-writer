@@ -6,7 +6,7 @@ use std::process::Command;
 use std::sync::OnceLock;
 
 const URL: &str =
-    "https://raw.githubusercontent.com/tuna-os/bootc-migrate/catalog-feed/images.json";
+    "https://raw.githubusercontent.com/tuna-os/media-writer/bootc-migrate-catalog-feed/images.json";
 const BUNDLED: &str = include_str!("../../../../catalog/images.json");
 
 pub(super) fn load() -> (Vec<ImageChoice>, &'static str) {

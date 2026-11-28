@@ -1,7 +1,7 @@
 # Dispatch exactly ONE E2E cell with chosen parameters — the narrow-iteration
 # workflow the ci-fix-loop practice uses: debug a single failing scenario
 # without burning the whole matrix per attempt. The full PR-gating matrix
-# lives in e2e-tests.yml; keep the step sequence here in sync with it.
+# lives in bootc-migrate-e2e-tests.yml; keep the step sequence here in sync with it.
 name: E2E single cell
 
 permissions:
@@ -101,13 +101,17 @@ on:
         description: >-
           Runner override for THIS dispatch only (e.g. ubuntu-24.04, or a
           self-hosted label). Leave empty for the same selection
-          e2e-tests.yml uses: E2E_RUNSON_SPEC, else E2E_SELF_HOSTED=true,
+          bootc-migrate-e2e-tests.yml uses: E2E_RUNSON_SPEC, else E2E_SELF_HOSTED=true,
           else ubuntu-24.04.
         required: false
         default: ""
 
+defaults:
+  run:
+    working-directory: bootc-migrate
+
 # Dispatch-only debug workflow — same QEMU/KVM requirement and runner
-# selection as e2e-tests.yml (see its job comment and docs/testing.md
+# selection as bootc-migrate-e2e-tests.yml (see its job comment and docs/testing.md
 # "KVM runner options"): RunsOn when E2E_RUNSON_SPEC is set, the
 # "kvm"-labelled self-hosted host when E2E_SELF_HOSTED=true, otherwise
 # ubuntu-24.04. An explicit `runner` input overrides all three, and
@@ -198,6 +202,8 @@ jobs:
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2.9.3
+        with:
+          workspaces: bootc-migrate
 
       - name: Build migration binary
         run: cargo build --release && cargo test --release
@@ -283,11 +289,11 @@ jobs:
         with:
           name: tui-walkthrough
           path: |
-            tui-migrate.cast
-            tui-drift.cast
-            tui-migrate.gif
-            tui-drift.gif
-            tui-snapshots/
+            bootc-migrate/tui-migrate.cast
+            bootc-migrate/tui-drift.cast
+            bootc-migrate/tui-migrate.gif
+            bootc-migrate/tui-drift.gif
+            bootc-migrate/tui-snapshots/
           if-no-files-found: warn
           retention-days: 14
 
@@ -324,8 +330,8 @@ jobs:
         with:
           name: e2e-single-logs
           path: |
-            e2e-run.log
-            qemu.log
-            ovmf_vars.fd
+            bootc-migrate/e2e-run.log
+            bootc-migrate/qemu.log
+            bootc-migrate/ovmf_vars.fd
           if-no-files-found: warn
           retention-days: 7
