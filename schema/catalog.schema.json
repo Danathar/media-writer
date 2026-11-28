@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tuna-os/media-writer-core/schema/catalog.schema.json",
+  "title": "TunaOS Media Writer catalog",
+  "description": "One logical image, offered per platform. A platform block is the offer gate: an entry that is `green` (Windows) or `verified` (macOS) MUST carry evidence. Shape only; scripts/validate-catalog.py enforces the cross-field rules a schema cannot (clean pass rate, unique refs, trusted signers).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "trustedSigners", "entries"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": 1 },
+    "trustedSigners": {
+      "description": "Cosign signers the macOS bootstrap agent will accept. An entry naming any other signer would be offered and then refused at first boot, after the disk is repartitioned.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/signer" }
+    },
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/entry" }
+    }
+  },
+  "$defs": {
+    "signer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["identity", "issuer"],
+      "properties": {
+        "identity": { "type": "string", "minLength": 1 },
+        "issuer": { "type": "string", "format": "uri", "pattern": "^https://" }
+      }
+    },
+    "imageRef": {
+      "description": "Registry reference with an explicit tag or digest. A bare name resolves to :latest, which is never an acceptable offer.",
+      "type": "string",
+      "pattern": "^[a-z0-9]+([.-][a-z0-9]+)*(:[0-9]+)?(/[a-z0-9]+([._-][a-z0-9]+)*)+(:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}|@sha256:[a-f0-9]{64})$"
+    },
+    "evidence": {
+      "description": "What a reviewer can open to check the claim. `passRate` is present when the evidence is a harness sweep.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ref"],
+      "properties": {
+        "ref": { "type": "string", "pattern": "^https://" },
+        "passRate": { "type": "string", "pattern": "^[0-9]+/[0-9]+$" },
+        "date": { "type": "string", "format": "date", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }
+      }
+    },
+    "windows": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["imageRef", "status", "bootloader"],
+      "properties": {
+        "imageRef": { "$ref": "#/$defs/imageRef" },
+        "status": {
+          "description": "`experimental` is the fail-safe default: hidden in alpha. `green` needs evidence.",
+          "enum": ["green", "experimental"]
+        },
+        "bootloader": { "enum": ["auto", "grub2", "systemd-boot"] },
+        "mokEnroll": {
+          "description": "MokManager password for images whose kernel or modules are signed by a key that must be enrolled under Secure Boot.",
+          "type": "string",
+          "minLength": 1
+        },
+        "evidence": { "$ref": "#/$defs/evidence" }
+      },
+      "if": { "properties": { "status": { "const": "green" } } },
+      "then": { "required": ["evidence"] }
+    },
+    "macos": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["imageRef", "verified", "stream", "cosign"],
+      "properties": {
+        "imageRef": { "$ref": "#/$defs/imageRef" },
+        "verified": {
+          "description": "Safety gate, not metadata. true only after a clean Asahi golden-manifest harness sweep; never from tag enumeration or a green build.",
+          "type": "boolean"
+        },
+        "stream": { "type": "string", "minLength": 1 },
+        "description": {
+          "description": "Overrides the entry description where this platform's offer needs different wording (Asahi builds are not the desktop build).",
+          "type": "string",
+          "minLength": 1
+        },
+        "cosign": { "$ref": "#/$defs/signer" },
+        "evidence": { "$ref": "#/$defs/evidence" }
+      },
+      "if": { "properties": { "verified": { "const": true } } },
+      "then": {
+        "required": ["evidence"],
+        "properties": { "evidence": { "required": ["ref", "passRate", "date"] } }
+      }
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "description", "desktop", "family", "backend", "platforms"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+        "name": { "type": "string", "minLength": 1 },
+        "description": { "type": "string", "minLength": 1 },
+        "emoji": { "type": "string" },
+        "base": { "type": "string" },
+        "desktop": { "type": "string", "minLength": 1 },
+        "desktopName": { "type": "string" },
+        "family": { "enum": ["el10", "fedora", "arch", "debian", "custom"] },
+        "backend": {
+          "description": "bootc storage backend. composefs-native images need different install handling from classic ostree.",
+          "enum": ["ostree", "composefs"]
+        },
+        "platforms": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "windows-x86_64": { "$ref": "#/$defs/windows" },
+            "macos-arm64": { "$ref": "#/$defs/macos" }
+          }
+        }
+      }
+    }
+  }
+}
