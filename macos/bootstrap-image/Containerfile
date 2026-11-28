@@ -1,0 +1,88 @@
+# bootsahi bootstrap image — the thing that actually boots on the Mac and runs
+# the first-boot agent.
+#
+# Until now the payload pipeline repackaged a stock desktop image, so the
+# artifact CI produced contained no bootsahi-agent, no unit, no fisherman and no
+# cosign: "the payload boots" was true and "the bootstrap handoff works" was
+# never tested at all (issue #27).
+#
+# BASE_IMAGE is a build arg on purpose. tuna-os publishes no minimal asahi tag
+# today (only bonito:gnome-asahi{,-testing}), so this currently derives from a
+# full GNOME image — far larger than the ~1.5 GB DESIGN.md wants. Dakota-asahi
+# is the destination; when a minimal asahi base exists, swapping this arg is the
+# whole change, which is why nothing below assumes anything about the base
+# beyond "asahi-capable bootc image with dnf".
+ARG BASE_IMAGE=ghcr.io/tuna-os/bonito:gnome-asahi
+FROM ${BASE_IMAGE}
+
+# fisherman is built from source in CI and staged next to this file, rather than
+# fetched at image-build time: issue #26 requires the payload to pin the EXACT
+# fisherman revision it was tested against. A curl|install of a floating release
+# would make "which fisherman did we test?" unanswerable after the fact.
+ARG FISHERMAN_REVISION=unknown
+COPY fisherman /usr/bin/fisherman
+
+# Tools the agent shells out to. jq parses install-config.json/stub_info.json;
+# cosign verifies the target image BEFORE deploying it; skopeo resolves the
+# target tag to its linux/arm64 manifest digest, which is what cosign verifies;
+# util-linux/gdisk provide blkid and partition handling; NetworkManager provides
+# nmcli for the Wi-Fi handoff. Missing any of these turns into a first-boot
+# failure on hardware, which is the most expensive place to discover a missing
+# package.
+RUN dnf install -y jq util-linux gdisk NetworkManager curl skopeo && \
+    dnf clean all
+
+# cosign is NOT in Fedora's repositories (checked), so it is fetched as a
+# pinned release binary with its published SHA-256 verified before install.
+#
+# Pinned rather than "latest" for the same reason fisherman is: this binary is
+# what decides whether the image we are about to deploy is authentic, so
+# "which cosign verified it?" has to remain answerable after the fact. A
+# floating download would also make the build non-reproducible and give an
+# upstream compromise a direct path into the trust root.
+#
+# The checksum is the gate: a mismatch fails the build rather than installing
+# an unexpected binary. Verified against the release's cosign_checksums.txt.
+ARG COSIGN_VERSION=v3.1.2
+ARG COSIGN_SHA256=90e7ae0b5dfd60f20816b52c012addf7fc055ebcc7bea4ce81c428ca8518c302
+RUN curl -fsSL -o /tmp/cosign \
+      "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/cosign-linux-arm64" && \
+    echo "${COSIGN_SHA256}  /tmp/cosign" | sha256sum -c - && \
+    install -m 0755 /tmp/cosign /usr/bin/cosign && \
+    rm -f /tmp/cosign && \
+    cosign version
+
+COPY bootsahi-agent /usr/libexec/bootsahi-agent
+COPY bootsahi-agent-recipe.sh /usr/libexec/bootsahi-agent-recipe.sh
+COPY bootsahi-agent-policy.sh /usr/libexec/bootsahi-agent-policy.sh
+COPY bootsahi-agent-device.sh /usr/libexec/bootsahi-agent-device.sh
+COPY asahi-bootbin-sync /usr/libexec/asahi-bootbin-sync
+COPY bootsahi-agent.service /usr/lib/systemd/system/bootsahi-agent.service
+COPY asahi-bootbin-sync.service /usr/lib/systemd/system/asahi-bootbin-sync.service
+COPY install-config.schema.json /usr/share/bootsahi/install-config.schema.json
+COPY trusted-signers.json /usr/share/bootsahi/trusted-signers.json
+
+# Enable the units under /usr, not /etc (#105). `systemctl enable` writes the
+# wants symlinks to /etc/systemd/system. After `bootc install to-disk`, /etc
+# lives in the deployment state rather than in the image's /usr tree, and the
+# payload check found no enable link there. Links under
+# /usr/lib/systemd/system/<target>.wants are part of the image itself, so every
+# deployment of it starts the agent on first boot.
+RUN chmod 0755 /usr/libexec/bootsahi-agent /usr/libexec/asahi-bootbin-sync /usr/bin/fisherman && \
+    chmod 0644 /usr/libexec/bootsahi-agent-recipe.sh /usr/libexec/bootsahi-agent-policy.sh /usr/libexec/bootsahi-agent-device.sh && \
+    mkdir -p /usr/lib/systemd/system/multi-user.target.wants && \
+    ln -sf ../bootsahi-agent.service /usr/lib/systemd/system/multi-user.target.wants/bootsahi-agent.service && \
+    ln -sf ../asahi-bootbin-sync.service /usr/lib/systemd/system/multi-user.target.wants/asahi-bootbin-sync.service
+
+# A marker the payload verifier keys on, so a payload built from a stock desktop
+# image cannot be mistaken for a bootstrap. Records the pinned fisherman
+# revision for the same reason it is pinned at all, and the base image ref (CI
+# passes the verified arm64 digest, #97) so a bootstrap names what it was
+# built from.
+ARG BASE_IMAGE
+RUN mkdir -p /usr/share/bootsahi && \
+    printf 'name=bootsahi-bootstrap\nfisherman_revision=%s\ncosign_version=%s\nbase_image=%s\n' \
+      "${FISHERMAN_REVISION}" "${COSIGN_VERSION}" "${BASE_IMAGE}" \
+      > /usr/share/bootsahi/bootstrap-release
+
+RUN bootc container lint || true

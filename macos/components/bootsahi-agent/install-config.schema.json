@@ -1,0 +1,104 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/tuna-os/bootc-installer-asahi/components/bootsahi-agent/install-config.schema.json",
+  "title": "install-config.json",
+  "description": "Written by the Bootsahi macOS app onto the ESP (<ESP>/bootsahi/install-config.json) after the user completes the wizard. Consumed once, at first boot, by bootsahi-agent, which never re-reads it after a successful install.",
+  "type": "object",
+  "required": [
+    "targetImgref",
+    "filesystem",
+    "hostname",
+    "cosignIdentity",
+    "cosignIssuer"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "targetImgref": {
+      "type": "string",
+      "description": "OCI ref to deploy, e.g. ghcr.io/tuna-os/bonito:gnome-asahi. Must resolve to an arm64 bootc image."
+    },
+    "rootPartition": {
+      "type": "string",
+      "description": "DEV/TEST OVERRIDE ONLY. The agent resolves the install target at runtime from the backend-recorded PARTUUID in stub_info.json (issue #22). This field is honoured solely under BOOTSAHI_ALLOW_CONFIG_DEVICES=1, which the production bootstrap never sets. The macOS app cannot produce a correct value — it knows the partition as 'disk0s5', while the agent sees 'nvme0n1p5' — so any value this field carries on a real install is necessarily a guess. Not required in the schema because the agent refuses a config whose target it cannot resolve independently."
+    },
+    "espPartition": {
+      "type": "string",
+      "description": "DEV/TEST OVERRIDE ONLY. Same status as rootPartition. Production installs resolve the ESP from stub_info.json's recorded PARTUUID. Note the agent always emits this mount with fstype 'unformatted': the ESP already holds m1n1/boot.bin and the non-redistributable on-device-extracted vendorfw/, so it must never be reformatted."
+    },
+    "filesystem": {
+      "type": "string",
+      "enum": [
+        "xfs",
+        "ext4",
+        "btrfs"
+      ],
+      "description": "Filesystem to format rootPartition with. zfs is not offered here (fisherman's zfs path assumes whole-disk auto-partitioning, not a pre-made partition)."
+    },
+    "hostname": {
+      "type": "string"
+    },
+    "encryption": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "none",
+            "luks-passphrase",
+            "tpm2-luks",
+            "tpm2-luks-passphrase"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "description": "LUKS passphrases are asked for on the machine at first boot, never stored here. A config containing encryption.passphrase is refused (issue #21)."
+    },
+    "user": {
+      "type": "object",
+      "properties": {
+        "username": {
+          "type": "string"
+        },
+        "fullname": {
+          "type": "string"
+        },
+        "password": {
+          "type": "string",
+          "description": "MUST be a crypt hash (e.g. $6$ SHA-512), never the password as typed. This file is written to an unencrypted, world-readable FAT ESP and is deliberately retained after a failed install so the UI can retry, so a reusable credential must never appear here (issue #21). bootsahi-agent refuses a config whose password is not $-prefixed; fisherman applies such a value verbatim via chpasswd -e."
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "wifi": {
+      "type": "object",
+      "description": "SSID only. The passphrase is NEVER written here: this file lives on an unencrypted, world-readable FAT ESP that is deliberately retained after a failed install, and encrypting it would not help because any key the agent could use unattended must sit on the same disk an attacker already has. bootsahi-agent asks for the Wi-Fi password at first boot via systemd-ask-password and REFUSES a config containing wifi.psk (issue #21).",
+      "properties": {
+        "ssid": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "sshEnabled": {
+      "type": "boolean",
+      "description": "Enables sshd in the bootstrap for the headless/M1-Air-test-loop path (D1)."
+    },
+    "cosignIdentity": {
+      "type": "string",
+      "description": "REQUIRED. Expected cosign certificate identity for targetImgref. bootsahi-agent verifies the image signature before deploying and refuses to install if this is absent -- an omittable policy is not a policy, and this file lives on a world-readable vfat ESP (issue #24). Together with cosignIssuer it must match an entry in the trusted-signers.json the bootstrap ships; a signer named only here is refused. The agent deploys the digest cosign reports, not the tag, so the bytes verified are the bytes installed."
+    },
+    "cosignIssuer": {
+      "type": "string",
+      "description": "REQUIRED, and paired with cosignIdentity. An identity without a pinned issuer would be accepted from ANY OIDC provider, so a half-policy is refused exactly like a missing one."
+    }
+  }
+}
