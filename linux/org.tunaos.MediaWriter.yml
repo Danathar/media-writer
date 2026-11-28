@@ -1,0 +1,166 @@
+id: org.tunaos.MediaWriter
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.golang
+command: tunaos-media-writer
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # Downloading the system image to build the ISO.
+  - --share=network
+  # Listing USB sticks, unmounting them and opening them for writing
+  # (Block.OpenDevice behind a polkit prompt). No --device=all: the app
+  # never opens /dev itself.
+  - --system-talk-name=org.freedesktop.UDisks2
+  # Default folder for "Save ISO file only…"; other folders go through the
+  # file chooser portal.
+  - --filesystem=xdg-download
+  # "Move this computer to TunaOS": host commands (bootc status, pkexec
+  # bootc-rebase, systemctl reboot) run outside the sandbox through
+  # flatpak-spawn --host.
+  - --talk-name=org.freedesktop.Flatpak
+cleanup:
+  - /share/tunaos-media-writer/**/__pycache__/*.opt-*.pyc
+modules:
+  # The helper and its sibling engine (tacklebox cmd/purebuild at the pin in
+  # helper/go.mod). Module downloads need the network at build time.
+  - name: tunaos-media-helper
+    buildsystem: simple
+    build-options:
+      no-debuginfo: true
+      append-path: /usr/lib/sdk/golang/bin
+      build-args:
+        - --share=network
+      env:
+        CGO_ENABLED: '0'
+        GOTOOLCHAIN: local
+        GOFLAGS: -modcacherw -trimpath
+        GOPATH: /run/build/tunaos-media-helper/.go
+        GOCACHE: /run/build/tunaos-media-helper/.gocache
+    build-commands:
+      - cd helper && go build -ldflags=-s -o /app/bin/tunaos-media-helper ./cmd/tunaos-media-helper
+      - cd helper && go run ./cmd/build-engine -goos linux -goarch "$(go env GOARCH)" -o /app/bin/tunaos-media-engine
+      # build-engine sets its own GOFLAGS, so the module cache is read-only;
+      # let go remove it or flatpak-builder cannot delete the build dir.
+      - cd helper && go clean -modcache
+    sources:
+      - type: dir
+        path: ../helper
+        dest: helper
+
+  # bootc-rebase (tuna-os/bootc-migrate) for "Move this computer to TunaOS".
+  # It runs on the host (flatpak-spawn --host pkexec <app-path>/libexec/
+  # bootc-rebase), not on this runtime, so it is a static musl binary with
+  # vendored OpenSSL, as upstream builds its musl release. No upstream
+  # release ships bootc-rebase yet (v0.6.0 has only bootc-migrate, which has
+  # no scan/rebase), so it is built from a pinned commit with a pinned Rust
+  # toolchain and musl. Crate downloads need the network at build time.
+  - name: bootc-rebase
+    buildsystem: simple
+    build-options:
+      no-debuginfo: true
+      strip: true
+      build-args:
+        - --share=network
+      env:
+        CARGO_HOME: /run/build/bootc-rebase/.cargo
+    build-commands:
+      - cd musl-src && ./configure --prefix=/run/build/bootc-rebase/musl --disable-shared --syslibdir=/run/build/bootc-rebase/musl/lib
+        && make -j"$FLATPAK_BUILDER_N_JOBS" && make install
+      # musl-gcc sees only musl's headers; vendored OpenSSL also needs the
+      # kernel's.
+      - cp -r /usr/include/linux /usr/include/asm-generic "/usr/include/$(gcc -print-multiarch)/asm" musl/include/
+      - for component in rustc cargo rust-std-gnu rust-std-musl; do (cd "$component" && ./install.sh --prefix=/run/build/bootc-rebase/rust
+        --disable-ldconfig) || exit 1; done
+      - |
+        set -e
+        target="$FLATPAK_ARCH-unknown-linux-musl"
+        env_target=$(echo "$target" | tr a-z- A-Z_)
+        export PATH="/run/build/bootc-rebase/rust/bin:/run/build/bootc-rebase/musl/bin:$PATH"
+        # musl-gcc cannot link static-pie (it would add a dynamic loader
+        # path that only exists in this build dir), so link plain -static.
+        export "CC_$(echo "$target" | tr - _)=musl-gcc" "CARGO_TARGET_${env_target}_LINKER=musl-gcc" \
+          "CARGO_TARGET_${env_target}_RUSTFLAGS=-C target-feature=+crt-static -C relocation-model=static"
+        cd src && cargo build --release --locked -p bootc-rebase --target "$target"
+        if readelf -l "target/$target/release/bootc-rebase" | grep -q INTERP; then
+          echo "bootc-rebase is not static; it could not run on the host" >&2; exit 1
+        fi
+        install -Dm755 "target/$target/release/bootc-rebase" /app/libexec/bootc-rebase
+    sources:
+      - type: archive
+        url: https://github.com/tuna-os/bootc-migrate/archive/9803b28f95062efd7db0e10976f0d43e67f33ff4.tar.gz
+        sha256: 82af047a4acaba8dde97d62ce1ef8ce82f80d7ad6b636a4d7223795076074e4c
+        dest: src
+      - type: archive
+        url: https://musl.libc.org/releases/musl-1.2.6.tar.gz
+        sha256: d585fd3b613c66151fc3249e8ed44f77020cb5e6c1e635a616d3f9f82460512a
+        dest: musl-src
+      - type: archive
+        only-arches: [x86_64]
+        url: https://static.rust-lang.org/dist/2026-11-27/rustc-1.100.1-x86_64-unknown-linux-gnu.tar.xz
+        sha256: e8e8f0a79da23a7526aea34f2da59e96ea8f51e4ef5e5a3831f71f41e63a495e
+        dest: rustc
+      - type: archive
+        only-arches: [x86_64]
+        url: https://static.rust-lang.org/dist/2026-11-27/cargo-1.100.1-x86_64-unknown-linux-gnu.tar.xz
+        sha256: f0a81f7ea2e3238e85fadb3b9f5bc03111ed368697a04dd350567f6ed836d638
+        dest: cargo
+      - type: archive
+        only-arches: [x86_64]
+        url: https://static.rust-lang.org/dist/2026-11-27/rust-std-1.100.1-x86_64-unknown-linux-gnu.tar.xz
+        sha256: 27c6ff8ce7d6a968dc98c74e0c214a92a1e7b61d7c2b027189040bc649a4bdc1
+        dest: rust-std-gnu
+      - type: archive
+        only-arches: [x86_64]
+        url: https://static.rust-lang.org/dist/2026-11-27/rust-std-1.100.1-x86_64-unknown-linux-musl.tar.xz
+        sha256: 077a34ee391534782ff4b33e7d47f9517f694b92ae7c60e2a8526cce043da8ad
+        dest: rust-std-musl
+      - type: archive
+        only-arches: [aarch64]
+        url: https://static.rust-lang.org/dist/2026-11-27/rustc-1.100.1-aarch64-unknown-linux-gnu.tar.xz
+        sha256: 1c195c642704e29d908f784e4df6b3fd90bc792f8ac8a1b222b1dfa36c8f9e40
+        dest: rustc
+      - type: archive
+        only-arches: [aarch64]
+        url: https://static.rust-lang.org/dist/2026-11-27/cargo-1.100.1-aarch64-unknown-linux-gnu.tar.xz
+        sha256: c1996df187de68a3b637a211424ad17988c78eed483199067333081f38989ee9
+        dest: cargo
+      - type: archive
+        only-arches: [aarch64]
+        url: https://static.rust-lang.org/dist/2026-11-27/rust-std-1.100.1-aarch64-unknown-linux-gnu.tar.xz
+        sha256: 0d3133492cb063e54073458f05dc59d7ec05a944f6942f47854b6aef74b6ec26
+        dest: rust-std-gnu
+      - type: archive
+        only-arches: [aarch64]
+        url: https://static.rust-lang.org/dist/2026-11-27/rust-std-1.100.1-aarch64-unknown-linux-musl.tar.xz
+        sha256: af15016b12ee0e63c54c6142c4dd141a6cdbd98cba2ccecbc1e1ab22eadc7353
+        dest: rust-std-musl
+
+  - name: tunaos-media-writer
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 bin/tunaos-media-writer /app/bin/tunaos-media-writer
+      - install -Dm644 -t /app/share/tunaos-media-writer/tunaos_media_writer tunaos_media_writer/*.py
+      # The Migrate offers: the repository's catalog/catalog.json itself, not
+      # the checked-in copy (tests/test_migrate.py keeps that copy equal).
+      - install -Dm644 catalog.json /app/share/tunaos-media-writer/tunaos_media_writer/data/catalog.json
+      - python3 -m compileall -q /app/share/tunaos-media-writer
+      - install -Dm644 data/org.tunaos.MediaWriter.desktop /app/share/applications/org.tunaos.MediaWriter.desktop
+      - install -Dm644 data/org.tunaos.MediaWriter.metainfo.xml /app/share/metainfo/org.tunaos.MediaWriter.metainfo.xml
+      - install -Dm644 data/org.tunaos.MediaWriter.svg /app/share/icons/hicolor/scalable/apps/org.tunaos.MediaWriter.svg
+    sources:
+      - type: dir
+        path: tunaos_media_writer
+        dest: tunaos_media_writer
+      - type: dir
+        path: data
+        dest: data
+      - type: file
+        path: bin/tunaos-media-writer
+        dest: bin
+      - type: file
+        path: ../catalog/catalog.json

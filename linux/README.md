@@ -1,0 +1,188 @@
+# TunaOS Media Writer — Linux
+
+GTK4 + libadwaita app (Python 3 + PyGObject), shipped as a Flatpak bundle
+`TunaOS-Media-Writer-Linux-<arch>.flatpak` with app id `org.tunaos.MediaWriter`.
+Its start page offers two modes:
+
+- **Write a USB installer**: a front end for `tunaos-media-helper`
+  ([`../helper/PROTOCOL.md`](../helper/PROTOCOL.md)), which the Flatpak bundles
+  together with its sibling engine `tunaos-media-engine`.
+- **Move this computer to TunaOS**: re-bases a running bootc system onto a
+  TunaOS image with `bootc-rebase` from
+  [tuna-os/bootc-migrate](https://github.com/tuna-os/bootc-migrate), run on the host.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `tunaos_media_writer/protocol.py` | JSONL event parser (protocol v1) |
+| `tunaos_media_writer/catalog.py` | `catalog` event model, host-arch standard/generic defaults |
+| `tunaos_media_writer/flow.py` | the four-step write flow as a pure state machine |
+| `tunaos_media_writer/launch.py` | `--target ID` / `tunaos-media-writer://build?target=ID` parsing |
+| `tunaos_media_writer/helper.py` | `Gio.Subprocess` line reader; `HelperProcess`: events from stdout, stderr kept for "Show details" |
+| `tunaos_media_writer/udisks.py` | udisks2 over GDBus: hotplug, unmount/lock, `Block.OpenDevice` |
+| `tunaos_media_writer/controller.py` | runs helper subcommands and udisks2 calls, feeds the flow |
+| `tunaos_media_writer/modes.py` | the start page's choice: write or migrate |
+| `tunaos_media_writer/migrate.py` | the migrate flow as a pure state machine, catalog offers, `bootc status`/`scan`/`--plan` parsers |
+| `tunaos_media_writer/host.py` | host command lines: `flatpak-spawn --host`, `pkexec`, the bundled `bootc-rebase` path |
+| `tunaos_media_writer/migrate_controller.py` | runs `bootc status`, `bootc-rebase` and `systemctl reboot` on the host, feeds the migrate flow |
+| `tunaos_media_writer/window.py` | `AdwApplicationWindow`: start page, then one `AdwNavigationView` per mode, one page per step |
+| `tunaos_media_writer/strings.py` | every user-visible string (gettext-ready) |
+| `tunaos_media_writer/data/catalog.json` | copy of the repository's [`catalog/catalog.json`](../catalog/catalog.json) (the Migrate offers) |
+| `org.tunaos.MediaWriter.yml` | Flatpak manifest (GNOME 51 runtime, Go SDK extension for the helper, static `bootc-rebase`) |
+| `data/` | desktop file (also the `x-scheme-handler/tunaos-media-writer` handler), AppStream metainfo, icon |
+| `tests/` | pytest suite, `fake_helper.py`, `fake_host.py`, UI smoke, loop-device write test |
+
+## How writing works (no `/dev` access in the sandbox)
+
+1. The ISO is built first (`helper build … --out ~/.var/app/org.tunaos.MediaWriter/cache/tunaos-media-writer/<name>.iso`); no prompt.
+2. Only then, for the write step: every mounted filesystem on the chosen disk
+   (and unlocked LUKS cleartext devices) is unmounted through udisks2
+   (`Filesystem.Unmount`, `Encrypted.Lock`).
+3. `Block.OpenDevice("rw", {flags: O_EXCL})` — this is the polkit prompt
+   (`org.freedesktop.udisks2.open-device`). `"rw"`, not `"w"`, because the
+   helper reads back through the same fd for its verify phase; `O_EXCL` fails
+   if anything still holds the disk.
+4. The fd is handed to the helper with `Gio.SubprocessLauncher.take_fd` as
+   fd 3: `tunaos-media-helper write --iso … --device <id> --fd 3`.
+
+Drives come from the helper's `drives` (the safety filter), cross-checked
+with udisks2: a drive is offered only if udisks2 knows its block device and
+does not flag it `HintSystem`. The list refreshes on udisks2 hotplug signals
+and every 2 s while the destination page is open. Inside the sandbox `lsblk`
+sees `/sys` but not `/run/udev`, so model/serial can be empty there; the name
+then comes from udisks2 (`Drive.Vendor`/`Model`).
+
+A built ISO is kept for the session so "Try again" after a failed write does
+not rebuild; it is deleted on quit or when a different system is built.
+
+## How moving this computer works
+
+Everything runs on the host: inside the Flatpak (`/.flatpak-info` exists)
+through `flatpak-spawn --host` (finish-arg `--talk-name=org.freedesktop.Flatpak`),
+directly otherwise. Privileged commands are prefixed with `pkexec`, so the
+host's polkit agent asks for the administrator password.
+
+1. **Probe**: `bootc status --json`. bootc needs root on a booted bootc
+   system, so a failure is retried as `pkexec bootc status --json`; a host
+   without bootc fails both without a prompt, and a package host whose bootc
+   answers unprivileged with no `status.booted` gets no prompt either. A
+   non-zero exit or no `status.booted` shows "This computer is not a bootc
+   system yet. Write a USB installer instead." with a button to the write
+   mode. A dismissed password prompt shows "Try again" instead.
+2. **Choose**: every entry of `tunaos_media_writer/data/catalog.json` with a
+   `linux` platform block, minus the one whose `imageRef` is the booted image.
+3. **Check**, unprivileged and side by side: `bootc-rebase scan IMAGE` and
+   `bootc-rebase rebase --target-image IMAGE --plan`. The page shows the
+   `Compatible: YES/NO` verdict with its `  - reason` lines and the plan text.
+   The verdict is read from the scan's table: `scan --json` (bootc-migrate
+   9803b28) does not carry it. Continue is disabled unless the verdict is
+   YES and the plan's `Route:` is implemented.
+4. **Confirm**: the user types the system's name or `migrate`.
+5. **Migrate**: `pkexec bootc-rebase rebase --target-image IMAGE`, stdin
+   `/dev/null`; stdout and stderr stream into the log view. Exit 0 offers
+   "Restart now" (`systemctl reboot` on the host, unprivileged through
+   logind); any other exit shows the last stderr line ("Try again" after a
+   dismissed password prompt). Quitting mid-migration asks first.
+
+`bootc-rebase` is bundled as `/app/libexec/bootc-rebase` and run as
+`<app-path>/libexec/bootc-rebase`, `app-path` being the `[Instance]` key of
+`/.flatpak-info` (the host path of `/app`). Outside the Flatpak it is
+`$TUNAOS_BOOTC_REBASE`, else `bootc-rebase` on `$PATH`. A user (`--user`)
+installation keeps that binary in the user's home, writable by the user,
+and `pkexec` runs it as root; a system installation keeps it root-owned.
+
+The `data/catalog.json` copy must equal `../catalog/catalog.json` byte for
+byte (`tests/test_migrate.py` fails otherwise; `cp ../catalog/catalog.json
+tunaos_media_writer/data/catalog.json` after a catalog change). The Flatpak
+installs `../catalog/catalog.json` itself.
+
+## Run from source
+
+```bash
+cd linux
+python3 -m tunaos_media_writer --fake-helper tests/fake_helper.py   # fake helper, no udisks2
+TUNAOS_MEDIA_HELPER=/path/to/tunaos-media-helper python3 -m tunaos_media_writer
+TUNAOS_BOOTC_REBASE=/path/to/bootc-rebase python3 -m tunaos_media_writer   # migrate with that binary
+```
+
+Needs GTK ≥ 4.10 and libadwaita ≥ 1.5 (Ubuntu 24.04 works; the Flatpak ships
+GNOME 51). `--fake-helper PATH` runs that executable instead of the helper
+and skips udisks2; the fake helper's "drives" are image files under
+`$FAKE_HELPER_DIR`. The migrate mode has no fake switch in the app: the tests
+put `tests/fake_host.py` first on `PATH` as `flatpak-spawn`, `pkexec`,
+`bootc` and `systemctl`, and as `bootc-rebase` under a fake `app-path`.
+
+## Links from iso.tunaos.org
+
+`tunaos-media-writer://build?target=ID` (the desktop file registers the
+scheme; `Exec=tunaos-media-writer %u`) and `--target ID` open the app on that
+catalog target and wait on the USB-stick step; see
+[`../helper/PROTOCOL.md`](../helper/PROTOCOL.md#opening-the-app-on-a-target). The app is a
+unique `GApplication` with `HANDLES_COMMAND_LINE`, so a link opened while it
+runs is forwarded to the running window and the second process exits.
+
+```bash
+python3 -m tunaos_media_writer --fake-helper tests/fake_helper.py --target yellowfin:kde:linux/amd64
+python3 -m tunaos_media_writer 'tunaos-media-writer://build?target=yellowfin%3Agnome%3Alinux%2Famd64'  # to the running one
+```
+
+## Tests
+
+```bash
+cd linux
+python3 -m pytest                      # protocol, catalog, flow, controller (fake helper), migrate (fake host), real GLib loop
+xvfb-run -a dbus-run-session -- python3 tests/ui_smoke.py --out /tmp/shots   # walks all steps of both modes, PNG per step
+sudo python3 tests/loop_e2e.py         # udisks2 loop device: unmount → OpenDevice → write --fd → verify
+```
+
+`loop_e2e.py` never touches a real disk: it creates a file-backed loop
+device, mounts a FAT filesystem on it, and runs the controller's write step.
+With `TUNAOS_MEDIA_HELPER` set it uses the real helper, which must be built
+with `-tags testdevices` (it then accepts the loop device through
+`TUNAOS_MEDIA_HELPER_TEST_DEVICES`; release builds ignore that variable).
+
+## Build the Flatpak
+
+```bash
+flatpak-builder --user --install-deps-from=flathub --force-clean \
+  --repo=repo build linux/org.tunaos.MediaWriter.yml
+flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
+  repo TunaOS-Media-Writer-Linux-x86_64.flatpak org.tunaos.MediaWriter
+```
+
+The helper module downloads Go modules, so it builds with `--share=network`
+(fine for our own bundle; Flathub would need vendored sources).
+
+The `bootc-rebase` module builds tuna-os/bootc-migrate at a pinned commit
+(no release ships `bootc-rebase` yet: the v0.6.0 assets hold only
+`bootc-migrate`, which has no `scan`/`rebase`). It runs on the host, not on
+the GNOME runtime, so it is a fully static musl binary with vendored
+OpenSSL; the module pins Rust 1.100.1 (`rustc`, `cargo`, `rust-std` for the
+GNU and musl targets) and musl 1.2.6 by URL and sha256, and fails the build
+if the result has a dynamic loader. Crates download with `--share=network`.
+To move the pin: update the source archive URL and sha256 together (`curl
+-sL <url> | sha256sum`). When upstream publishes a release that contains a
+static `bootc-rebase`, replace the module with that release asset.
+
+CI: [`.github/workflows/linux.yml`](../.github/workflows/linux.yml)
+(also triggered by `catalog/**`, for the embedded copy check)
+builds x86_64 and aarch64 bundles in `ghcr.io/flathub-infra/flatpak-github-actions:gnome-51`,
+then installs each bundle on a clean runner and runs, inside the sandbox, the
+helper (`version`, `drives`, `catalog`), the pytest suite against the
+installed code, and the UI smoke (screenshots uploaded as
+`media-writer-linux-screenshots-<arch>`). It also runs as `workflow_call` for
+the release workflow.
+
+## Signing
+
+The bundle is unsigned; integrity comes from the release's `SHA256SUMS`
+(see the job summary of each build).
+
+## Not covered automatically
+
+- The polkit prompt itself (CI and the loop test run with root authority).
+- Writing a physical USB stick.
+- A real `bootc-rebase rebase` (run it only on a disposable bootc VM) and the
+  host's polkit prompt for it; the tests run the real command lines against
+  `tests/fake_host.py`.

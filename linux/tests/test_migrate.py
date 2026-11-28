@@ -1,0 +1,293 @@
+""""Move this computer to TunaOS": parsers, MigrateFlow, and the
+MigrateController against a fake host (tests/fake_host.py) on a real GLib
+main loop. The controller runs its real command lines; only the host
+programs are fake."""
+
+import json
+import os
+
+import pytest
+from gi.repository import GLib
+
+from conftest import HERE
+from tunaos_media_writer import migrate, strings
+from tunaos_media_writer.host import Host
+from tunaos_media_writer.migrate import (
+    InvalidTransition,
+    MigrateFlow,
+    MigrateStep,
+    Offer,
+    Unavailable,
+    booted_image,
+    load_offers,
+    parse_scan,
+    plan_implemented,
+)
+from tunaos_media_writer.migrate_controller import MigrateController
+
+import fake_host
+
+REPO = os.path.dirname(os.path.dirname(HERE))
+ROOT_CATALOG = os.path.join(REPO, "catalog", "catalog.json")
+CHECKOUT_COPY = os.path.join(os.path.dirname(HERE), "tunaos_media_writer", "data", "catalog.json")
+BLUEFIN = "ghcr.io/projectbluefin/bluefin:stable"
+DAKOTA = "ghcr.io/projectbluefin/dakota:stable"
+
+
+# -- the embedded catalog ----------------------------------------------
+@pytest.mark.parametrize("copy", [CHECKOUT_COPY, migrate.CATALOG_PATH], ids=["checkout", "imported"])
+def test_embedded_catalog_is_the_repository_catalog(copy):
+    """The app offers exactly what catalog/catalog.json says: the copy it
+    reads must be byte-for-byte the shared catalog."""
+    with open(ROOT_CATALOG, "rb") as root, open(copy, "rb") as embedded:
+        assert embedded.read() == root.read(), f"{copy} differs from catalog/catalog.json; copy it again"
+
+
+def test_offers_are_the_entries_with_a_linux_block():
+    with open(ROOT_CATALOG, encoding="utf-8") as fh:
+        entries = json.load(fh)["entries"]
+    expected = [(e["id"], e["platforms"]["linux"]["imageRef"]) for e in entries if "linux" in e["platforms"]]
+    offers = load_offers()
+    assert [(o.id, o.image_ref) for o in offers] == expected
+    assert expected and len(expected) < len(entries)
+    # Every row of the list can be told apart (Yellowfin GNOME vs KDE).
+    assert all(o.name for o in offers) and len({o.label for o in offers}) == len(offers)
+
+
+# -- parsers -------------------------------------------------------------
+def test_booted_image():
+    status = {"status": {"booted": {"image": {"image": {"image": BLUEFIN, "transport": "registry"}}}}}
+    assert booted_image(json.dumps(status)) == BLUEFIN
+    assert booted_image(json.dumps({"status": {"booted": {"image": None}}})) == ""
+    assert booted_image(json.dumps({"status": {"booted": None}})) is None
+    assert booted_image(json.dumps({"apiVersion": "org.containers.bootc/v1"})) is None
+    assert booted_image("not json") is None
+    assert booted_image("[]") is None
+
+
+def test_parse_scan_reads_the_verdict_and_its_reasons():
+    out = "\n".join([
+        "=== Target image capabilities ===",
+        "Kernel:                6.12",
+        "Compatible:            NO",
+        "  - no usr/lib/ostree/prepare-root.conf found — not an ostree/bootc image",
+        "  - second reason",
+        "",
+        "=== Hardware ===",
+        "  - not a reason",
+    ])
+    result = parse_scan(out)
+    assert result.compatible is False
+    assert result.reasons == ("no usr/lib/ostree/prepare-root.conf found — not an ostree/bootc image",
+                              "second reason")
+    assert parse_scan("Compatible:            YES\n").compatible is True
+    assert parse_scan("Scanning target image x...\n").compatible is None
+
+
+def test_plan_implemented():
+    assert plan_implemented("Route: ostree -> composefs via CoreMigration (implemented)\nPhases: a")
+    assert not plan_implemented("Route: composefs -> ostree via X (planned, not yet implemented)")
+    assert not plan_implemented("")
+
+
+# -- the flow ------------------------------------------------------------
+OFFERS = [Offer("bluefin", "Bluefin", "", "", BLUEFIN), Offer("dakota", "Dakota", "", "", DAKOTA)]
+
+
+def test_flow_hides_the_booted_image():
+    flow = MigrateFlow()
+    flow.probed(BLUEFIN, OFFERS)
+    assert flow.step is MigrateStep.CHOOSE
+    assert [o.id for o in flow.visible_offers] == ["dakota"]
+
+
+def test_flow_confirmation_must_match():
+    flow = MigrateFlow()
+    flow.probed(BLUEFIN, OFFERS)
+    flow.select(OFFERS[1])
+    flow.scanned(migrate.ScanResult(True))
+    flow.planned(migrate.PlanResult("Route: x (implemented)", True))
+    flow.proceed()
+    assert not flow.confirmation_matches("")
+    assert not flow.confirmation_matches("Bluefin")
+    assert flow.confirmation_matches(" dakota ") and flow.confirmation_matches("MIGRATE")
+    with pytest.raises(InvalidTransition):
+        flow.start("yes")
+    assert flow.step is MigrateStep.CONFIRM
+
+
+# -- the controller against a fake host ----------------------------------
+@pytest.fixture
+def host(tmp_path, monkeypatch):
+    info = fake_host.install(str(tmp_path / "host"))
+    monkeypatch.setenv("PATH", f"{tmp_path / 'host' / 'bin'}{os.pathsep}{os.environ['PATH']}")
+    monkeypatch.setenv("FAKE_HOST_LOG", str(tmp_path / "host.log"))
+    for name in ("BOOTC", "BOOTED", "PKEXEC", "SCAN", "REBASE", "REBOOT", "DELAY", "ROOT"):
+        monkeypatch.delenv(f"FAKE_HOST_{name}", raising=False)
+    host = Host(flatpak_info=info)
+    host.calls = lambda: [json.loads(line)["argv"] for line in (tmp_path / "host.log").read_text().splitlines()]
+    return host
+
+
+def probed(host, run_until):
+    flow = MigrateFlow()
+    ctl = MigrateController(flow, host)
+    ctl.enter()
+    run_until(lambda: flow.step is not MigrateStep.PROBING)
+    return flow, ctl
+
+
+def reviewed(host, run_until, image=DAKOTA):
+    flow, ctl = probed(host, run_until)
+    assert flow.step is MigrateStep.CHOOSE, ctl.details
+    ctl.select(next(o for o in flow.visible_offers if o.image_ref == image))
+    run_until(lambda: flow.step is not MigrateStep.CHECKING)
+    assert flow.step is MigrateStep.REVIEW
+    return flow, ctl
+
+
+def test_host_paths_inside_flatpak(host, tmp_path):
+    assert host.in_flatpak and host.app_path == str(tmp_path / "host" / "app")
+    assert host.rebase_binary() == str(tmp_path / "host" / "app" / "libexec" / "bootc-rebase")
+    assert host.argv(["bootc", "status"], privileged=True) == ["flatpak-spawn", "--host", "pkexec", "bootc", "status"]
+
+
+def test_host_paths_outside_flatpak(tmp_path, monkeypatch):
+    monkeypatch.setenv("TUNAOS_BOOTC_REBASE", "/opt/bootc-rebase")
+    host = Host(flatpak_info=str(tmp_path / "absent"))
+    assert host.argv(["bootc", "status"], privileged=True) == ["pkexec", "bootc", "status"]
+    assert host.rebase_binary() == "/opt/bootc-rebase"
+
+
+@pytest.mark.parametrize("mode", ["missing", "package"])
+def test_not_a_bootc_host_cannot_migrate(host, run_until, monkeypatch, mode):
+    monkeypatch.setenv("FAKE_HOST_BOOTC", mode)
+    flow, ctl = probed(host, run_until)
+    assert flow.step is MigrateStep.UNAVAILABLE
+    assert flow.unavailable is Unavailable.NOT_BOOTC
+    assert flow.unavailable_message == strings.MIGRATE_NOT_BOOTC
+    assert flow.visible_offers == []
+    if mode == "package":
+        # bootc answers without root here: no password prompt for a "no".
+        assert ["pkexec", "bootc", "status", "--json"] not in host.calls()
+
+
+def test_bootc_host_probes_with_root_and_hides_the_booted_image(host, run_until):
+    flow, ctl = probed(host, run_until)
+    assert flow.step is MigrateStep.CHOOSE, ctl.details
+    assert host.calls()[:4] == [
+        ["flatpak-spawn", "--host", "bootc", "status", "--json"],
+        ["bootc", "status", "--json"],
+        ["flatpak-spawn", "--host", "pkexec", "bootc", "status", "--json"],
+        ["pkexec", "bootc", "status", "--json"],
+    ]
+    images = [o.image_ref for o in flow.visible_offers]
+    assert BLUEFIN not in images and DAKOTA in images
+    assert len(images) == len(load_offers()) - 1
+
+
+def test_dismissed_password_prompt_can_be_retried(host, run_until, monkeypatch):
+    monkeypatch.setenv("FAKE_HOST_PKEXEC", "dismiss")
+    flow, ctl = probed(host, run_until)
+    assert (flow.step, flow.unavailable) == (MigrateStep.UNAVAILABLE, Unavailable.PERMISSION)
+    assert flow.unavailable_message == strings.MIGRATE_PROBE_PERMISSION
+    monkeypatch.delenv("FAKE_HOST_PKEXEC")
+    ctl.probe()
+    run_until(lambda: flow.step is not MigrateStep.PROBING)
+    assert flow.step is MigrateStep.CHOOSE
+
+
+def test_incompatible_image_disables_continue(host, run_until, monkeypatch):
+    monkeypatch.setenv("FAKE_HOST_SCAN", "no")
+    flow, _ctl = reviewed(host, run_until)
+    assert flow.scan.compatible is False
+    assert flow.scan.reasons == ("no usr/lib/ostree/prepare-root.conf found — not an ostree/bootc image",)
+    assert flow.plan.ok
+    assert not flow.can_continue
+    with pytest.raises(InvalidTransition):
+        flow.proceed()
+
+
+def test_failed_scan_shows_why_and_disables_continue(host, run_until, monkeypatch):
+    monkeypatch.setenv("FAKE_HOST_SCAN", "fail")
+    flow, _ctl = reviewed(host, run_until)
+    assert flow.scan.compatible is None
+    assert flow.scan.error == "Error: failed to fetch manifest: 404 Not Found"
+    assert not flow.can_continue
+
+
+def test_review_shows_scan_and_plan(host, run_until, tmp_path):
+    flow, _ctl = reviewed(host, run_until)
+    assert flow.scan.compatible is True and flow.can_continue
+    assert flow.plan.text.splitlines()[0] == "Route: ostree -> composefs via CoreMigration (implemented)"
+    binary = str(tmp_path / "host" / "app" / "libexec" / "bootc-rebase")
+    calls = host.calls()
+    assert ["flatpak-spawn", "--host", binary, "scan", DAKOTA] in calls
+    assert ["flatpak-spawn", "--host", binary, "rebase", "--target-image", DAKOTA, "--plan"] in calls
+
+
+def test_going_back_while_checking_drops_the_results(host, run_until, monkeypatch):
+    flow, ctl = probed(host, run_until)
+    monkeypatch.setenv("FAKE_HOST_DELAY", "0.3")
+    ctl.select(flow.visible_offers[0])
+    procs = list(ctl._checks)
+    ctl.back()
+    assert flow.step is MigrateStep.CHOOSE
+    run_until(lambda: all(p.exit_code is not None for p in procs), timeout=10)
+    settled = []
+    GLib.timeout_add(200, lambda: settled.append(True))
+    run_until(lambda: settled)
+    assert flow.step is MigrateStep.CHOOSE and flow.scan is None and flow.plan is None
+
+
+def start_migration(host, run_until):
+    flow, ctl = reviewed(host, run_until)
+    flow.proceed()
+    lines = []
+    flow.connect_log(lines.append)
+    ctl.start("migrate")
+    assert flow.step is MigrateStep.RUNNING
+    run_until(lambda: flow.step is not MigrateStep.RUNNING)
+    return flow, ctl, lines
+
+
+def test_successful_migration_offers_reboot(host, run_until, tmp_path):
+    flow, ctl, lines = start_migration(host, run_until)
+    assert flow.step is MigrateStep.DONE, ctl.details
+    binary = str(tmp_path / "host" / "app" / "libexec" / "bootc-rebase")
+    assert ["flatpak-spawn", "--host", "pkexec", binary, "rebase", "--target-image", DAKOTA] in host.calls()
+    # stdout and stderr both stream into the log view (two pipes: no
+    # order between them).
+    assert {"phase 1/4: import", "Migration staged. Reboot to finish."} <= set(lines)
+    ctl.reboot()
+    run_until(lambda: ["systemctl", "reboot"] in host.calls())
+    assert ["flatpak-spawn", "--host", "systemctl", "reboot"] in host.calls()
+
+
+def test_failed_reboot_says_so(host, run_until, monkeypatch):
+    flow, ctl, _lines = start_migration(host, run_until)
+    monkeypatch.setenv("FAKE_HOST_REBOOT", "1")
+    ctl.reboot()
+    notices = []
+    flow.connect(lambda f: notices.append(f.take_notice()))
+    run_until(lambda: notices)
+    assert notices == [strings.MIGRATE_REBOOT_FAILED] and flow.step is MigrateStep.DONE
+
+
+def test_failed_migration_shows_the_last_stderr_line(host, run_until, monkeypatch):
+    monkeypatch.setenv("FAKE_HOST_REBASE", "fail")
+    flow, ctl, lines = start_migration(host, run_until)
+    assert flow.step is MigrateStep.FAILED
+    assert flow.error == "No space left on device (os error 28)"
+    assert "Error: deploy failed" in lines
+    ctl.back()
+    assert flow.step is MigrateStep.CHOOSE
+
+
+def test_dismissed_password_for_migration(host, run_until, monkeypatch):
+    flow, ctl = reviewed(host, run_until)
+    flow.proceed()
+    monkeypatch.setenv("FAKE_HOST_PKEXEC", "dismiss")
+    ctl.start("Dakota")
+    run_until(lambda: flow.step is not MigrateStep.RUNNING)
+    assert (flow.step, flow.error) == (MigrateStep.FAILED, strings.MIGRATE_PERMISSION)
