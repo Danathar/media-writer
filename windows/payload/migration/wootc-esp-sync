@@ -1,0 +1,281 @@
+#!/bin/bash
+# /usr/local/bin/wootc-esp-sync
+# Self-healing Windows-ESP kernel sync, run on every boot of the installed
+# system (wootc-esp-sync.service).
+#
+# Why: Phase-2 boots load the kernel+initramfs from the *Windows* ESP (the
+# signed GRUB cannot read NTFS, and cannot loop-mount the root disk). After
+# any OS update (`bootc update`, apt/pacman kernel upgrade), the ESP copy
+# goes stale. This service compares the system's current boot artifacts
+# with the ESP pair and refreshes them plus grub.cfg when they differ.
+# Updates take effect on the next boot. Signed-trio refresh is journaled and
+# cross-compatible; same-name kernel/initramfs publication is not pair-atomic.
+#
+# Kernel discovery understands BLS and classic /boot layouts, but the current
+# signed-chain controller requires a measured loop root and either complete
+# bootupd sources or package-bound Debian, Ubuntu and RPM classic sources. Other
+# classic package providers remain open under #333; unsupported identities
+# refuse before any ESP write.
+# systemd-boot installs (BOOTLOADER=systemd in host-esp.conf) and installs
+# without the controller refresh the kernel pair and loader configuration
+# directly and never touch the signed chain (see "Direct refresh" below).
+#
+# The SIGNED CHAIN goes stale the same way, and worse (#333). shim, GRUB and
+# MokManager are staged once by the Windows installer and then never touched,
+# while Microsoft ships SBAT revocations through Windows Update: when a
+# generation is revoked, the firmware stops launching a shim below it, and a
+# machine that booted Linux yesterday stops today with no change the user
+# made. CVE fixes in shim and GRUB never arrive either. The deployment
+# already carries a current signed chain (bootupd's payload), so this copies
+# it forward — but only after wootc-shim-trust has graded the candidate
+# against the firmware's own trust store and the installed SBAT generation,
+# because a shim the firmware will not accept is worse than a stale one: the
+# stale one still boots.
+#
+# Test hooks: WOOTC_ESP_DIR overrides mounting (points at a fake ESP);
+# WOOTC_BOOT_DIR overrides /boot; WOOTC_CMDLINE overrides /proc/cmdline;
+# WOOTC_CHAIN_SOURCE overrides where the replacement signed chain is read
+# from (normally bootupd's staged payload).
+
+set -Eeuo pipefail
+
+log() { printf '[wootc-esp-sync] %s\n' "$*"; }
+
+CONF="${WOOTC_ESP_CONF:-/etc/wootc/host-esp.conf}"
+BOOT="${WOOTC_BOOT_DIR:-/boot}"
+CMDLINE_FILE="${WOOTC_CMDLINE:-/proc/cmdline}"
+
+ESP_MNT=""
+MOUNTED=0
+cleanup() {
+    [[ "$MOUNTED" -eq 1 ]] && umount "$ESP_MNT" 2>/dev/null || true
+}
+trap cleanup EXIT
+
+# ── Locate the Windows ESP ──────────────────────────────────────────────────
+if [[ -n "${WOOTC_ESP_DIR:-}" ]]; then
+    ESP_MNT="$WOOTC_ESP_DIR"
+else
+    [[ -f "$CONF" ]] || { log "no $CONF — not a wootc ESP-boot system; nothing to do"; exit 0; }
+    # shellcheck disable=SC1090
+    . "$CONF"   # HOST_ESP_UUID=...
+    [[ -n "${HOST_ESP_UUID:-}" ]] || { log "HOST_ESP_UUID missing from $CONF"; exit 0; }
+    ESP_DEV="/dev/disk/by-uuid/$HOST_ESP_UUID"
+    [[ -b "$ESP_DEV" ]] || { log "ESP $ESP_DEV not present; skipping"; exit 0; }
+    ESP_MNT=/run/wootc-esp
+    mkdir -p "$ESP_MNT"
+    if ! mountpoint -q "$ESP_MNT"; then
+        mount -t vfat "$ESP_DEV" "$ESP_MNT" || { log "cannot mount ESP"; exit 0; }
+        MOUNTED=1
+    fi
+fi
+
+WOOTC_DIR="$ESP_MNT/EFI/wootc"
+[[ -d "$WOOTC_DIR" ]] || { log "no EFI/wootc on ESP; not a Phase-2 layout"; exit 0; }
+
+# ── composefs: bootc's entries in /sysroot/boot, GRUB on the Windows ESP ───
+# PHASE2_BOOT=composefs-bls is the deployer's record that bootc's entries
+# were moved into the GRUB layout (wootc-cfs-boot adopt). The menu is a
+# rendering of all of them, not one kernel pair, so wootc-cfs-boot owns it.
+if [[ "${PHASE2_BOOT:-}" == composefs-bls ]]; then
+    "${WOOTC_CFS_BOOT:-/var/usrlocal/bin/wootc-cfs-boot}" sync \
+        --boot "${WOOTC_BOOT_DIR:-/sysroot/boot}" --esp "$ESP_MNT"
+    exit 0
+fi
+
+# ── Discover the system's current default kernel/initramfs/cmdline ─────────
+KERNEL=""
+INITRD=""
+OPTIONS=""
+
+shopt -s nullglob
+bls_entries=("$BOOT"/loader/entries/*.conf)
+shopt -u nullglob
+
+if [[ ${#bls_entries[@]} -gt 0 ]]; then
+    # BLS layout (ostree, Fedora, EL): blscfg sorts entries version-descending
+    # and boots the first — mirror that choice.
+    entry=$(printf '%s\n' "${bls_entries[@]}" | sort -Vr | head -1)
+    kpath=$(awk '$1=="linux"{print $2; exit}' "$entry")
+    ipath=$(awk '$1=="initrd"{print $2; exit}' "$entry")
+    OPTIONS=$(awk '$1=="options"{$1=""; print; exit}' "$entry" | sed 's/^ //')
+    # BLS paths are relative to the partition holding them ($BOOT).
+    KERNEL="$BOOT${kpath}"
+    INITRD="$BOOT${ipath}"
+    [[ -f "$KERNEL" ]] || KERNEL="$BOOT/${kpath#/boot/}"
+    [[ -f "$INITRD" ]] || INITRD="$BOOT/${ipath#/boot/}"
+else
+    # Classic layout (Debian, Arch): newest versioned kernel wins.
+    shopt -s nullglob
+    kernels=("$BOOT"/vmlinuz-*)
+    shopt -u nullglob
+    if [[ ${#kernels[@]} -gt 0 ]]; then
+    KERNEL=$(printf '%s\n' "${kernels[@]}" | sort -Vr | head -1)
+    kver="${KERNEL##*/vmlinuz-}"
+    for cand in "$BOOT/initramfs-$kver.img" "$BOOT/initrd.img-$kver" "$BOOT/initramfs-linux.img"; do
+        [[ -f "$cand" ]] && { INITRD="$cand"; break; }
+    done
+    fi
+    if [[ -f /etc/kernel/cmdline ]]; then
+        OPTIONS=$(cat /etc/kernel/cmdline)
+    else
+        # Reuse the running cmdline minus loader-owned arguments.
+        OPTIONS=$(tr ' ' '\n' < "$CMDLINE_FILE" | grep -vE '^(BOOT_IMAGE=|initrd=)' | tr '\n' ' ')
+    fi
+fi
+
+HAVE_KERNEL_PAIR=0
+[[ ! -f "$KERNEL" || ! -f "$INITRD" ]] || HAVE_KERNEL_PAIR=1
+
+# The loop-attach arguments must survive: without wootc.host_uuid= and
+# loop= the initramfs cannot find the root disk. Carry them from the
+# running cmdline when the source options lost them.
+for arg in $(tr ' ' '\n' < "$CMDLINE_FILE" | grep -E '^(wootc\.host_uuid=|loop=)' || true); do
+    case " $OPTIONS " in
+        *" $arg "*) ;;
+        *) OPTIONS="$OPTIONS $arg" ;;
+    esac
+done
+# Drop tokens with unexpanded BLS variables and boot noise.
+OPTIONS=$(printf '%s' "$OPTIONS" | tr ' ' '\n' | grep -v '\$' | grep -vE '^(quiet|rhgb|splash)$' | tr '\n' ' ' | sed 's/  */ /g;s/ $//')
+
+# grub.cfg lives at the signed GRUB's embedded prefix; find it rather than
+# assuming a vendor name (fedora today, target-signed vendors tomorrow).
+WANT_CFG="# wootc Phase 2 - boot installed system from root disk (auto-synced)
+set default=0
+set timeout=3
+
+menuentry \"wootc Linux\" {
+    linux /EFI/wootc/phase2-vmlinuz $OPTIONS console=tty1
+    initrd /EFI/wootc/phase2-initramfs.img
+}
+
+menuentry \"Windows\" {
+    insmod part_gpt
+    insmod chain
+    search --no-floppy --set=root --file /EFI/Microsoft/Boot/bootmgfw.efi
+    chainloader /EFI/Microsoft/Boot/bootmgfw.efi
+}
+"
+changed=0
+report() {
+    if [[ "$changed" -eq 1 ]]; then
+        sync
+        log "ESP refreshed — $1"
+    else
+        log "ESP already current"
+    fi
+}
+CONTROL=${WOOTC_ESP_CONTROL:-/var/usrlocal/bin/wootc-esp-control}
+
+# ── Direct refresh: systemd-boot, or no installed controller ───────────────
+# The authenticated controller below needs a shim/GRUB/MokManager trio and an
+# owned EFI/<vendor>/grub.cfg. Two kinds of install have no route to it:
+#   - BOOTLOADER=systemd, which the deployer records in host-esp.conf for the
+#     composefs-native and systemd-boot images whose Phase 2 entry is
+#     loader/entries/wootc.conf. Those images ship no trio to authenticate.
+#     Only that record selects this route: a systemd-boot binary another OS
+#     left on the ESP never does.
+#   - an install whose deployer could not run the controller's helpers in the
+#     target image; deploy.sh then leaves the controller out and says so.
+# Both keep the kernel pair and the loader configuration current, as before
+# the controller existed, and leave the signed chain untouched.
+direct_file() {  # direct_file SOURCE DESTINATION
+    local src="$1" dst="$2"
+    if [[ ! -f "$dst" ]] || ! cmp -s "$src" "$dst"; then
+        cp "$src" "$dst.new"
+        mv -f "$dst.new" "$dst"
+        changed=1
+        log "updated ${dst#"$ESP_MNT"/}"
+    fi
+}
+direct_text() {  # direct_text TEXT DESTINATION
+    local text="$1" dst="$2"
+    if [[ ! -f "$dst" ]] || ! printf '%s' "$text" | cmp -s - "$dst"; then
+        printf '%s' "$text" > "$dst.new"
+        mv -f "$dst.new" "$dst"
+        changed=1
+        log "updated ${dst#"$ESP_MNT"/}"
+    fi
+}
+if [[ "${BOOTLOADER:-}" == systemd || ! -x "$CONTROL" ]]; then
+    [[ "$HAVE_KERNEL_PAIR" -eq 1 ]] || { log "kernel/initramfs not found (kernel=$KERNEL initrd=$INITRD)"; exit 0; }
+    if [[ "${BOOTLOADER:-}" == systemd ]]; then
+        direct_file "$KERNEL" "$WOOTC_DIR/phase2-vmlinuz"
+        direct_file "$INITRD" "$WOOTC_DIR/phase2-initramfs.img"
+        mkdir -p "$ESP_MNT/loader/entries"
+        direct_text "title wootc Linux
+linux /EFI/wootc/phase2-vmlinuz
+initrd /EFI/wootc/phase2-initramfs.img
+options $OPTIONS console=tty1
+" "$ESP_MNT/loader/entries/wootc.conf"
+    else
+        log "no signed-chain controller at $CONTROL; refreshing the kernel pair and grub.cfg only"
+        GRUB_CFG=""
+        for d in "$ESP_MNT"/EFI/*/grub.cfg; do
+            [[ -f "$d" ]] && grep -q '# wootc' "$d" && { GRUB_CFG="$d"; break; }
+        done
+        # Without wootc's marker no grub.cfg here is ours to rewrite.
+        [[ -n "$GRUB_CFG" ]] || { log "no wootc grub.cfg on the ESP; nothing refreshed"; exit 0; }
+        direct_file "$KERNEL" "$WOOTC_DIR/phase2-vmlinuz"
+        direct_file "$INITRD" "$WOOTC_DIR/phase2-initramfs.img"
+        direct_text "$WANT_CFG" "$GRUB_CFG"
+    fi
+    report "the next boot uses the updated kernel"
+    exit 0
+fi
+
+# ── Compare and sync ────────────────────────────────────────────────────────
+[[ -n "${HOST_ESP_UUID:-}" ]] || HOST_ESP_UUID=${WOOTC_ESP_UUID:-}
+[[ -n "$HOST_ESP_UUID" ]] || { log "missing observed ESP UUID configuration"; exit 1; }
+control_args=(--esp "$ESP_MNT" --uuid "$HOST_ESP_UUID")
+[[ -z "${WOOTC_HOST_DIR:-}" ]] || control_args+=(--host "$WOOTC_HOST_DIR")
+# Ownership and fresh boot/root identity precede every artifact/config write.
+# A full same-source trio is authenticated and recovered under the writer lock.
+prepare_args=()
+[[ "$HAVE_KERNEL_PAIR" -eq 0 ]] || prepare_args+=(--kernel "$KERNEL")
+prepared=$("$CONTROL" prepare "${control_args[@]}" "${prepare_args[@]}")
+# Parse and validate the bounded controller result before any artifact write.
+config_lines=$(printf '%s' "$prepared" | python3 -c '
+import json,sys
+raw=sys.stdin.buffer.read(65537)
+if len(raw)>65536: raise ValueError("oversized controller output")
+data=json.loads(raw)
+if not isinstance(data.get("chainChanged"),bool): raise ValueError("invalid chain change result")
+paths=data["cfgs"]
+if not isinstance(paths,list) or not paths or any(not isinstance(p,str) or not p.endswith("/grub.cfg") or "\n" in p or ".." in p.split("/") or p.startswith("/") for p in paths): raise ValueError("invalid config paths")
+print("\n".join(paths))
+')
+mapfile -t GRUB_CONFIGS <<< "$config_lines"
+chain_changed=$(printf '%s' "$prepared" | python3 -c 'import json,sys;print(int(json.load(sys.stdin)["chainChanged"]))')
+[[ "$chain_changed" -eq 0 ]] || changed=1
+if [[ "$HAVE_KERNEL_PAIR" -eq 0 ]]; then
+    [[ "$chain_changed" -eq 0 ]] || log "signed chain refreshed"
+    log "signed chain checked; no complete kernel/initramfs source pair under $BOOT"
+    exit 0
+fi
+
+sync_file() {
+    local src="$1" dst="$2"
+    if [[ ! -f "$dst" ]] || ! cmp -s "$src" "$dst"; then
+        "$CONTROL" write "${control_args[@]}" --source "$src" --destination "${dst#"$ESP_MNT"/}" >/dev/null
+        changed=1
+        log "updated $(basename "$dst")"
+    fi
+}
+sync_file "$KERNEL" "$WOOTC_DIR/phase2-vmlinuz"
+sync_file "$INITRD" "$WOOTC_DIR/phase2-initramfs.img"
+for config_relative in "${GRUB_CONFIGS[@]}"; do
+    GRUB_CFG="$ESP_MNT/$config_relative"
+    if [[ ! -f "$GRUB_CFG" ]] || [[ "$(cat "$GRUB_CFG")" != "$WANT_CFG" ]]; then
+        config_source=$(mktemp)
+        printf '%s' "$WANT_CFG" > "$config_source"
+        "$CONTROL" write "${control_args[@]}" --source "$config_source" --destination "$config_relative" >/dev/null
+        rm -f "$config_source"
+        changed=1
+        log "updated $config_relative"
+    fi
+done
+
+# Signed-trio publication completed by the locked, journaled prepare above.
+report "verified artifacts are ready for the next boot"

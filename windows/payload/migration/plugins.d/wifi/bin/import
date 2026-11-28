@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+STATE_DIR="${WOOTC_STATE_DIR:-/var/lib/wootc}"
+exec python3 "$(dirname "${BASH_SOURCE[0]}")/../../import-result.py" \
+    --state-dir "$STATE_DIR" wootc-wifi-bridge

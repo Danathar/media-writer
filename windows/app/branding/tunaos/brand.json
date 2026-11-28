@@ -1,0 +1,15 @@
+{
+  "name": "TunaOS",
+  "productName": "TunaOS Installer",
+  "exeName": "TunaOS-Installer",
+  "tagline": "Your friendly Linux desktop — your Windows files come along.",
+  "logoEmoji": "🐟",
+  "accent": "#2f9e8f",
+  "accentText": "#ffffff",
+  "installVerb": "Install",
+  "defaultImage": "yellowfin-gnome",
+  "hideCustomImage": true,
+  "preloadImage": true,
+  "publisher": "TunaOS",
+  "fileDescription": "TunaOS Installer"
+}

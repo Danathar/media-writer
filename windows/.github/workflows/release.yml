@@ -1,0 +1,466 @@
+name: Release
+
+# E2E-GATED RELEASE, two channels, one pipeline (docs/branding-and-distribution.md §1):
+#
+#   tag v* / dispatch ─► tests ─► E2E gate (real Windows VM) ─► build + publish
+#   nightly GUI E2E green on main (workflow_run) ────────────► build + publish
+#                                                              (auto-vYYYYMMDD-<sha>, pre-release)
+#
+# The tagged channel proves the exact tag with a fresh E2E run. The auto
+# channel's gate is the green nightly that triggered it: the release is cut
+# from the exact SHA the nightly proved, so no additional VM time is burned.
+# No green nightly, no auto release. wootc writes to a stranger's only
+# computer — "the unit tests passed" is not a sufficient bar to ship on.
+#
+# Every release ships the shared boot chain, the native WinUI setup assets,
+# and one Wails compatibility executable. Earlier releases published wootc.exe
+# alone, leaving deployerBaseURL() pointing at assets that never existed (#196).
+
+on:
+  push:
+    tags: ['v*']
+  workflow_run: # zizmor: ignore[dangerous-triggers] publish runs only for same-repo schedule or dispatch runs on main, see its if
+    workflows: ['E2E GUI-driven (publish timelapse)']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Publish as this tag (e.g. v0.1.0) — a FULL release, created by the workflow itself. Empty = manual-v* pre-release.'
+        type: string
+        default: ''
+      skip_e2e:
+        description: 'Emergency: publish WITHOUT the E2E gate (documents itself in the release notes)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: read                 # granted through to the reusable e2e-hosted (base-image pull)
+  actions: read                  # e2e-hosted's native jobs list this run's artifacts
+
+concurrency:
+  group: release-${{ github.event_name == 'workflow_run' && 'auto' || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # ── 1. cheap signal first: never burn ~90 min of VM on a broken tree ───────
+  # Tag/dispatch channel only — the auto channel's SHA already passed the
+  # nightly, which runs these same suites en route.
+  tests:
+    name: fast + integration
+    if: ${{ github.event_name != 'workflow_run' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with: { submodules: recursive, persist-credentials: false }
+      - uses: actions/setup-go@v7.1.0
+        with: { go-version: '1.27', cache: false }
+      # Before ~90 min of VM: a final tag without its narrative notes, or
+      # with notes still marked draft, can never publish (#242).
+      - name: Narrative release notes gate
+        env:
+          REQUESTED_TAG: ${{ inputs.release_tag }}
+        run: |
+          tag="${REQUESTED_TAG}"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then tag="${GITHUB_REF_NAME}"; fi
+          if [ -n "$tag" ]; then bash tools/release/check-notes.sh "$tag"; fi
+      - name: Install fast-tier system test dependencies
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq bats rsync qemu-system-common qemu-system-gui binutils
+      - run: bash tests/run.sh fast
+      - uses: $/.github/actions/podman-runtime
+      - run: bash tests/migration/test-bridge.sh
+
+  # ── 2. the gate: GUI native install and graduation from Windows ───────────
+  e2e-gate:
+    name: E2E gate (real Windows VM)
+    needs: tests
+    if: ${{ github.event_name != 'workflow_run' && !inputs.skip_e2e }}
+    uses: $/.github/workflows/e2e-hosted.yml
+    with:
+      # Gate on the shipped WinUI shell, not the one-release Wails fallback.
+      # This is the same real GUI path that the setup assets will expose.
+      # The alpha image is proven through the REAL GUI before publishing.
+      image: ghcr.io/projectbluefin/bluefin:stable
+      win_version: '11'
+      bitlocker: 'off'
+      gui_install: true
+      gui_frontend: native
+      phase3: true
+
+  # ── 3. publish — only reachable when a gate passed (or was waived) ────────
+  publish:
+    name: build + publish
+    permissions:
+      contents: write
+      packages: read
+      actions: write             # dispatch native packaging (it dispatches winget)
+      # GitHub OIDC for Azure Trusted Signing (#229). This job only: the
+      # token proves "the release job of tuna-os/wootc", and no other job
+      # needs to prove that. No Azure configuration = never requested.
+      id-token: write
+    # The federated credential's subject. Tag pushes, dispatches and the auto
+    # channel all run under different refs; the environment is one stable
+    # claim (repo:tuna-os/wootc:environment:release) for all of them.
+    environment: release
+    needs: [tests, e2e-gate]
+    if: >-
+      ${{ always() && (
+        (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.head_repository.full_name == github.repository &&
+          (github.event.workflow_run.event == 'schedule' || github.event.workflow_run.event == 'workflow_dispatch')) ||
+        (github.event_name != 'workflow_run' && needs.tests.result == 'success' &&
+          (needs.e2e-gate.result == 'success' || inputs.skip_e2e))
+      ) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          submodules: recursive
+          # Auto channel: build the exact SHA the nightly proved, not
+          # whatever main has moved to since.
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.ref }}
+          persist-credentials: false
+      # Reclaim BEFORE the tool setups, and never touch the toolcache: the
+      # first publish run (32557070841) deleted $AGENT_TOOLSDIRECTORY and
+      # /usr/local/lib/node_modules AFTER setup-node had installed Node
+      # there — npm vanished, the brand build died, and a PASSED E2E gate
+      # was thrown away one job later. dotnet/android/ghc/boost/swift free
+      # ~25 GB, which is all the deployer image build needs.
+      - name: Reclaim disk (the deployer image build needs the room)
+        run: |
+          df -h / || true
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+                      /usr/local/share/boost /usr/share/swift || true
+          sudo apt-get clean
+          docker image prune -af 2>/dev/null || true
+          echo "--- after cleanup ---"; df -h /
+
+      - uses: actions/setup-go@v7.1.0
+        with: { go-version: '1.27', cache: false }
+      - uses: actions/setup-node@v7.1.0
+        with: { node-version: '26', package-manager-cache: false }
+      - uses: ./.github/actions/podman-runtime # zizmor: ignore[self-repository] job runs the checked-out workflow_run head_sha's action, not the workflow commit's
+
+      - name: Resolve channel + tag
+        id: chan
+        env:
+          REQUESTED_TAG: ${{ inputs.release_tag }}
+          WORKFLOW_RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          # Reject output-file/manifest injection as well as malformed tags.
+          tag="${REQUESTED_TAG}"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then tag="${GITHUB_REF_NAME}"; fi
+          if [ -n "$tag" ] && [[ ! "$tag" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo '::error::Expected a release tag such as v1.2.3 or v1.2.3-rc.1'
+            exit 1
+          fi
+          if [ "${{ github.event_name }}" = "workflow_run" ]; then
+            sha="$WORKFLOW_RUN_HEAD_SHA"
+            {
+              echo "tag=auto-v$(date -u +%Y%m%d)-${sha::7}"
+              echo "prerelease=true"
+              echo "channel=auto"
+            } >> "$GITHUB_OUTPUT"
+          elif [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            {
+              echo "tag=${GITHUB_REF_NAME}"
+              echo "prerelease=false"
+              echo "channel=tagged"
+            } >> "$GITHUB_OUTPUT"
+          elif [ -n "$REQUESTED_TAG" ]; then
+            # Dispatch with an explicit tag: a FULL release. The release
+            # action creates the tag at the dispatched SHA using the
+            # workflow's own token, so cutting a release needs no tag-push
+            # rights anywhere else — pick the branch, name the tag, and the
+            # same E2E gate stands in front of it.
+            {
+              echo "tag=$REQUESTED_TAG"
+              echo "prerelease=false"
+              echo "channel=tagged"
+            } >> "$GITHUB_OUTPUT"
+          else
+            # workflow_dispatch from a branch: synthesize a tag rather than
+            # publishing a release literally named "main".
+            {
+              echo "tag=manual-v$(date -u +%Y%m%d)-${GITHUB_SHA::7}"
+              echo "prerelease=true"
+              echo "channel=manual"
+            } >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build deployer boot artifacts
+        # The same builds the E2E harness performs (tests/e2e/run-e2e.sh):
+        # deployer kernel+initramfs out of the deployer image, signed
+        # shim+GRUB out of a Fedora container, wubildr best-effort.
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          podman build -t wootc-deployer -f payload/deployer/Containerfile .
+          for artifact in deployer-vmlinuz deployer-initramfs.img; do
+            podman run --rm --entrypoint /bin/cat wootc-deployer "/out/$artifact" \
+              > "release-assets/$artifact"
+            [ -s "release-assets/$artifact" ] || { echo "::error::empty $artifact"; exit 1; }
+          done
+          # The shim must be signed by a Microsoft UEFI CA the user's firmware
+          # actually holds, or the reboot ends at "bad shim signature" with
+          # nothing said beforehand (#322). Fedora 44 ships shim-x64-16.1-5,
+          # signed ONLY by the 2011 authority whose certificate expired
+          # 2026-06-27; 16.1-7 is dual-signed (2011 AND 2023), which boots on
+          # old and new firmware alike. Pinned by exact NVR because "latest"
+          # is how a single-signed build silently comes back. Drop the pin
+          # when a numbered Fedora ships a dual-signed shim of its own — the
+          # --require check below holds the line either way.
+          SHIM_NVR="shim-x64-16.1-7.x86_64"
+          SHIM_RPM="https://kojipkgs.fedoraproject.org/packages/shim/16.1/7/x86_64/${SHIM_NVR}.rpm"
+          # Copy out of /usr/lib/efi/shim/<ver>/ (where the package owns the
+          # files at every version seen so far), with the /boot/efi path the
+          # post-install scriptlet populates as the fallback.
+          CID=$(podman create quay.io/fedora/fedora:44 \
+            bash -c "dnf install -y -q '$SHIM_RPM' grub2-efi-x64 2>/dev/null && \
+              for f in shimx64.efi mmx64.efi; do \
+                cp /usr/lib/efi/shim/*/EFI/fedora/\$f /tmp/ 2>/dev/null || \
+                cp /boot/efi/EFI/fedora/\$f /tmp/; done && \
+              cp /boot/efi/EFI/fedora/grubx64.efi /tmp/ && echo DONE")
+          podman start -a "$CID"
+          podman cp "$CID:/tmp/shimx64.efi" release-assets/shimx64.efi
+          podman cp "$CID:/tmp/grubx64.efi" release-assets/grubx64.efi
+          # MokManager: shim launches it for the MOK enrollment that
+          # custom-kernel images (Bazzite, #248) queue during deploy. Signed
+          # by Fedora's own key and verified by shim, not by the firmware —
+          # so it is deliberately NOT graded against the Microsoft CAs.
+          podman cp "$CID:/tmp/mmx64.efi" release-assets/mmx64.efi
+          podman rm "$CID"
+          [ -s release-assets/shimx64.efi ] && [ -s release-assets/grubx64.efi ] \
+            && [ -s release-assets/mmx64.efi ] || {
+            echo "::error::signed shim/GRUB extraction failed"; exit 1; }
+          # Record which Microsoft CA generations signed what we are shipping,
+          # and refuse to publish a shim that cannot boot on 2023-only
+          # firmware. The installer reads this file (or the value stamped into
+          # the exe below) to refuse BEFORE arming rather than after the
+          # reboot.
+          python3 packaging/shim-authorities.py --require 2023 --json \
+            release-assets/shimx64.efi > release-assets/shim-authorities.json
+          cat release-assets/shim-authorities.json
+          # wubildr is best-effort in the harness too — the signed shim chain
+          # is the fallback path.
+          if podman build -t wootc-wubildr -f payload/wubildr/Containerfile .; then
+            podman run --rm --entrypoint /bin/cat wootc-wubildr /out/wubildr.efi \
+              > release-assets/wubildr.efi || rm -f release-assets/wubildr.efi
+          fi
+          ls -lh release-assets/
+        working-directory: ${{ github.workspace }}
+
+      - name: Create a signing key for this release only
+        run: | # zizmor: ignore[github-env] writes a mktemp path under RUNNER_TEMP, no external input
+          set -euo pipefail
+          key_dir=$(mktemp -d "$RUNNER_TEMP/wootc-signing.XXXXXX")
+          (cd app && go run ./tools/signmanifest generate "$key_dir/seed" "$key_dir/public.hex")
+          echo "WOOTC_SIGNING_DIR=$key_dir" >> "$GITHUB_ENV"
+
+      # ORDER IS LOAD-BEARING: sign after every exe is built and BEFORE the
+      # checksums. Authenticode rewrites the file, so SHA256SUMS written first
+      # would describe bytes nobody downloads and every install would die at
+      # the installer's fail-closed verification (#53). tests/unit/
+      # release-pipeline.bats pins this order.
+      # Azure Trusted Signing (#229): log in with the job's OIDC token, no
+      # stored secret. Skipped unless the store type is TRUSTEDSIGNING and
+      # AZURE_CLIENT_ID is set, so an unconfigured repo still ships unsigned.
+      # continue-on-error hands a failed login to sign-exes.sh, which applies
+      # the channel rule: a tagged release stops, a pre-release says so.
+      - name: Azure login for Trusted Signing (OIDC)
+        id: azure-login
+        if: ${{ vars.WOOTC_SIGN_STORETYPE == 'TRUSTEDSIGNING' && vars.AZURE_CLIENT_ID != '' }}
+        continue-on-error: true
+        uses: azure/login@v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Authenticode-sign the installers (#230)
+        id: authenticode
+        env:
+          CHANNEL: ${{ steps.chan.outputs.channel }}
+          # Trusted Signing over OIDC: sign-exes.sh fetches the access token
+          # itself, immediately before signing (it expires in about an hour),
+          # and uses it in place of WOOTC_SIGN_STOREPASS.
+          WOOTC_SIGN_AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          WOOTC_SIGN_AZURE_LOGIN: ${{ steps.azure-login.outcome }}
+          # The credential is #229's decision; jsign speaks all of them.
+          # Unset WOOTC_SIGN_STORETYPE = not configured = ships unsigned.
+          WOOTC_SIGN_STORETYPE: ${{ vars.WOOTC_SIGN_STORETYPE }}
+          WOOTC_SIGN_KEYSTORE: ${{ vars.WOOTC_SIGN_KEYSTORE }}
+          WOOTC_SIGN_ALIAS: ${{ vars.WOOTC_SIGN_ALIAS }}
+          WOOTC_SIGN_TSAURL: ${{ vars.WOOTC_SIGN_TSAURL }}
+          WOOTC_SIGN_PUBLISHER: ${{ vars.WOOTC_SIGN_PUBLISHER }}
+          WOOTC_SIGN_STOREPASS: ${{ secrets.WOOTC_SIGN_STOREPASS }}
+          # PEM text, not paths: a repository variable cannot name a file on
+          # the runner. CA_PEM adds the code-signing and timestamp roots to
+          # the verify trust store. The Ubuntu bundle holds TLS roots only;
+          # Trusted Signing chains to "Microsoft Identity Verification Root
+          # Certificate Authority 2020", which is not in it; sign-exes.sh adds
+          # that root from packaging/authenticode-roots/ for TRUSTEDSIGNING,
+          # so CA_PEM is for other credentials. CERTCHAIN_PEM is
+          # jsign --certfile, which some HSM store types need.
+          WOOTC_SIGN_CA_PEM: ${{ vars.WOOTC_SIGN_CA_PEM }}
+          WOOTC_SIGN_CERTCHAIN_PEM: ${{ vars.WOOTC_SIGN_CERTCHAIN_PEM }}
+          JSIGN_VERSION: '7.5'
+          JSIGN_SHA256: 602a51c3545a6dc4fb99bd2ea7152b26d1345916d0c93ddfbd5936cb735af91c
+        run: |
+          set -euo pipefail
+          if [ -n "$WOOTC_SIGN_STORETYPE" ]; then
+            sudo apt-get install -y -qq osslsigncode
+            jar="$RUNNER_TEMP/jsign.jar"
+            curl -fsSL -o "$jar" \
+              "https://github.com/ebourg/jsign/releases/download/$JSIGN_VERSION/jsign-$JSIGN_VERSION.jar"
+            echo "$JSIGN_SHA256  $jar" | sha256sum -c -
+            printf '#!/bin/sh\nexec java -jar %s "$@"\n' "$jar" > "$RUNNER_TEMP/jsign"
+            chmod +x "$RUNNER_TEMP/jsign"
+            export JSIGN="$RUNNER_TEMP/jsign"
+            if [ -n "$WOOTC_SIGN_CA_PEM" ]; then
+              cat /etc/ssl/certs/ca-certificates.crt > "$RUNNER_TEMP/sign-ca.pem"
+              printf '%s\n' "$WOOTC_SIGN_CA_PEM" >> "$RUNNER_TEMP/sign-ca.pem"
+              export WOOTC_SIGN_CAFILE="$RUNNER_TEMP/sign-ca.pem"
+            fi
+            if [ -n "$WOOTC_SIGN_CERTCHAIN_PEM" ]; then
+              printf '%s\n' "$WOOTC_SIGN_CERTCHAIN_PEM" > "$RUNNER_TEMP/sign-chain.pem"
+              export WOOTC_SIGN_CERTFILE="$RUNNER_TEMP/sign-chain.pem"
+            fi
+          fi
+          bash packaging/sign-exes.sh "$CHANNEL" release-assets
+
+      - name: Checksums for the release assets
+        # The installer's fail-closed verification (#53/#194) and the
+        # getting-started doc both point users at a SHA256SUMS on the
+        # release. Publishing assets without one broke that promise — the
+        # live release 404'd it and every install died at "cannot verify
+        # boot artifacts" (run 32549251225).
+        run: |
+          set -euo pipefail
+          (cd release-assets && sha256sum -- * > SHA256SUMS)
+          (cd app && go run ./tools/signmanifest sign "$WOOTC_SIGNING_DIR/seed" ../release-assets/SHA256SUMS ../release-assets/SHA256SUMS.sig)
+          (cd app && go run ./tools/signmanifest verify "$WOOTC_SIGNING_DIR/public.hex" ../release-assets/SHA256SUMS ../release-assets/SHA256SUMS.sig)
+          cp "$WOOTC_SIGNING_DIR/public.hex" release-assets/artifact-public-key.hex
+
+      - name: Remove the private signing seed
+        if: always()
+        run: |
+          if [ -n "${WOOTC_SIGNING_DIR:-}" ]; then
+            rm -f "$WOOTC_SIGNING_DIR/seed"
+          fi
+
+      - name: Record what gated this build
+        env:
+          RELEASE_TAG: ${{ steps.chan.outputs.tag }}
+          SIGNING: ${{ steps.authenticode.outputs.signing }}
+          CHANNEL: ${{ steps.chan.outputs.channel }}
+          GATE_RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          {
+            echo "## wootc $RELEASE_TAG"
+            echo
+            if [ "$CHANNEL" = "auto" ]; then
+              echo "Automated pre-release, cut from the exact commit the nightly"
+              echo "GUI-driven E2E just proved: a real Windows 11 VM installed this"
+              echo "build through the GUI and booted natively into Linux."
+              echo "See the gate run for its selected stages and final OS."
+              echo
+              echo "Gate run: $GATE_RUN_URL"
+            elif [ "${{ inputs.skip_e2e }}" = "true" ]; then
+              echo "> ⚠️ **Published WITHOUT the E2E gate** (\`skip_e2e\`). Not verified"
+              echo "> against a real Windows VM."
+            else
+              echo "Gated on GUI native installation and graduation: a real"
+              echo "Windows 11 VM installed this build, booted Linux from"
+              echo "\`root.disk\`, then booted the graduated native disk."
+              echo "Gate run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            fi
+            case "$SIGNING" in
+              signed)
+                echo
+                echo "The compatibility executable passed Authenticode verification."
+                echo "Native setup signing is separate; this workflow does not establish it." ;;
+              failed)
+                echo
+                echo "> ⚠️ **Not code-signed — signing FAILED for this build.** The exes are"
+                echo "> unsigned: SmartScreen and UAC will show an unknown publisher." ;;
+              *)
+                echo
+                echo "> ⚠️ **Not code-signed** (#229). SmartScreen and UAC will show an"
+                echo "> unknown publisher." ;;
+            esac
+            echo
+            echo "Native WinUI setup assets are the primary branded downloads:"
+            echo "\`<Product>-Installer-Setup.exe\` for every eligible brand."
+            echo "The WinUI packaging workflow attaches them with native-SHA256SUMS."
+            echo
+            echo "This native-installation preview does not establish the complete"
+            echo "Windows-hosted VM-first journey or same-system native promotion."
+            echo "Read-only VM boot-input export does not arm native boot."
+            echo "Live authenticated application migration, real BitLocker/TPM,"
+            echo "offline/hardware acceptance and a 30-day soak are separate gates."
+            echo
+            echo "Walkthrough: https://tuna-os.github.io/wootc/e2e/latest/"
+            # The narrative (#242): docs/release-notes-<tag>.md when it
+            # exists. check-notes.sh fails on a draft, which stops the publish.
+            notes="$(bash tools/release/check-notes.sh "$RELEASE_TAG")"
+            if [ -n "$notes" ]; then
+              echo
+              echo "---"
+              echo
+              cat "$notes"
+            fi
+          } > NOTES.md
+          cat NOTES.md
+
+      # A full release does not become `latest` here. Its primary download,
+      # TunaOS-Installer.exe, is the native setup that winui-preview.yml
+      # attaches about an hour later, and releases/latest/download/... would
+      # 404 for that hour (v0.1.0-alpha.2). winui-preview.yml marks the
+      # release latest after the upload and then dispatches winget.
+      - uses: softprops/action-gh-release@v3.0.4 # zizmor: ignore[superfluous-actions] replacing the release action would change how releases publish
+        with:
+          tag_name: ${{ steps.chan.outputs.tag }}
+          target_commitish: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || (github.ref_type != 'tag' && github.sha || '') }}
+          prerelease: ${{ steps.chan.outputs.prerelease }}
+          make_latest: false
+          files: release-assets/*
+          body_path: NOTES.md
+          draft: false
+
+      - name: Verify the published boot-artifact set from its public URLs
+        # What an installer of this release fetches, fetched the same way:
+        # SHA256SUMS and SHA256SUMS.sig from the tag's download URLs must be
+        # the bytes signed above and verify with the key every installer
+        # embeds, and each listed asset must match its checksum. A partial
+        # upload or a mixed set fails here, before the setup packaging and
+        # winget dispatches below.
+        env:
+          RELEASE_TAG: ${{ steps.chan.outputs.tag }}
+        run: |
+          set -euo pipefail
+          live=$(mktemp -d "$RUNNER_TEMP/wootc-published.XXXXXX")
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG"
+          fetch() { curl -fsSL --retry 5 --retry-all-errors -o "$live/$1" "$base/$1"; }
+          fetch SHA256SUMS
+          fetch SHA256SUMS.sig
+          fetch artifact-public-key.hex
+          cmp release-assets/SHA256SUMS "$live/SHA256SUMS"
+          cmp release-assets/SHA256SUMS.sig "$live/SHA256SUMS.sig"
+          cmp "$WOOTC_SIGNING_DIR/public.hex" "$live/artifact-public-key.hex"
+          (cd app && go run ./tools/signmanifest verify "$WOOTC_SIGNING_DIR/public.hex" "$live/SHA256SUMS" "$live/SHA256SUMS.sig")
+          while read -r _ name; do fetch "$name"; done < "$live/SHA256SUMS"
+          (cd "$live" && sha256sum --strict -c SHA256SUMS)
+
+      - name: Dispatch native setup packaging
+        # The release has to exist before winui-preview.yml can fetch the
+        # public half of artifact-public-key.hex. It builds and attaches the
+        # setup assets at this exact tag, then makes a full release `latest`
+        # and dispatches winget.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.chan.outputs.tag }}
+        run: |
+          gh workflow run winui-preview.yml --repo "${{ github.repository }}" \
+            --ref "$RELEASE_TAG" -f release_tag="$RELEASE_TAG"

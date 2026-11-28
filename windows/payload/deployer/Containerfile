@@ -1,0 +1,162 @@
+# Build from repo root (so fisherman submodule is in context):
+#   podman build -f payload/deployer/Containerfile -t wootc-deployer .
+#   podman run --rm --entrypoint /bin/cat localhost/wootc-deployer \
+#       /out/initramfs.img > payload/deployer/out/initramfs.img
+#
+# Output: payload/deployer/out/vmlinuz, payload/deployer/out/initramfs.img (~200MB)
+
+# Pin fedora:45 — the fedora:46 image's dnf repos serve fc45-built packages with a
+# keyring mismatch, breaking the build (tuna-os/wootc#135). Re-bump once fixed.
+FROM quay.io/fedora/fedora:45 AS builder
+
+# ── Install system packages ─────────────────────────────────────────────────
+RUN dnf install -y \
+    systemd systemd-udev systemd-boot-unsigned dracut dracut-network \
+    podman skopeo conmon crun netavark aardvark-dns \
+    util-linux util-linux-core e2fsprogs dosfstools \
+    ntfsprogs \
+    ostree \
+    parted xfsprogs btrfs-progs \
+    kernel-core kernel-modules kernel-modules-extra \
+    NetworkManager iproute dhcp-client \
+    curl ca-certificates jq ntfs-3g fuse \
+    qemu-guest-agent qemu-img cryptsetup psmisc shadow-utils policycoreutils which \
+    efibootmgr \
+    mokutil \
+    && dnf clean all
+
+# ── Build fisherman statically ──────────────────────────────────────────────
+# Fisherman is a Go binary — build it statically so it needs no runtime deps.
+FROM docker.io/library/golang:1.27 AS gobuilder
+COPY fisherman /src/fisherman
+COPY payload/ntfs-state-write /src/ntfs-state-write
+COPY payload/json-check /src/json-check
+RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o /wootc-json-check /src/json-check/main.go
+RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o /wootc-ntfs-state-write /src/ntfs-state-write/main.go /src/ntfs-state-write/security.go
+WORKDIR /src/fisherman/fisherman
+RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o /fisherman ./cmd/fisherman/
+
+# The verifier uses its own ELF closure. Target images need not share this ABI.
+FROM docker.io/library/ubuntu@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db AS verifierbuilder
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    autoconf automake gcc make binutils-dev libssl-dev uuid-dev gnu-efi \
+    pkg-config git help2man ca-certificates && rm -rf /var/lib/apt/lists/*
+COPY packaging/build-sbverify.sh packaging/sbpehash.c /src/
+RUN /src/build-sbverify.sh /out/sbverify
+
+# ── Copy fisherman into the initramfs builder ───────────────────────────────
+FROM builder
+COPY --from=gobuilder /fisherman /usr/bin/fisherman
+COPY --from=gobuilder /wootc-json-check /usr/bin/wootc-json-check
+COPY --from=gobuilder /wootc-ntfs-state-write /usr/bin/wootc-ntfs-state-write
+COPY --from=verifierbuilder /out/sbverify /usr/lib/wootc/sbverify
+
+# ── Deployer script ─────────────────────────────────────────────────────────
+COPY payload/steps.sh /usr/libexec/wootc-steps.sh
+COPY payload/deployer/offline-bundle.sh /usr/libexec/wootc-offline-bundle.sh
+COPY payload/deployer/initramfs-lib.sh /usr/libexec/wootc-initramfs-lib.sh
+COPY payload/deployer/phase2-overlay.sh /usr/libexec/wootc-phase2-overlay.sh
+COPY payload/deployer/lifecycle.sh /usr/libexec/wootc-lifecycle.sh
+COPY payload/deployer/migration-diagnostics.sh /usr/libexec/wootc-migration-diagnostics.sh
+COPY payload/deployer/flatpak-install.sh /usr/libexec/wootc-flatpak-install.sh
+COPY payload/deployer/deploy.sh /usr/bin/wootc-deploy
+RUN chmod +x /usr/bin/wootc-deploy
+
+ # ── Dracut module ───────────────────────────────────────────────────────────
+RUN mkdir -p /usr/lib/dracut/modules.d/99wootc
+COPY payload/deployer/module-setup.sh /usr/lib/dracut/modules.d/99wootc/module-setup.sh
+COPY payload/deployer/deploy-hook.sh /usr/lib/dracut/modules.d/99wootc/deploy-hook.sh
+COPY payload/deployer/early-splash.sh /usr/lib/dracut/modules.d/99wootc/early-splash.sh
+COPY platform/dracut/99wootc-boot /usr/lib/wootc/99wootc-boot
+COPY payload/migration /usr/lib/wootc/migration
+# One Windows-app → Flatpak table for the Windows engine, the deployer's
+# Flatpak install and wootc-detect-apps (SPEC §4.3).
+COPY app/data/app-flatpaks.json /usr/lib/wootc/migration/lib/app-flatpaks.json
+RUN chmod +x /usr/lib/dracut/modules.d/99wootc/module-setup.sh /usr/lib/dracut/modules.d/99wootc/deploy-hook.sh /usr/lib/dracut/modules.d/99wootc/early-splash.sh
+
+# ── Build the initramfs ─────────────────────────────────────────────────────
+RUN printf 'sysloglvl=0\n' > /etc/dracut.conf.d/99-wootc.conf && \
+    mkdir -p /out && \
+    KERNEL_VER=$(ls /lib/modules | head -1) && \
+    dracut \
+        --force \
+        --no-hostonly \
+        --add "network kernel-modules kernel-modules-extra wootc" \
+# xfs/btrfs explicitly: the deployer formats unsealed images root as xfs
+# (its default), but no green run ever exercised it (sealed images take
+# ext4) and the initramfs kernel could not mount what mkfs.xfs had just
+# written (GH bonito repro 20260724T0031: exit 32, blkid TYPE=xfs).
+        --add-drivers "xfs btrfs" \
+        --install "podman skopeo fisherman wootc-ntfs-state-write ostree cpio \
+                   /usr/share/containers/policy.json /usr/share/containers/registries.conf \
+                   ntfs-3g lowntfs-3g mount.ntfs \
+                   parted mkfs.ext4 mkfs.vfat mkfs.xfs mkfs.btrfs \
+                   losetup qemu-nbd dmsetup cryptsetup systemd-cryptenroll \
+                    /usr/lib/systemd/systemd-cryptsetup \
+                    efibootmgr mokutil \
+                    curl dhclient ip NetworkManager jq blkid chroot shred logger basename date mktemp" \
+        --kernel-cmdline "rd.neednet=1 ip=dhcp quiet" \
+        /out/deployer-initramfs.img \
+        "$KERNEL_VER"
+
+# Assert critical binaries actually landed in the image. dracut's
+# inst_multiple fails SILENTLY when any one entry is missing (a missing
+# restorecon once dropped conmon/crun/podman and cost a full E2E debug
+# cycle), so the build must fail loudly here instead.
+# ntfs-3g is in this list deliberately. The image-injection path in deploy.sh
+# has a survivable fallback ("Phase 2 will carry the DEPLOYER's ntfs-3g
+# instead", deploy.sh:847) that is gated on `command -v ntfs-3g` INSIDE the
+# initramfs. ntfs-3g was installed into the builder above but never named in
+# dracut's --install list, so only libntfs-3g.so and the ntfs3 kernel module
+# ever landed — the binary did not, the guard was always false, and a target
+# image that could not be injected became a FATAL refusal instead of taking
+# the fallback. That is precisely the silent-drop failure this loop exists to
+# catch, so assert it here too.
+RUN for bin in wootc-json-check wootc-ntfs-state-write conmon crun podman skopeo fisherman ostree cpio sfdisk mkfs.ext4 resize2fs \
+        mkfs.xfs qemu-ga qemu-img qemu-nbd cryptsetup systemd-cryptenroll \
+        ntfs-3g efibootmgr mokutil \
+        df sync truncate journalctl jq tee which basename date head mv; do \
+        lsinitrd /out/deployer-initramfs.img | grep -q "bin/${bin}$" || \
+            { echo "FATAL: ${bin} missing from initramfs"; exit 1; }; \
+    done && \
+    for module in wootc-initramfs-lib.sh wootc-phase2-overlay.sh wootc-lifecycle.sh wootc-migration-diagnostics.sh wootc-flatpak-install.sh; do \
+        lsinitrd /out/deployer-initramfs.img | grep -q "usr/libexec/${module}$" || \
+            { echo "FATAL: deployer module ${module} missing from initramfs"; exit 1; }; \
+    done && \
+    for binary in sbverify sbpehash ld-linux-x86-64.so.2 libcrypto.so.3 libc.so.6; do \
+        lsinitrd /out/deployer-initramfs.img | grep -q "usr/lib/wootc/sbverify/${binary}$" || \
+            { echo "FATAL: verifier closure ${binary} missing"; exit 1; }; \
+    done && \
+    lsinitrd /out/deployer-initramfs.img | grep -qE "xfs.ko" || \
+        { echo "FATAL: xfs kernel module missing from initramfs (unsealed images format xfs)"; exit 1; } && \
+    lsinitrd /out/deployer-initramfs.img | grep -q "etc/pki/tls/certs/ca-bundle.crt" || \
+        { echo "FATAL: CA bundle missing from initramfs"; exit 1; } && \
+    lsinitrd /out/deployer-initramfs.img | grep -q "usr/lib/wootc/99wootc-boot/wootc-attach-loop.sh" || \
+        { echo "FATAL: 99wootc-boot payload missing from initramfs"; exit 1; } && \
+    lsinitrd /out/deployer-initramfs.img | grep -q "usr/lib/wootc/99wootc-boot/wootc-stage-shutdown.sh" || \
+        { echo "FATAL: Phase-2 shutdown staging hook missing from initramfs (Windows would get a dirty NTFS back)"; exit 1; } && \
+    lsinitrd /out/deployer-initramfs.img | grep -q "usr/lib/wootc/99wootc-boot/wootc-umount-host.sh" || \
+        { echo "FATAL: Phase-2 NTFS umount hook missing from initramfs (Windows would get a dirty NTFS back)"; exit 1; } && \
+    lsinitrd /out/deployer-initramfs.img | grep -q "usr/lib/wootc/migration/wootc-passthrough.service" || \
+        { echo "FATAL: User Data Bridge migration payload missing from initramfs"; exit 1; } && \
+    lsinitrd /out/deployer-initramfs.img | grep -q "usr/lib/wootc/migration/org.tunaos.wootc.policy" || \
+        { echo "FATAL: wootc polkit policy missing from initramfs"; exit 1; } && \
+    lsinitrd /out/deployer-initramfs.img | grep -q "usr/lib/wootc/migration/wootc-e2e-phase3-dispatch" || \
+        { echo "FATAL: Phase 3 dispatch script missing from initramfs"; exit 1; } && \
+    lsinitrd /out/deployer-initramfs.img | grep -q "usr/lib/wootc/migration/lib/wootc_firstboot_evidence.py" || \
+        { echo "FATAL: first-boot evidence collector missing from initramfs"; exit 1; } && \
+    lsinitrd /out/deployer-initramfs.img | grep -q "usr/lib/wootc/migration/lib/wootc_import_safety.py" || \
+        { echo "FATAL: import safety helper missing from initramfs"; exit 1; } && \
+    lsinitrd /out/deployer-initramfs.img | grep -q "usr/lib/wootc/migration/lib/app-flatpaks.json" || \
+        { echo "FATAL: Windows-app Flatpak map missing from initramfs (no selected app could be installed)"; exit 1; } && \
+    lsinitrd /out/deployer-initramfs.img | grep -q "usr/lib/wootc/migration/wootc-cfs-boot" || \
+        { echo "FATAL: composefs boot-entry helper missing from initramfs"; exit 1; } && \
+    lsinitrd /out/deployer-initramfs.img | grep -q "usr/lib/systemd/systemd-cryptsetup" || \
+        { echo "FATAL: systemd-cryptsetup missing from initramfs"; exit 1; }
+
+RUN cp /boot/vmlinuz-* /out/deployer-vmlinuz 2>/dev/null || \
+    cp /lib/modules/*/vmlinuz /out/deployer-vmlinuz 2>/dev/null || true
+RUN cp /usr/lib/systemd/boot/efi/systemd-bootx64.efi /out/systemd-bootx64.efi
+
+# Extract: podman run --rm localhost/wootc-deployer cat /out/deployer-vmlinuz > deployer/out/deployer-vmlinuz
+# Extract: podman run --rm localhost/wootc-deployer cat /out/deployer-initramfs.img > deployer/out/deployer-initramfs.img

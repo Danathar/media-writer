@@ -1,0 +1,5 @@
+# Test artifacts
+storage/
+wootc-files/
+oem/wootc-config.txt
+build-ssh-image.log

@@ -1,0 +1,10 @@
+{
+  "available": true,
+  "reason": "",
+  "diskPath": "C:\\wootc\\disks\\root.disk",
+  "accelerator": "whpx,kernel-irqchip=off",
+  "qemuPath": "C:\\wootc\\qemu\\qemu-system-x86_64.exe",
+  "bundled": true,
+  "probeStatus": "passed",
+  "runtimeNeeded": false
+}

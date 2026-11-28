@@ -1,0 +1,128 @@
+#!/bin/bash
+# /usr/local/bin/wootc-wsl-bridge <winuser> [linuxuser]
+# WSL migration (SPEC §4.6 Developer setup): bring a WSL user's shell home over.
+#
+# WSL users are the easiest Windows→Linux converts — they already live at a
+# Linux prompt. This copies their dotfiles into the native Linux home and turns
+# the packages they had installed into a Homebrew Brewfile (brew ships in every
+# TunaOS image), so `brew bundle` rebuilds their toolchain. Secrets are never
+# copied: SSH/GPG private keys and credential stores stay behind; only public
+# keys and non-secret config move (consent tier: "never migrate silently").
+#
+#   Reads WSL data from the mounted Windows profile at /run/wootc/host/Users/<winuser>:
+#     WSL1: …/AppData/Local/{lxss,Packages/*/LocalState}/rootfs/   (plain files)
+#     WSL2: …/AppData/Local/{Packages/*/LocalState,wsl/*}/ext4.vhdx (mounted)
+#   Writes: <linuxhome>/.config/wootc/Brewfile, dotfiles into <linuxhome>,
+#           <linuxhome>/.config/wootc/wsl-bridge.json (dashboard state).
+#
+# WOOTC_WSL_ROOTFS overrides rootfs discovery for tests (points at a dir tree).
+
+set -Eeuo pipefail
+log() { printf '[wootc-wsl-bridge] %s\n' "$*" >&2; }
+
+name="${1:?usage: wootc-wsl-bridge <winuser> [linuxuser]}"
+target="${2:-$name}"
+home=$(getent passwd "$target" | cut -d: -f6 2>/dev/null || echo "")
+[[ -n "$home" && -d "$home" ]] || { log "no Linux home for $target"; exit 1; }
+base="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+library=""
+for candidate in "$base/lib/wootc_import_safety.py" \
+    "$base/../lib/wootc/wootc_import_safety.py" \
+    /usr/lib/wootc/migration/lib/wootc_import_safety.py; do
+    if [[ -f "$candidate" ]]; then library="$candidate"; break; fi
+done
+[[ -n "$library" ]] || { log "safe import library is not installed"; exit 1; }
+# Respect the migration chooser: skip this category if the user turned it off.
+if command -v wootc-selection >/dev/null 2>&1; then
+    _sel_rc=0
+    wootc-selection "$target" wsl >/dev/null 2>&1 || _sel_rc=$?
+    # rc 1 = the user turned it off. Anything else (helper missing/unrunnable)
+    # fails OPEN: never silently drop a migration because a helper broke.
+    if [ "$_sel_rc" -eq 1 ]; then
+        log "wsl: skipped (turned off in the migration chooser)"
+        exec python3 "$library" wsl "$name" "$target"
+    fi
+fi
+
+
+# ── Locate the WSL rootfs ────────────────────────────────────────────────────
+ROOTFS=""; MOUNTED=""; NBD=""
+cleanup() {
+    [[ -n "$MOUNTED" ]] && umount "$MOUNTED" 2>/dev/null || true
+    [[ -n "$NBD" ]] && qemu-nbd --disconnect "$NBD" 2>/dev/null || true
+    [[ -n "$MOUNTED" ]] && rmdir "$MOUNTED" 2>/dev/null || true
+}
+trap cleanup EXIT
+
+find_rootfs() {
+    if [[ -n "${WOOTC_WSL_ROOTFS:-}" ]]; then ROOTFS="$WOOTC_WSL_ROOTFS"; return 0; fi
+    local W="/run/wootc/host/Users/$name/AppData/Local"
+    [[ -d "$W" ]] || return 1
+    # WSL1: plain rootfs directory — read directly, no mount.
+    local d
+    for d in "$W"/lxss/rootfs "$W"/Packages/*/LocalState/rootfs; do
+        [[ -d "$d/home" || -d "$d/etc" ]] && { ROOTFS="$d"; return 0; }
+    done
+    # WSL2: ext4.vhdx — attach with qemu-nbd (bare ext4, no partition table).
+    local vhdx=""
+    for d in "$W"/Packages/*/LocalState/ext4.vhdx "$W"/wsl/*/ext4.vhdx; do
+        [[ -f "$d" ]] && { vhdx="$d"; break; }
+    done
+    [[ -n "$vhdx" ]] || return 1
+    command -v qemu-nbd >/dev/null || { log "qemu-nbd not available; cannot open $vhdx"; return 2; }
+    modprobe nbd max_part=8 2>/dev/null || true
+    local dev
+    for dev in /dev/nbd0 /dev/nbd1 /dev/nbd2 /dev/nbd3; do
+        [[ -e "$dev" ]] || continue
+        if qemu-nbd --connect="$dev" --read-only --format=vhdx "$vhdx" 2>/dev/null; then
+            NBD="$dev"; break
+        fi
+    done
+    [[ -n "$NBD" ]] || { log "could not attach $vhdx"; return 2; }
+    MOUNTED=$(mktemp -d)
+    # bare ext4 on the whole device; fall back to first partition.
+    mount -o ro "$NBD" "$MOUNTED" 2>/dev/null || mount -o ro "${NBD}p1" "$MOUNTED" 2>/dev/null \
+        || { log "could not mount WSL ext4"; return 2; }
+    ROOTFS="$MOUNTED"
+    return 0
+}
+
+if find_rootfs; then
+    :
+else
+    rc=$?
+    [[ "$rc" -eq 1 ]] || exit "$rc"
+    log "no WSL installation found for $name"
+    python3 "$library" wsl "$name" "$target"
+    exit $?
+fi
+log "WSL rootfs: $ROOTFS"
+
+# ── Package list → Brewfile ──────────────────────────────────────────────────
+# Read the WSL dpkg database (no chroot needed) and map to brew formulae. Only
+# user-facing dev tools are mapped; libraries/transitive deps are skipped.
+declare -A MAP=(
+    [git]=git [tmux]=tmux [neovim]=neovim [vim]=vim [htop]=htop [btop]=btop
+    [jq]=jq [ripgrep]=ripgrep [fd-find]=fd [bat]=bat [fzf]=fzf [tree]=tree
+    [gh]=gh [curl]=curl [wget]=wget [zsh]=zsh [fish]=fish [make]=make
+    [cmake]=cmake [gcc]=gcc [golang-go]=go [rustc]=rust [cargo]=rust
+    [nodejs]=node [npm]=node [python3]=python [python3-pip]=python
+    [ruby]=ruby [openjdk-17-jdk]=openjdk [docker.io]=docker [docker-ce]=docker
+    [kubectl]=kubernetes-cli [helm]=helm [terraform]=terraform [ansible]=ansible
+    [awscli]=awscli [postgresql-client]=libpq [mariadb-client]=mariadb
+    [redis-tools]=redis [ncdu]=ncdu [tldr]=tldr [shellcheck]=shellcheck
+    [direnv]=direnv [pass]=pass [gnupg]=gnupg [rsync]=rsync [wireguard-tools]=wireguard-tools
+    [imagemagick]=imagemagick [ffmpeg]=ffmpeg [sqlite3]=sqlite [unzip]=unzip
+    [zoxide]=zoxide [eza]=eza [lazygit]=lazygit [httpie]=httpie [pandoc]=pandoc
+)
+STATUS="$ROOTFS/var/lib/dpkg/status"
+declare -A brews=()
+if [[ -f "$STATUS" ]]; then
+    while IFS= read -r pkg; do
+        [[ -n "${MAP[$pkg]:-}" ]] && brews[${MAP[$pkg]}]=1
+    done < <(awk '/^Package: /{p=$2} /^Status: install ok installed/{print p}' "$STATUS")
+fi
+
+# The shared publisher owns all destination writes, including the Brewfile.
+# Do not exec: the EXIT trap must still release our read-only WSL2 attachment.
+python3 "$library" wsl "$name" "$target" --rootfs "$ROOTFS" --brew "${!brews[@]}"

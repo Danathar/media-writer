@@ -1,0 +1,18 @@
+[Unit]
+Description=wootc — import migrated Wi-Fi profiles on first boot (SPEC §4.6)
+# Only runs while a staged export is present; the bridge shreds it when done,
+# so this becomes a no-op on every subsequent boot.
+ConditionPathExistsGlob=/var/lib/wootc/wifi-import/*.xml
+After=NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+Type=oneshot
+# The deployer copied the export from the Windows volume; that copy holds the
+# same cleartext passphrases and goes with the staged one.
+Environment=WOOTC_WIFI_ORIGIN=/run/initramfs/wootc-host/wootc/install/wifi
+ExecStart=/var/usrlocal/bin/wootc-wifi-bridge /var/lib/wootc/wifi-import
+RemainAfterExit=no
+
+[Install]
+WantedBy=multi-user.target

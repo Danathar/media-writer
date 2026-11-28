@@ -1,0 +1,815 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+)
+
+// ── Data types ────────────────────────────────────────────────────────────────
+
+// SystemInfo describes the host Windows environment.
+type SystemInfo struct {
+	OSVersion   string  `json:"osVersion"`
+	FreeDiskGB  float64 `json:"freeDiskGB"`
+	TotalDiskGB float64 `json:"totalDiskGB"`
+	BitLockerOn bool    `json:"bitLockerOn"`
+	// BitLockerState is the detailed C: encryption state (SPEC §3.5):
+	// "off" | "on" | "encrypting" | "decrypting". "encrypting" is a hard
+	// block; "on" offers the data-partition path.
+	BitLockerState  string `json:"bitLockerState"`
+	FastStartupOn   bool   `json:"fastStartupOn"`
+	IsUEFI          bool   `json:"isUefi"`
+	SecureBootOn    bool   `json:"secureBootOn"`
+	SecureBootKnown bool   `json:"secureBootKnown"`
+	// DefragRecommended is advisory only. Fragmentation affects VHDX
+	// performance on rotating media, not correctness (SPEC §3.6).
+	DefragRecommended bool `json:"defragRecommended"`
+
+	// ── Preflight safety gates (#63) ──────────────────────────────────────
+	// Conditions under which starting a migration risks the user's data or
+	// leaves the machine half-converted. Each is reported separately so the
+	// GUI can name the ONE thing standing in the way rather than a generic
+	// "cannot install".
+	//
+	// OnBattery: a migration interrupted by a flat battery mid-shrink is the
+	// worst possible moment to lose power.
+	OnBattery bool `json:"onBattery"`
+	// BatteryKnown is false on desktops and where the query failed; only an
+	// affirmative "running on battery" should ever block.
+	BatteryKnown bool `json:"batteryKnown"`
+	// PendingReboot: a servicing operation can rewrite boot configuration
+	// underneath us, or resume in the middle of the migration. Narrow by
+	// design — see pendingReboot() for why PendingFileRenameOperations is
+	// deliberately NOT one of the signals.
+	PendingReboot bool `json:"pendingReboot"`
+	// PendingRebootReason names the signal that fired ("servicing",
+	// "windows-update"), so a refusal can be argued with rather than guessed at.
+	PendingRebootReason string `json:"pendingRebootReason"`
+	// Hibernated: hiberfil.sys present means the NTFS in-memory state is
+	// newer than the disk. Mounting that read-write from Linux is exactly
+	// how NTFS gets corrupted — the data loss wootc exists to prevent.
+	Hibernated bool `json:"hibernated"`
+	// RAMGB and Is64Bit gate hardware that cannot run the result.
+	RAMGB   float64 `json:"ramGB"`
+	Is64Bit bool    `json:"is64Bit"`
+	// DataPartitions lists unencrypted fixed volumes (other than C:) that
+	// could hold root.disk when C: is BitLocker-protected.
+	DataPartitions []DataPartition `json:"dataPartitions"`
+	// BitLockerRecoveryKeyWarning is true when BitLocker ProtectionStatus is
+	// On and the user should record their recovery key before proceeding (#63).
+	// This is honest disclosure, independent of whether we unlock C: (#61).
+	BitLockerRecoveryKeyWarning bool `json:"bitLockerRecoveryKeyWarning"`
+	// SuggestedHostname is this Windows machine's name, sanitised into a
+	// legal Linux hostname, so the migrated system keeps the identity the
+	// user already knows instead of a generic default (#174). Empty when the
+	// name could not be read or sanitises to nothing; the GUI then falls back
+	// to its own default rather than showing a blank field.
+	SuggestedHostname string `json:"suggestedHostname"`
+	// SuggestedUsername is the signed-in Windows account name, sanitised into
+	// a legal Linux username, so the migrated system keeps the identity the
+	// user already has. Empty when unreadable or when nothing usable
+	// survives; the GUI then leaves the field for the user to fill.
+	SuggestedUsername string `json:"suggestedUsername"`
+	// TrustedUefiAuthorities lists the Microsoft UEFI CA generations this
+	// machine's firmware holds in its db variable ("2011", "2023"), so the
+	// preflight can tell before the reboot whether the signed shim this
+	// build stages will be launched at all (#322). Empty means the db could
+	// not be read (UefiDbRead false), which warns rather than refusing, or
+	// that it was read and holds neither CA (UefiDbRead true), which refuses.
+	TrustedUefiAuthorities []string `json:"trustedUefiAuthorities"`
+	// UefiDbRead is true when the firmware's db was read and held at least
+	// one certificate, so an empty TrustedUefiAuthorities is a fact about
+	// the firmware rather than about our ability to ask (#322).
+	UefiDbRead bool `json:"uefiDbRead"`
+	// SecureBootChainWarning is set when Secure Boot is on but the db could
+	// not be read: honest disclosure that one check could not be made,
+	// shown before the user commits rather than after the restart.
+	SecureBootChainWarning string `json:"secureBootChainWarning"`
+}
+
+// sanitizeUsername converts a Windows account name into a legal Linux
+// username: lowercase, [a-z0-9_-], must start with a letter or underscore,
+// max 32 characters (useradd's limit).
+//
+// Windows account names routinely contain spaces and capitals ("James
+// Reilly"), and may be a full DOMAIN\User or an email-style AzureAD name, so
+// this strips any prefix before the last separator first. Returns "" when
+// nothing usable survives.
+func sanitizeUsername(name string) string {
+	name = strings.TrimSpace(name)
+	// DOMAIN\user or MicrosoftAccount\user@example.com -> the account part.
+	if i := strings.LastIndexAny(name, `\/`); i >= 0 {
+		name = name[i+1:]
+	}
+	// AzureAD/MSA names are email-shaped; the local part is the useful half.
+	if i := strings.Index(name, "@"); i > 0 {
+		name = name[:i]
+	}
+
+	var b strings.Builder
+	for _, r := range strings.ToLower(name) {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9', r == '_':
+			b.WriteRune(r)
+		case r == '-' || r == ' ' || r == '.':
+			// Separators collapse to a single hyphen, never leading.
+			if b.Len() > 0 && !strings.HasSuffix(b.String(), "-") {
+				b.WriteRune('-')
+			}
+		}
+	}
+	out := strings.Trim(b.String(), "-")
+
+	// Must not start with a digit or hyphen (useradd rejects both).
+	out = strings.TrimLeft(out, "0123456789-")
+	if len(out) > 32 {
+		out = strings.Trim(out[:32], "-")
+	}
+	return out
+}
+
+// sanitizeHostname converts a Windows computer name into a legal Linux
+// hostname (RFC 1123 label): lowercase, [a-z0-9-] only, no leading or
+// trailing hyphen, max 63 characters.
+//
+// Windows names are more permissive than Linux hostnames — they allow
+// underscores and other characters that systemd-hostnamed and many tools
+// reject — so this cannot be a straight copy. Returns "" when nothing usable
+// survives, which the caller treats as "no suggestion".
+func sanitizeHostname(name string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(strings.TrimSpace(name)) {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+			b.WriteRune(r)
+		case r == '-' || r == '_' || r == ' ' || r == '.':
+			// Collapse separators to a single hyphen; never start with one.
+			if b.Len() > 0 && !strings.HasSuffix(b.String(), "-") {
+				b.WriteRune('-')
+			}
+		}
+	}
+	out := strings.Trim(b.String(), "-")
+	if len(out) > 63 {
+		out = strings.Trim(out[:63], "-")
+	}
+	return out
+}
+
+// suggestUsername and suggestHostname wrap the sanitisers with the fallbacks
+// the bare-minimum launchpad contract requires: identity must ALWAYS derive,
+// because a derived identity is what keeps those fields under Advanced and
+// the default form down to a single password prompt. A Windows account named
+// entirely in non-Latin script (routine on non-English Windows, #197) would
+// otherwise sanitise to "" and turn back into a question.
+func suggestUsername(raw string) string {
+	if s := sanitizeUsername(raw); s != "" {
+		return s
+	}
+	return "winuser"
+}
+
+func suggestHostname(raw string) string {
+	if s := sanitizeHostname(raw); s != "" {
+		return s
+	}
+	// Fall back to the distribution's own name so a Bazzite install never
+	// boots calling itself "tunaos".
+	if b := sanitizeHostname(effectiveBranding().Name); b != "" {
+		return b
+	}
+	return "tunaos"
+}
+
+// DedicatedVolumeLabel is the required filesystem label for a wootc-created partition (#197, #225).
+const DedicatedVolumeLabel = "wootc-data"
+
+// DataPartition is a candidate unencrypted volume for root.disk.
+type DataPartition struct {
+	Letter    string  `json:"letter"`
+	Label     string  `json:"label"`
+	FreeGB    float64 `json:"freeGB"`
+	Encrypted bool    `json:"encrypted"`
+}
+
+// ── App struct ────────────────────────────────────────────────────────────────
+
+// App is the install engine backend. The native shell drives it over the
+// JSON-RPC transport (serve.go).
+type App struct {
+	ctx       context.Context
+	emitter   EventEmitter
+	drivePath func(string) string
+	// mu guards status, cancellation, completion, and shutdown. GetStatus() is polled from the frontend
+	// on a timer while the install goroutine mutates status concurrently —
+	// without the lock that is a data race the Go race detector flags.
+	mu            sync.Mutex
+	installer     installRunner
+	status        InstallStatus
+	cancel        context.CancelFunc
+	installDone   chan struct{}
+	stopping      bool
+	vmMu          sync.Mutex
+	vmSession     *vmSession
+	vmCancel      context.CancelFunc
+	vmPrepareDone chan struct{}
+	vmProbeMu     sync.Mutex
+	vmProbeKey    string
+	vmProbeResult vmExecutionProbeResult
+	vmProbeAt     time.Time
+}
+
+func NewApp() *App {
+	return &App{installer: newInstallEngine()}
+}
+
+// SetEmitter configures the event emitter (e.g. Wails runtime or stdio JSON-RPC).
+func (a *App) SetEmitter(e EventEmitter) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.emitter = e
+}
+
+// setStatus atomically replaces the install status.
+func (a *App) setStatus(s InstallStatus) {
+	a.mu.Lock()
+	a.status = s
+	a.mu.Unlock()
+}
+
+// mutateStatus applies fn to the status under the lock.
+func (a *App) mutateStatus(fn func(s *InstallStatus)) {
+	a.mu.Lock()
+	fn(&a.status)
+	a.mu.Unlock()
+}
+
+func (a *App) startup(ctx context.Context) {
+	a.ctx = ctx
+	// Check for existing install on startup — routes to Control Panel screen.
+	existing := a.existingInstallFound()
+	a.mutateStatus(func(s *InstallStatus) { s.Existing = existing })
+}
+
+// previewMode reports whether the app is running as a UI test harness:
+// real WebView2 and real Go↔JS bindings, but destructive pipeline steps
+// are stubbed so Playwright-over-CDP can exercise the GUI on a CI runner
+// without touching BCD, disks, or the ESP. Set WOOTC_UI_PREVIEW=1.
+func previewMode() bool { return os.Getenv("WOOTC_UI_PREVIEW") == "1" }
+
+func (a *App) shutdown(ctx context.Context) {
+	a.shutdownVM()
+	a.mu.Lock()
+	cancel := a.cancel
+	a.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+}
+
+// ── Catalog ───────────────────────────────────────────────────────────────────
+
+// SupportPolicy is what the current release channel allows. The frontend
+// reads it to gate the UI to green-only scenarios (docs/RELEASING.md); the
+// backend enforces the same rules in StartInstall (defense in depth).
+type SupportPolicy struct {
+	Channel            string `json:"channel"`            // alpha | beta | stable
+	ExperimentalImages bool   `json:"experimentalImages"` // offer non-green images?
+	BitLockerSupported bool   `json:"bitlockerSupported"` // is the FDE path green yet? (#34)
+	CustomImageAllowed bool   `json:"customImageAllowed"` // arbitrary OCI ref?
+	Reason             string `json:"reason"`             // one-liner for the UI
+}
+
+// supportChannel resolves the active release channel. Default is the
+// conservative "alpha"; overridable for testing via C:\wootc\channel.txt or
+// $WOOTC_CHANNEL.
+func supportChannel() string {
+	return supportChannelAt(wootcDir())
+}
+
+func supportChannelAt(root string) string {
+	if c := os.Getenv("WOOTC_CHANNEL"); c != "" {
+		return c
+	}
+	if data, err := os.ReadFile(filepath.Join(root, "channel.txt")); err == nil {
+		if c := strings.TrimSpace(string(data)); c != "" {
+			return c
+		}
+	}
+	return "alpha"
+}
+
+// GetSupportPolicy returns the gating policy for the active channel.
+func (a *App) GetSupportPolicy() SupportPolicy {
+	return supportPolicyAt(wootcDir())
+}
+
+func supportPolicyAt(root string) SupportPolicy {
+	return supportPolicyFor(supportChannelAt(root), effectiveBrandingAt(root), os.Getenv("WOOTC_E2E_DRIVE") == "1")
+}
+
+// ── System information ────────────────────────────────────────────────────────
+
+// GetSystemInfo inspects the host for BitLocker, Fast Startup, UEFI, etc.
+// On non-Windows (dev mode) it returns safe stub values.
+func (a *App) GetSystemInfo() SystemInfo {
+	return getSystemInfo()
+}
+
+// ── Branding ──────────────────────────────────────────────────────────────────
+
+// Branding lets partners ship a re-skinned migrator: product name,
+// tagline, logo emoji, and a color palette applied as CSS variables at
+// runtime. The frontend calls GetBranding() on startup.
+type Branding struct {
+	// Name is the distribution being installed ("TunaOS", "Bazzite") — what
+	// the screens, the boot menu, and Add/Remove Programs call the result.
+	Name       string `json:"name"`
+	Tagline    string `json:"tagline"`
+	LogoEmoji  string `json:"logoEmoji"`
+	Version    string `json:"version"`
+	Accent     string `json:"accent"`     // primary action / highlight
+	AccentText string `json:"accentText"` // text on accent (contrast)
+	Background string `json:"background"`
+	Card       string `json:"card"`
+	Text       string `json:"text"`
+	// InstallVerb personalizes CTA copy ("Install", "Migrate", "Switch").
+	InstallVerb string `json:"installVerb"`
+	// ProductName is the installer's own name (window title, title bar,
+	// "run <product> again" copy). The generic build is "wootc"; branded
+	// builds never surface that word (docs/branding-and-distribution.md).
+	ProductName string `json:"productName"`
+	// ExeName names the release asset ("Bazzite-Installer" → .exe). Consumed
+	// by the release workflow, carried here so one file defines a brand.
+	ExeName         string `json:"exeName"`
+	Publisher       string `json:"publisher"`
+	Copyright       string `json:"copyright"`
+	FileDescription string `json:"fileDescription"`
+	WebsiteURL      string `json:"websiteURL"`
+	SupportURL      string `json:"supportURL"`
+	// Catalog restricts the offered images to these ids from images.json, in
+	// this order. Empty = the full (channel-gated) catalog.
+	Catalog []string `json:"catalog"`
+	// DefaultImage pre-selects a catalog entry on the launchpad.
+	DefaultImage string `json:"defaultImage"`
+	// HideCustomImage removes the custom-OCI field regardless of channel:
+	// a branded installer installs its own distribution, nothing else.
+	HideCustomImage bool `json:"hideCustomImage"`
+	// PreloadImage asks the app to download the OCI image on Windows so the
+	// deployer never needs the network (laptops have no Wi-Fi in the
+	// initramfs — docs/branding-and-distribution.md §3).
+	PreloadImage bool `json:"preloadImage"`
+	// Real brand assets (deep branding). LogoDataURI replaces the emoji
+	// wherever a mark renders; FontDataURI + FontFamily bring the brand's
+	// actual typeface (embedded, never fetched); ThemeCSS is injected after
+	// style.css and restyles tokens and components (buttons, radii, palette).
+	// Populated from the embedded brand directory; an enterprise overlay may
+	// supply logoDataUri inline in brand.json and CSS via C:\wootc\brand.css.
+	FontFamily  string `json:"fontFamily"`
+	LogoDataURI string `json:"logoDataUri"`
+	FontDataURI string `json:"fontDataUri"`
+	ThemeCSS    string `json:"themeCss"`
+}
+
+// GetBranding returns the effective branding. The frontend calls this on
+// startup and keeps it in state.brand.
+func (a *App) GetBranding() Branding {
+	return effectiveBranding()
+}
+
+// mergeBranding overlays non-empty fields of over onto base.
+// ── Install ───────────────────────────────────────────────────────────────────
+
+// validateInstallConfig is the install gate StartInstall applies before any
+// work: channel scenario policy, bootloader, encryption, platform checks and
+// the free space root.disk plus the deployer scratch need (install_space.go).
+// It reads only and returns the normalized configuration. The native install
+// session runs it before it grants an install intent.
+//
+// Validation reads only the plan facts (planSystemInfo), never getSystemInfo's
+// advisory probes: StartInstall runs it synchronously, inside the native
+// shell's confirmation deadline, and getSystemInfo also analyses the whole
+// of C: with defrag.exe /A, which has no time bound. Native gate probe
+// 44764569187 confirmed a granted plan and the shell gave up 63 seconds later
+// with "A task was canceled."
+func (a *App) validateInstallConfig(cfg InstallConfig) (InstallConfig, error) {
+	return a.validateInstallConfigWith(cfg, planSystemInfo)
+}
+
+// planSystemInfo is readPlanSystemInfo, swappable so tests can observe
+// which system read validation uses.
+var planSystemInfo = readPlanSystemInfo
+
+// installPolicy supplies observations and platform gates without giving domain
+// validation access to App state, Wails events, or installation cancellation.
+func (a *App) installPolicy(systemInfo func() SystemInfo) installPolicy {
+	return installPolicy{
+		support: a.GetSupportPolicy(), images: a.GetImages, systemInfo: systemInfo,
+		checkPlatform: validatePlatformConfig, checkSpace: checkInstallSpace,
+		profiles: resolveProfileAccounts, detectedApps: detectInstalledApps,
+	}
+}
+
+func (a *App) validateInstallConfigWith(cfg InstallConfig, systemInfo func() SystemInfo) (InstallConfig, error) {
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return a.installPolicy(systemInfo).validate(ctx, cfg)
+}
+
+// StartInstall begins the install pipeline in a goroutine. Progress events
+// are emitted via Wails runtime events (event: "install:progress").
+// Returns immediately — poll GetStatus() or listen to events.
+func (a *App) StartInstall(cfg InstallConfig) error {
+	cfg, err := a.validateInstallConfig(cfg)
+	if err != nil {
+		return err
+	}
+
+	ctx, cancel := context.WithCancel(a.ctx)
+
+	return a.startInstallWorker(cancel, func() {
+		// Preview mode: emit a scripted progress run so the GUI's progress and
+		// done screens can be driven under CDP without a real install.
+		if previewMode() {
+			a.runPreviewInstall(ctx)
+			return
+		}
+
+		err := a.runInstall(ctx, cfg)
+		// Always clear Running, including the cancellation path, so a cancelled
+		// install does not leave the GUI stuck on the progress screen.
+		a.mutateStatus(func(s *InstallStatus) {
+			s.Running = false
+			if err != nil && err != context.Canceled {
+				s.Error = err.Error()
+			} else if err == nil {
+				s.Done = true
+			}
+		})
+		if err != nil && err != context.Canceled {
+			a.emit(installFailureEvent(err))
+		} else if err == nil {
+			a.emit(installDoneEvent())
+		}
+	})
+}
+
+// startInstallWorker owns the slot until the entire worker, including cleanup,
+// returns. Shutdown uses that observable completion, never a cancelled context
+// or Running flag as a proxy for a finished disk/boot operation.
+func (a *App) startInstallWorker(cancel context.CancelFunc, work func()) error {
+	a.mu.Lock()
+	workerActive := false
+	if a.installDone != nil {
+		select {
+		case <-a.installDone:
+		default:
+			workerActive = true
+		}
+	}
+	if a.stopping || a.status.Running || workerActive {
+		a.mu.Unlock()
+		cancel()
+		return fmt.Errorf("install already in progress or engine stopping")
+	}
+	a.status = InstallStatus{Running: true, Existing: a.status.Existing}
+	a.cancel = cancel
+	done := make(chan struct{})
+	a.installDone = done
+	a.mu.Unlock()
+	go func() {
+		defer close(done)
+		defer cancel()
+		work()
+	}()
+	return nil
+}
+
+// stopInstall waits through uncancellable operations and their cleanup. Killing
+// the process after a deadline could interrupt BCD disarming or disk writes.
+// Warn after the grace period, but retain the worker until it actually finishes.
+func (a *App) stopInstall(grace time.Duration, warn func()) {
+	a.mu.Lock()
+	a.stopping = true
+	cancel, done := a.cancel, a.installDone
+	a.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+	if done == nil {
+		return
+	}
+	timer := time.NewTimer(grace)
+	defer timer.Stop()
+	select {
+	case <-done:
+		return
+	case <-timer.C:
+		warn()
+		<-done
+	}
+}
+
+// DefragDrive performs the optional NTFS optimization offered by the
+// launchpad preflight. It is never run automatically.
+func (a *App) DefragDrive() error { return defragDrive() }
+
+// CancelInstall aborts a running install. Partially-written files are cleaned up
+// by runInstall's deferred cleanup.
+func (a *App) CancelInstall() {
+	a.mu.Lock()
+	cancel := a.cancel
+	a.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+}
+
+// GetStatus returns current install state.
+func (a *App) GetStatus() InstallStatus {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.status
+}
+
+// Reboot triggers an immediate Windows reboot (requires admin).
+func (a *App) Reboot() error {
+	return rebootWindows()
+}
+
+// ── E2E drive mode ────────────────────────────────────────────────────────────
+// The GUI E2E cannot reach the WebView over CDP: wails always passes its own
+// AdditionalBrowserArguments, which makes BOTH WebView2 loaders ignore
+// WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS (proven live, runs 20260723T1044/1115).
+// Instead the harness drives the real UI through the same Go<->JS bridge every
+// user interaction crosses: it writes a directive file, the frontend executes
+// it as DOM events against the live form, and reports state back here. Inert
+// unless WOOTC_E2E_DRIVE=1 is set in the app's environment.
+
+func e2eDrivePath(name string) string {
+	// filepath.Separator, not runtime.GOOS:
+	if filepath.Separator == '\\' {
+		return `C:\wootc\` + name
+	}
+	return "/tmp/wootc-" + name
+}
+
+func (a *App) e2ePath(name string) string {
+	if a.drivePath != nil {
+		return a.drivePath(name)
+	}
+	return e2eDrivePath(name)
+}
+
+// E2EDriveDirective returns the pending drive directive, or "" when drive
+// mode is off or no directive exists.
+func (a *App) E2EDriveDirective() string {
+	if os.Getenv("WOOTC_E2E_DRIVE") != "1" {
+		return ""
+	}
+	b, err := os.ReadFile(a.e2ePath("e2e-drive.json"))
+	if err != nil {
+		return ""
+	}
+	if _, err := e2eUniqueObject(b); err != nil {
+		return ""
+	}
+	// e2eUniqueObject tolerates a BOM for validation; the frontend's
+	// JSON.parse does not, so never hand one to it.
+	return string(bytes.TrimPrefix(b, []byte("\xef\xbb\xbf")))
+}
+
+// E2EDriveReport persists the frontend's current state for the harness.
+func (a *App) E2EDriveReport(state string) {
+	if os.Getenv("WOOTC_E2E_DRIVE") != "1" {
+		return
+	}
+	writeE2EDriveReport(a.e2ePath("e2e-drive.json"), a.e2ePath("e2e-drive-state.json"), state)
+}
+
+// E2EDriveReady persists the frontend's first-render signal for the harness.
+// It binds to no directive on purpose: see writeE2EReady.
+func (a *App) E2EDriveReady(state string) {
+	if os.Getenv("WOOTC_E2E_DRIVE") != "1" {
+		return
+	}
+	writeE2EReady(a.e2ePath("e2e-ready.json"), state)
+}
+
+// ── Existing install detection ────────────────────────────────────────────────
+
+func (a *App) existingInstallFound() bool {
+	return getUninstallInfo().Found
+}
+
+// ExistingInstallFound is the JS-callable version.
+func (a *App) ExistingInstallFound() bool {
+	return a.existingInstallFound()
+}
+
+// ── Uninstall ─────────────────────────────────────────────────────────────────
+
+// Uninstall removes the BCD entry and C:\wootc\ (except root.vhdx which the
+// user must delete separately to avoid accidental data loss).
+func (a *App) Uninstall() error {
+	return uninstall(a.ctx)
+}
+
+// UninstallInfo describes an existing install so the uninstaller can offer
+// the right options (SPEC §5): where root.disk lives and whether that
+// volume was created by wootc (and is therefore safe to remove entirely).
+type UninstallInfo struct {
+	Found                  bool    `json:"found"`
+	StorageDrive           string  `json:"storageDrive"` // where root.disk lives
+	DiskPath               string  `json:"diskPath"`     // full path to root.disk
+	DiskSizeGB             float64 `json:"diskSizeGB"`
+	PartitionRemovalReason string  `json:"partitionRemovalReason,omitempty"`
+	OnDedicatedVol         bool    `json:"onDedicatedVol"`        // wootc-created data partition
+	ReclaimGB              float64 `json:"reclaimGB"`             // space freed if the volume is removed
+	VolumeLabel            string  `json:"volumeLabel,omitempty"` // verified volume label (e.g. "wootc-data")
+	// Orphaned: no root.disk anywhere, but leftover boot arming (bcd-guid /
+	// state.json) exists — the "user deleted the folder by hand" case, which
+	// previously had NO GUI path to clean up the boot entry.
+	Orphaned bool `json:"orphaned"`
+	// Deployed is true only when the installed boot record matches this
+	// installation, the staged loader and the current ESP and host volume.
+	Deployed     bool                 `json:"deployed"`
+	BootPending  bool                 `json:"bootPending"`
+	BootEvidence *FirstBootAssessment `json:"bootEvidence,omitempty"`
+}
+
+// BootIntoLinux arms ONE more one-shot boot of the existing wootc entry and
+// restarts. Same mechanism as the install's arming: bootsequence only, so
+// Windows remains the default. This is the Windows-side half of closing the
+// post-deploy loop (North Star audit): even when the deployer could not
+// re-arm itself, the user has a button that actually starts their Linux.
+func (a *App) BootIntoLinux() error {
+	release, err := acquireNativeInstallLease(wootcDir())
+	if err != nil {
+		return err
+	}
+	defer release()
+	if err := armOneShotFromPersistedGUID(); err != nil {
+		return err
+	}
+	return rebootWindows()
+}
+
+// GetUninstallInfo inspects the machine for an existing wootc install.
+func (a *App) GetUninstallInfo() UninstallInfo {
+	return getUninstallInfo()
+}
+
+// UninstallOptions controls how much the uninstaller removes (SPEC §5).
+type UninstallOptions struct {
+	DeleteRootDisk  bool `json:"deleteRootDisk"`  // delete root.disk (loses Linux data)
+	RemovePartition bool `json:"removePartition"` // remove the wootc data partition, extend C:
+}
+
+// UninstallWith performs a configurable uninstall.
+func (a *App) UninstallWith(opts UninstallOptions) error {
+	return uninstallWith(a.ctx, opts)
+}
+
+// ── Install engine adapter ────────────────────────────────────────────────────
+
+func (a *App) runInstall(ctx context.Context, cfg InstallConfig) error {
+	runner := a.installer
+	if runner == nil {
+		runner = newInstallEngine()
+	}
+	return runner.Run(ctx, cfg, a.emit)
+}
+
+// GetLastRun returns the persisted lifecycle state so the UI can be honest
+// on relaunch: a failed attempt must greet the user as a failed attempt,
+// not as "an existing TunaOS installation was found".
+func (a *App) GetLastRun() LifecycleState {
+	s, ok := readVerifiedState()
+	if !ok {
+		return LifecycleState{}
+	}
+	return s
+}
+
+// GetRecoveryVerdict returns the persisted recovery verdict so the UI can display
+// what happened after Windows restarts and provide recovery options.
+func (a *App) GetRecoveryVerdict() RecoveryVerdict {
+	v, err := readRecoveryVerdict()
+	if err != nil {
+		return RecoveryVerdict{}
+	}
+	return v
+}
+
+// TryAgain re-arms the one-shot boot entry from armed.json and reboots.
+func (a *App) TryAgain() error {
+	return tryAgainFromArmed(false)
+}
+
+// RepairBoot re-stages ESP bootloader files, re-arms BCD, and reboots. It
+// refuses when the boot chain cannot be attributed to this install.
+func (a *App) RepairBoot() error {
+	return repairBootFromArmed(false)
+}
+
+// InspectBoot reports the observed boot state, which entries are wootc's,
+// and which repair actions are safe. It changes nothing in BCD or on the ESP
+// and saves an evidence bundle under install\repair.
+func (a *App) InspectBoot() BootRepairReport {
+	report, _ := inspectBoot()
+	return report
+}
+
+// RestoreWindowsBoot takes wootc out of the boot order so Windows starts,
+// keeping the entry and files for a later retry. The returned report is a
+// fresh observation; err is set unless it shows a Windows-only boot.
+func (a *App) RestoreWindowsBoot() (BootRepairReport, error) {
+	return restoreWindowsBoot()
+}
+
+// VMEvent is a Try-in-VM progress event (frontend listens on "vm:progress").
+type VMEvent struct {
+	Stage   string  `json:"stage"` // pulling | installing | booting | ready | error
+	Percent float64 `json:"percent"`
+	Message string  `json:"message"`
+}
+
+// emit sends a progress event to the frontend or shell.
+func (a *App) emit(e ProgressEvent) {
+	a.mu.Lock()
+	em := a.emitter
+	a.mu.Unlock()
+	if em != nil {
+		em.Emit("install:progress", e)
+	}
+}
+
+// emitVM sends a VM progress event to the frontend or shell.
+func (a *App) emitVM(e VMEvent) {
+	a.mu.Lock()
+	em := a.emitter
+	a.mu.Unlock()
+	if em != nil {
+		em.Emit("vm:progress", e)
+	}
+}
+
+// runPreviewInstall scripts a fast, harmless progress run for UI testing.
+func (a *App) runPreviewInstall(ctx context.Context) {
+	steps := []struct {
+		name    string
+		percent float64
+	}{
+		{StepInstallerCheckingYourPC, 5}, {StepInstallerMakingRoomForLinux, 15},
+		{StepInstallerDownloadingLinux, 50}, {StepInstallerGettingLinuxPrepared, 65},
+		{StepInstallerMakingLinuxBootableOnYourMachine, 80}, {StepInstallerLookingAtYourInstalledApps, 85},
+		{StepInstallerCollectingYourLookAndWiFi, 90},
+	}
+	for _, s := range steps {
+		select {
+		case <-ctx.Done():
+			a.mutateStatus(func(s *InstallStatus) { s.Running = false })
+			return
+		case <-time.After(300 * time.Millisecond):
+		}
+		a.emit(installStepProgress(s.name, s.percent))
+	}
+	a.mutateStatus(func(s *InstallStatus) {
+		s.Running = false
+		s.Done = true
+	})
+	a.emit(ProgressEvent{Step: "done", Message: "Installation complete (preview).", Percent: 100, Done: true})
+}
+
+// installDoneEvent and installFailureEvent are the last install:progress
+// events of a real run. The native shell's recorded progress streams
+// (tests/unit/fixtures/install-progress) are built from these constructors.
+func installDoneEvent() ProgressEvent {
+	return ProgressEvent{Step: "done", Message: "Installation complete. Reboot to start " + installedSystemName() + ".", Percent: 100, Done: true}
+}
+
+// installedSystemName is the distribution this build installs, from the
+// effective branding: a Bazzite build says "Bazzite", the generic build says
+// its default name. Only a brand that clears the name falls back to "Linux".
+func installedSystemName() string {
+	if n := strings.TrimSpace(effectiveBranding().Name); n != "" {
+		return n
+	}
+	return "Linux"
+}
+
+func installFailureEvent(err error) ProgressEvent {
+	return ProgressEvent{Step: "error", Message: err.Error(), Percent: 0, Error: err.Error()}
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+// wootcDir is defined per-platform in installer_windows.go / installer_other.go

@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
+PackageIdentifier: {{IDENTIFIER}}
+PackageVersion: {{VERSION}}
+PackageLocale: en-US
+Publisher: {{PUBLISHER}}
+PublisherUrl: {{PUBLISHER_URL}}
+PublisherSupportUrl: {{SUPPORT_URL}}
+PackageName: {{PACKAGE_NAME}}
+PackageUrl: {{PACKAGE_URL}}
+License: GPL-2.0 OR MIT
+LicenseUrl: https://github.com/tuna-os/wootc/blob/main/LICENSE-GPL-2.0
+ShortDescription: {{TAGLINE}}
+Description: {{DESCRIPTION}}
+Moniker: {{MONIKER}}
+Tags:
+  - linux
+  - dual-boot
+  - migration
+  - bootc
+  - installer
+ReleaseNotesUrl: {{RELEASE_NOTES_URL}}
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0

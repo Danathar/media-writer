@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Wootc.Shell.Core/Wootc.Shell.Core.csproj" />
+    <ProjectReference Include="../Wootc.Shell.Gallery/Wootc.Shell.Gallery.csproj" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Shared with app/e2e_drive_receipt_test.go and tests/unit/test_gui_drive_receipt.py. -->
+    <None Include="../../tests/unit/fixtures/e2e-drive/*.json" LinkBase="Fixtures/e2e-drive" CopyToOutputDirectory="PreserveNewest" />
+    <!-- VMGateTests replays the engine's recorded vm:progress stream. -->
+    <None Include="../../tests/unit/fixtures/native-vm/*.ndjson" LinkBase="Fixtures/native-vm" CopyToOutputDirectory="PreserveNewest" />
+    <!-- GalleryEngineTests exercise recorded configuration and event streams. -->
+    <None Include="../../tests/unit/fixtures/install-recovery/*.json" LinkBase="Fixtures/install-recovery" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../tests/unit/fixtures/native-maintenance/*.ndjson" LinkBase="Fixtures/native-maintenance" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../tests/unit/fixtures/native-gallery/*.json" LinkBase="Fixtures/native-gallery" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Recorded engine event streams from app/native_install_progress_test.go. -->
+    <None Include="../../tests/unit/fixtures/install-progress/*.ndjson" LinkBase="Fixtures/install-progress" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

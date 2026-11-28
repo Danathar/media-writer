@@ -1,0 +1,10 @@
+{
+  "name": "TunaOS",
+  "productName": "wootc",
+  "exeName": "wootc",
+  "tagline": "Bring Windows to Linux — keep everything.",
+  "logoEmoji": "🐠",
+  "installVerb": "Install",
+  "publisher": "TunaOS",
+  "fileDescription": "wootc"
+}

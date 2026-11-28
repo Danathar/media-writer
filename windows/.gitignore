@@ -1,0 +1,32 @@
+out/
+*.img
+*.qcow2
+.sofa/
+tests/e2e/oem/payload/
+tests/e2e/oem/setup-wootc.ps1
+tests/e2e/iso-cache/
+tests/e2e/oem/qemu-ga-x86_64.msi
+tests/e2e/qga-cache/
+tests/e2e/wootc-files/
+.pi/
+.claude/
+*caveat*.txt
+# Claude Code session dumps saved into the repo root
+20*-this-session-is-being-continued*.txt
+package-lock.json
+app/wootc
+app/wootc.exe
+handoff.md
+__pycache__/
+
+# Stray terminal-session captures (accidental saves)
+20[0-9]{2}-[0-9]{2}-[0-9]{2}-*.txt
+
+
+# wootc#87: the E2E timelapse lives on the pages-assets branch (fetched by
+# pages.yml at deploy time), never committed to main -- see
+# .github/workflows/e2e-gui.yml and tests/e2e/publish-visual.sh.
+pages/e2e/latest/e2e.webm
+pages/e2e/latest/preview.webp
+pages/e2e/latest/.passed
+pages/e2e/latest/run-e2e.current

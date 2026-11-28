@@ -1,0 +1,137 @@
+# wootc E2E test matrix — Windows editions × bootc images.
+# Columns (tab-separated): tier  name  image  win_version  win_edition  win_key
+#
+#   tier         smoke | full   (run-matrix.sh --tier selects; smoke ⊆ full)
+#   win_version  Dockur string: 11/10 (Pro), 11e/10e (Enterprise Eval),
+#                11l/10l (LTSC). Selects the ISO.
+#   win_key      Generic product key that picks the edition from the ISO.
+#                Pro:  W269N-WFGWX-YVC9B-4J6C9-T83GX
+#                Home entries are temporarily disabled: Dockur's Win10 media
+#                does not contain a matching Home WIM image for unattended setup.
+#                Ent:  NPPR9-FWDCX-D2C8J-H872K-2YT43   (also used by eval/LTSC)
+#   opts         Optional 7th column, comma-safe knobs:
+#                bitlocker=on  — WOOTC_E2E_BITLOCKER=on (SPEC 3.5 FDE axis)
+#                phase3=on     — pass --phase3 (rung-3 graduate onto blank disk)
+#                firmware_db=2011|2023|both|none — WOOTC_E2E_FIRMWARE_DB, the
+#                              Secure Boot db cell (#322); none forces GUI mode
+#                offline=on    — pass --offline (guest has no NIC; deploy from a
+#                                pre-staged OCI bundle, #217). Script path only.
+#
+# The bitlocker axis (WOOTC_E2E_BITLOCKER=on) drops PreventDeviceEncryption so
+# Windows auto-encrypts C:; wootc must then place root.disk on a separate
+# unencrypted volume rather than forcing a decrypt (SPEC 3.5).
+# The image axis covers every base family + bootloader (grub2 vs systemd-boot),
+# incl. a composefs image (projectbluefin/dakota); run-e2e derives the bootloader
+# and desktop; the Windows axis covers 10/11 across Pro/Home/Enterprise/LTSC.
+# Keep smoke small (one proven baseline + the two riskiest axes); full is the
+# broad sweep.
+#
+# tier	name	image	win_version	win_edition	win_key
+smoke	el10-gnome-win11pro	ghcr.io/tuna-os/yellowfin:gnome	11	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX
+smoke	fedora-gnome-win11pro	ghcr.io/tuna-os/bonito:gnome	11	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX
+smoke	bluefin-dakota-win11pro	ghcr.io/projectbluefin/dakota:stable	11	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX
+# Offline axis (#217): the proven el10 baseline with NO guest network device.
+# The deployer must ingest the pre-staged bundle, skip the registry pre-flight
+# and finish fisherman from local storage. Green here gates preloadImage
+# default-on for the generic build.
+smoke	el10-gnome-win11pro-offline	ghcr.io/tuna-os/yellowfin:gnome	11	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX	offline=on
+# btrfs sealed-root axis (#35): a composefs-sealed image forced onto btrfs.
+# NOT bluefin:lts, despite it being the proven baseline — CentOS Stream 10
+# has no in-tree btrfs, so its btrfs comes from an out-of-tree kmod signed
+# with a key the locked-down (Secure Boot) kernel does not trust. Phase 2
+# printed "Loading of module with unavailable key is rejected",
+# systemd-modules-load failed, the attach logged module loaded=0, and the
+# root device unit never became ready (matrix run 30700616717). bonito's
+# Fedora kernel loaded btrfs in that same run ("Btrfs loaded, zoned=yes,
+# fsverity=yes") and is composefs-sealed, so it is the cell that actually
+# reaches the #35 mount, rather than dying one layer earlier on a signature.
+smoke	fedora-gnome-win11pro-btrfs	ghcr.io/tuna-os/bonito:gnome	11	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX	filesystem=btrfs
+smoke	el10-gnome-win10pro	ghcr.io/tuna-os/yellowfin:gnome	10	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX
+# ── backend axis — the three deployment flavors × Windows versions ──
+# ostree backend (yellowfin/bonito/bluefin — bluefin has a sealed rootfs,
+# still ostree BACKEND), composefs-native (dakota). See docs/backend-contract.md.
+# Each backend must also prove Phase 3.
+full	bluefin-stable-win11pro-phase3	ghcr.io/projectbluefin/bluefin:stable	11	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX	phase3=on
+full	el10-gnome-win11pro-phase3	ghcr.io/tuna-os/yellowfin:gnome	11	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX	phase3=on
+full	bluefin-dakota-win11pro-phase3	ghcr.io/projectbluefin/dakota:stable	11	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX	phase3=on
+full	bluefin-dakota-win10pro	ghcr.io/projectbluefin/dakota:stable	10	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX
+# Green catalog image coverage (Windows 10/11 Pro). The full dispatch includes
+# smoke rows, so each green image still needs an ordinary (no axis knob) cell
+# for both claimed Pro versions. The validator below keeps catalog status from
+# silently outrunning the evidence plan.
+full	fedora-gnome-win10pro	ghcr.io/tuna-os/bonito:gnome	10	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX
+full	el10-kde-win10pro	ghcr.io/tuna-os/yellowfin:kde	10	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX
+full	el10-xfce-win10pro	ghcr.io/tuna-os/yellowfin:xfce	10	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX
+full	fedora-kde-win10pro	ghcr.io/tuna-os/bonito:kde	10	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX
+full	fedora-niri-win10pro	ghcr.io/tuna-os/bonito:niri	10	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX
+full	skipjack-gnome-win10pro	ghcr.io/tuna-os/skipjack:gnome	10	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX
+full	albacore-gnome-win10pro	ghcr.io/tuna-os/albacore:gnome	10	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX
+full	ubuntu-gnome-win10pro	ghcr.io/tuna-os/grouper:gnome	10	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX
+full	debian-sid-gnome-win10pro	ghcr.io/tuna-os/flounder:gnome-sid	10	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX
+
+full	bluefin-stable-win10pro	ghcr.io/projectbluefin/bluefin:stable	10	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX
+# ── image axis (Win 11 Pro) — every family/bootloader/desktop ──
+full	el10-kde-win11pro	ghcr.io/tuna-os/yellowfin:kde	11	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX
+full	el10-xfce-win11pro	ghcr.io/tuna-os/yellowfin:xfce	11	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX
+full	fedora-kde-win11pro	ghcr.io/tuna-os/bonito:kde	11	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX
+full	fedora-niri-win11pro	ghcr.io/tuna-os/bonito:niri	11	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX
+full	skipjack-gnome-win11pro	ghcr.io/tuna-os/skipjack:gnome	11	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX
+full	albacore-gnome-win11pro	ghcr.io/tuna-os/albacore:gnome	11	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX
+full	ubuntu-gnome-win11pro	ghcr.io/tuna-os/grouper:gnome	11	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX
+full	debian-sid-gnome-win11pro	ghcr.io/tuna-os/flounder:gnome-sid	11	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX
+full	arch-gnome-win11pro	ghcr.io/tuna-os/marlin:gnome	11	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX
+full	debian-gnome-win11pro	ghcr.io/tuna-os/flounder:gnome	11	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX
+# ── Branded-installer axis (#226) — one cell per brand image ──
+# e2e-hosted.yml builds the installer of the brand whose directory matches
+# the image name (app/branding/<brand>), so in GUI mode
+# (gui_install=true) each cell drives that brand's own exe, catalog and
+# default selection. Script mode proves only the image. #226 needs the GUI
+# mode of these cells. Evidence as of 2026-10-15 (matrix.tsv has no status
+# column; docs/status.md carries the status):
+#   bazzite:stable  — branded exe GUI pass, Phase 3 off: run 32679831098 on
+#                     4fd4bc8 (2026-08-24). Current main is red at GUI launch:
+#                     run 38731850924. Not proven on this cell definition.
+#   aurora:stable   — UNPROVEN branded. Run 32613697020 (9748e0a, 2026-08-23)
+#                     passed, but it drove the GENERIC wootc.exe (the
+#                     brand-matching build landed after it). Image only.
+#   bluefin:stable  — UNPROVEN branded. Run 32604804979 (7fb2398, 2026-08-22)
+#                     passed with the GENERIC wootc.exe. Image only.
+full	branded-bazzite-win11pro	ghcr.io/ublue-os/bazzite:stable	11	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX
+full	branded-aurora-win11pro	ghcr.io/ublue-os/aurora:stable	11	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX
+full	branded-bluefin-stable-win11pro	ghcr.io/projectbluefin/bluefin:stable	11	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX
+full	branded-bazzite-win10pro	ghcr.io/ublue-os/bazzite:stable	10	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX
+full	branded-aurora-win10pro	ghcr.io/ublue-os/aurora:stable	10	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX
+full	branded-bluefin-stable-win10pro	ghcr.io/projectbluefin/bluefin:stable	10	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX
+# ── Windows axis (baseline EL10 GNOME image) — editions & versions ──
+# disabled(home-media): el10-gnome-win11home	ghcr.io/tuna-os/yellowfin:gnome	11	home	YTMG3-N6DKC-DKB77-7M9GH-8HVX7
+full	el10-gnome-win11ent	ghcr.io/tuna-os/yellowfin:gnome	11e	enterprise	NPPR9-FWDCX-D2C8J-H872K-2YT43
+full	el10-gnome-win11ltsc	ghcr.io/tuna-os/yellowfin:gnome	11l	iot	NPPR9-FWDCX-D2C8J-H872K-2YT43
+# disabled(home-media): el10-gnome-win10home	ghcr.io/tuna-os/yellowfin:gnome	10	home	TX9XD-98N7V-6WMQ6-BX7FG-H8Q99
+full	el10-gnome-win10ent	ghcr.io/tuna-os/yellowfin:gnome	10e	enterprise	NPPR9-FWDCX-D2C8J-H872K-2YT43
+full	el10-gnome-win10ltsc	ghcr.io/tuna-os/yellowfin:gnome	10l	ltsc	NPPR9-FWDCX-D2C8J-H872K-2YT43
+# -- BitLocker / FDE axis (SPEC 3.5) --
+smoke	el10-gnome-win11pro-bitlocker	ghcr.io/tuna-os/yellowfin:gnome	11	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX	bitlocker=on
+full	fedora-gnome-win11pro-bitlocker	ghcr.io/tuna-os/bonito:gnome	11	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX	bitlocker=on
+# Disabled pending a Home-capable unattended ISO fixture. The BitLocker axis
+# remains covered by the Windows 11 Pro BitLocker smoke cell.
+# disabled(home-media): el10-gnome-win11home-bitlocker	ghcr.io/tuna-os/yellowfin:gnome	11	home	YTMG3-N6DKC-DKB77-7M9GH-8HVX7	bitlocker=on
+# disabled(home-media): el10-gnome-win10home-bitlocker	ghcr.io/tuna-os/yellowfin:gnome	10	home	TX9XD-98N7V-6WMQ6-BX7FG-H8Q99	bitlocker=on
+# -- Fault-injection & Recovery axis (#288) --
+smoke	recovery-image-pull-win11pro	ghcr.io/tuna-os/yellowfin:gnome	11	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX	fault=image-pull
+smoke	recovery-bcd-arming-win11pro	ghcr.io/tuna-os/yellowfin:gnome	11	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX	fault=bcd-arming
+smoke	recovery-deploy-failure-win11pro	ghcr.io/tuna-os/yellowfin:gnome	11	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX	fault=deploy-failure
+full	recovery-root-disk-win11pro	ghcr.io/tuna-os/yellowfin:gnome	11	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX	fault=root-disk
+full	recovery-efi-staging-win11pro	ghcr.io/tuna-os/yellowfin:gnome	11	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX	fault=efi-staging
+full	recovery-pre-reboot-win11pro	ghcr.io/tuna-os/yellowfin:gnome	11	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX	fault=pre-reboot
+full	recovery-image-pull-win10pro	ghcr.io/tuna-os/yellowfin:gnome	10	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX	fault=image-pull
+full	recovery-bcd-arming-win10pro	ghcr.io/tuna-os/yellowfin:gnome	10	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX	fault=bcd-arming
+# -- Firmware db axis (#322): which Microsoft third-party UEFI CA Secure Boot trusts --
+# The released shim is dual-signed (2011 + 2023), so the 2011, 2023 and both
+# cells must each BOOT it end to end; the guest-read db is graded first. The
+# none cell is firmware that trusts no third-party CA (the Secured-core
+# default): no shim can start there, so the pass is the app refusing in words
+# with nothing written. It always runs GUI-driven: the refusal is the app's.
+full	sb-db-2011-win11pro	ghcr.io/tuna-os/yellowfin:gnome	11	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX	firmware_db=2011
+full	sb-db-2023-win11pro	ghcr.io/tuna-os/yellowfin:gnome	11	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX	firmware_db=2023
+full	sb-db-both-win11pro	ghcr.io/tuna-os/yellowfin:gnome	11	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX	firmware_db=both
+full	sb-db-none-refusal-win11pro	ghcr.io/tuna-os/yellowfin:gnome	11	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX	firmware_db=none
