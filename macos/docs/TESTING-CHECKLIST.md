@@ -136,7 +136,7 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 
 ## 1. D3 app — does it even launch?
 Already CI-verified to compile/link/test on a GitHub macos-14 runner
-([`bootsahi-app-build.yml`](../.github/workflows/bootsahi-app-build.yml),
+([`macos-bootsahi-app-build.yml`](../../.github/workflows/macos-bootsahi-app-build.yml),
 run [30102272271](https://github.com/tuna-os/bootc-installer-asahi/actions/runs/30102272271):
 `swift build` clean, 8/8 tests pass, zero warnings). Not yet proven to
 actually run.
@@ -145,7 +145,7 @@ actually run.
 cd macos-app/Bootsahi
 swift run
 ```
-Expect: a window titled "Bootsahi" showing the welcome screen. This is the
+Expect: a window titled "TunaOS Media Writer" showing the welcome screen. This is the
 very first real-hardware milestone — if it doesn't get this far, nothing
 downstream matters yet.
 

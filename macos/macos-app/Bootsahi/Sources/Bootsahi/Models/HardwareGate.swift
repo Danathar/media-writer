@@ -43,7 +43,7 @@ struct SupportedModels: Decodable, Equatable {
 
     /// The list bundled with the app.
     static func bundled() -> SupportedModels? {
-        guard let url = Bundle.module.url(forResource: "supported-models", withExtension: "json"),
+        guard let url = AppResources.url(forResource: "supported-models", withExtension: "json"),
               let data = try? Data(contentsOf: url) else { return nil }
         return load(from: data)
     }

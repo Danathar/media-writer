@@ -1,18 +1,19 @@
 import SwiftUI
 
+/// The first screen of TunaOS Media Writer: what the app can do, said plainly
+/// before anything is touched. The next screen (`ModeChooserView`) picks one.
+///
+/// It applies no hardware gate. The Mac install's gate lives on the install
+/// choice, because writing a USB installer works on every Mac, including the
+/// Intel and M3+ Macs the install refuses.
 struct WelcomeView: View {
-    @EnvironmentObject var flow: InstallFlowViewModel
-    private let hardware = HardwareGate.current()
-    /// The user's acknowledgement of this model's caution text. Continue stays
-    /// disabled until it is set, and is never enabled on an unlisted model.
-    @State private var cautionAcknowledged = false
+    @EnvironmentObject var app: AppModeModel
 
-    /// What the user is agreeing to, said plainly and up front.
+    /// What the user can do, said plainly and up front.
     ///
     /// A destructive, hour-long, reboot-into-recovery operation should not open
     /// on a bare "Get Started". macOS setup assistants state the shape of the
-    /// job before the first irreversible step, and this one repartitions the
-    /// disk the user is currently running from.
+    /// job before the first irreversible step.
     private struct Point: Identifiable {
         let id = UUID()
         let symbol: String
@@ -21,26 +22,27 @@ struct WelcomeView: View {
     }
 
     private let points: [Point] = [
-        .init(symbol: "internaldrive",
-              title: "Shares this disk",
-              detail: "macOS stays installed. You choose how much space to hand over, "
-                    + "and you can pick either system at start-up."),
-        .init(symbol: "arrow.down.circle",
-              title: "Downloads on first start-up",
-              detail: "A small bootstrap system is installed now; the desktop you pick "
-                    + "is fetched the first time it boots, so keep your Wi-Fi details handy."),
-        .init(symbol: "power",
-              title: "Finishes in recoveryOS",
-              detail: "The last step happens after a shutdown, in Apple's own recovery "
-                    + "environment. We'll walk you through it."),
+        .init(symbol: "laptopcomputer",
+              title: "Install TunaOS on this Mac",
+              detail: "On a supported M1 or M2 Mac, TunaOS shares this disk with macOS. "
+                    + "You choose how much space to hand over, and you can pick either "
+                    + "system at start-up. The last step happens in Apple's recoveryOS; "
+                    + "we'll walk you through it."),
+        .init(symbol: "externaldrive",
+              title: "Write a USB installer",
+              detail: "Erases a USB stick, writes the TunaOS installer to it and reads it "
+                    + "back to check it. Start a PC from the stick to install TunaOS there."),
+        .init(symbol: "hand.raised",
+              title: "Nothing happens yet",
+              detail: "No disk is changed until you confirm it on a later screen."),
     ]
 
     var body: some View {
         WizardPage(
             symbol: "sparkles",
-            title: "Bootsahi",
-            subtitle: "Install TunaOS, Dakota, or Bluefin alongside macOS on this "
-                    + "Apple Silicon Mac."
+            title: "TunaOS Media Writer",
+            subtitle: "Install TunaOS, Dakota, or Bluefin alongside macOS on this Apple "
+                    + "Silicon Mac, or make a USB installer for another computer."
         ) {
             VStack(alignment: .leading, spacing: Metrics.sectionSpacing) {
                 ForEach(points) { point in
@@ -61,45 +63,11 @@ struct WelcomeView: View {
                     }
                     .accessibilityElement(children: .combine)
                 }
-
-                switch hardware {
-                case .unsupported(let model, let reason):
-                    Label {
-                        Text("Model \(model): \(reason)")
-                    } icon: {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.orange)
-                    }
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityElement(children: .combine)
-                case .supported(let entry):
-                    VStack(alignment: .leading, spacing: 6) {
-                        Label {
-                            Text("\(entry.name): \(entry.caution)")
-                        } icon: {
-                            Image(systemName: "exclamationmark.triangle")
-                                .foregroundStyle(.orange)
-                        }
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        Toggle("I have read this and want to continue", isOn: $cautionAcknowledged)
-                    }
-                    .accessibilityElement(children: .contain)
-                }
             }
             .frame(maxWidth: 520, alignment: .leading)
         } actions: {
-            Button("Continue") {
-                if let url = Bundle.main.url(forResource: "catalog", withExtension: "json") {
-                    flow.loadCatalog(from: url)
-                }
-                flow.advanceToCatalog()
-            }
-            .primaryAction()
-            .disabled(!HardwareGate.canContinue(hardware, acknowledged: cautionAcknowledged))
+            Button("Continue") { app.continueFromWelcome() }
+                .primaryAction()
         }
     }
 }

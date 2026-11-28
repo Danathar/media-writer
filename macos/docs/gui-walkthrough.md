@@ -2,7 +2,7 @@
 
 This is what the installer looks like, screen by screen. CI makes every image
 on this page from the real SwiftUI views with `ScreenshotCaptureTests` (see
-`.github/workflows/bootsahi-app-build.yml`). Each run uploads the new images as
+`.github/workflows/macos-bootsahi-app-build.yml`). Each run uploads the new images as
 the `gui-screenshots` artifact. CI does not change this page. A maintainer
 copies the images into `docs/screenshots/` by hand, so an image here can be
 older than the app. When an image and the text do not agree, the text is
@@ -33,17 +33,20 @@ primary button can look paler here than on your Mac.
 
 ![Welcome screen](screenshots/01-welcome.png)
 
-The first screen states the shape of the job before anything is touched: macOS
-stays installed, the desktop you choose is downloaded on first start-up rather
-than now, and the final step happens in Apple's recovery environment after a
-shutdown.
+The first screen tells you what TunaOS Media Writer can do. It can install
+TunaOS beside macOS on this Mac, or write a USB installer for another computer.
+**Continue** leads to the choice between the two.
 
-The screen also shows the name of your Mac model and a caution for that
-model. Read the caution, then turn on **I have read this and want to
+Choose **Install TunaOS on this Mac**. macOS stays installed. The desktop you
+choose downloads on first start-up, not now. The final step happens in
+Apple's recovery environment after a shutdown.
+
+Below that choice the app shows the name of your Mac model and a caution for
+that model. Read the caution, then turn on **I have read this and want to
 continue**. **Continue** stays disabled until you turn it on. If your Mac is
-not on the list of supported models, the screen shows the reason, and
-**Continue** stays disabled. The list is
-`macos-app/Bootsahi/Sources/Bootsahi/Resources/supported-models.json`.
+not on the list of supported models, the app shows the reason, and the install
+choice stays disabled. **Write a USB installer** stays available. The list
+is `macos-app/Bootsahi/Sources/Bootsahi/Resources/supported-models.json`.
 
 ## 2. Choose what to install
 

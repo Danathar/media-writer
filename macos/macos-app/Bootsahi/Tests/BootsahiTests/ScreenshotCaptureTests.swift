@@ -249,8 +249,9 @@ final class ScreenshotCaptureTests: XCTestCase {
 
         return [
             Shot(name: "01-welcome",
-                 caption: "What the install will do, before anything is touched.",
+                 caption: "What the app can do, before anything is touched.",
                  view: AnyView(WelcomeView()
+                    .environmentObject(AppModeModel())
                     .environmentObject(InstallFlowViewModel.fixture(step: .welcome)))),
 
             Shot(name: "02-choose-image",

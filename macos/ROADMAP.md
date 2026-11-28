@@ -56,6 +56,12 @@ have durable evidence linked from the release notes:
       known limitations, recovery guidance, and the exact tested image digest.
 - [ ] Tag the same commit used to build the artifact and publish it as the first
       GitHub prerelease.
+- [ ] Spike: build the payload from the CI-qualified installer medium
+      (`make-payload.sh --from-medium`) instead of `bootc install`. Blocked:
+      tunaOS lists `bonito:gnome-asahi` and `grouper:gnome-asahi` as
+      supported medium cells, but it publishes no installer image yet.
+      The pass check is `test-bootstrap-boot.sh` booting that payload to its
+      live session.
 
 Until these checks pass, documentation should call the project a prototype
 and should not direct users to perform a destructive install.
