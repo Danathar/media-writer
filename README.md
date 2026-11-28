@@ -2,10 +2,10 @@
 
 One app per operating system with two modes:
 
-- **Move this computer to TunaOS** — migrate the running machine to a TunaOS
-  bootc image.
-- **Write a USB installer** — fetch the CI-qualified installer image
-  (tunaOS ADR 0018) and write it to a USB stick with a read-back check.
+- **Move this computer to TunaOS** — migrate this machine to a TunaOS bootc
+  image.
+- **Write a USB installer** — fetch the installer image that CI qualified
+  (tunaOS ADR 0018). Then write it to a USB stick and read it back.
 
 | Directory | What | Migrate engine | License |
 |---|---|---|---|
@@ -14,12 +14,23 @@ One app per operating system with two modes:
 | [`linux/`](linux/) | GTK4/libadwaita app (Flatpak) | [bootc-migrate](https://github.com/tuna-os/bootc-migrate) `bootc-rebase` | Apache-2.0 |
 | [`helper/`](helper/) | `tunaos-media-helper`: catalog, drives, `medium`, `write` (JSON Lines, [`PROTOCOL.md`](helper/PROTOCOL.md)) | — | Apache-2.0 |
 | [`catalog/`](catalog/) | Shared Migrate catalog and its offer gate | — | Apache-2.0 |
-| [`desktop/`](desktop/) | Former iso-builder macOS and Windows apps, kept until `macos/` and `windows/` carry the write mode | — | Apache-2.0 |
+| [`desktop/`](desktop/) | Former iso-builder macOS and Windows apps; `release.yml` still ships them (see Status) | — | Apache-2.0 |
 
-External engines stay in their own repositories and are pinned:
+External engines stay in their own repositories, pinned by version:
 [tacklebox](https://github.com/tuna-os/tacklebox) (`write-medium`, also used by
 the browser builder and CI) and
 [bootc-migrate](https://github.com/tuna-os/bootc-migrate).
+
+## Status
+
+- The Linux app has both modes, and its tests run on Linux.
+- `macos/` and `windows/` have both modes in source. No macOS or Windows
+  runner has built them yet. Until they build and pass there, `release.yml`
+  ships the macOS and Windows apps from `desktop/`. Then switch the two
+  `uses:` lines and delete `desktop/`.
+- "Move this computer" from Windows and macOS still installs with
+  `bootc install`. A change to the installer image as the payload must wait
+  until tunaOS publishes one (`windows/docs/status.md`, `macos/ROADMAP.md`).
 
 History: `windows/` is tuna-os/wootc, `macos/` is tuna-os/bootsahi, `desktop/`
 is tuna-os/iso-builder `desktop/`, imported with `git subtree` so `git log`
