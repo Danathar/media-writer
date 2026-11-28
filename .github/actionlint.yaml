@@ -4,7 +4,8 @@
 # runner images (GA 2026-09-17) and reports them as "label is unknown".
 # Support landed upstream in rhysd/actionlint@bfc8e29 but is unreleased; drop
 # these entries once a release containing that commit ships. `kvm` is the
-# self-hosted Windows E2E rig (windows-e2e-kvm.yml).
+# self-hosted KVM E2E host: the Windows rig (windows-e2e-kvm.yml) and the
+# opt-in bootc-migrate host (vars.E2E_SELF_HOSTED in bootc-migrate-e2e-*.yml).
 self-hosted-runner:
   labels:
     - ubuntu-26.04

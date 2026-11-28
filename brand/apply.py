@@ -67,6 +67,11 @@ SURFACE: list[tuple[tuple[str, ...], frozenset[str]]] = [
     # Only the link scheme here: the TunaOS-Installer names are wootc's brand.
     ((".github/workflows/windows-winui-preview.yml",), frozenset({"urlScheme"})),
     (("README.md",), ALL),
+    # The ISO-builder website names the writer, its downloads and its own site.
+    # Its text about the distribution (TunaOS images, tunaos.org) is site content.
+    (("iso-builder/app/*", "iso-builder/e2e/*", "iso-builder/tests/*", "iso-builder/scripts/generate-downloads.py",
+      ".github/workflows/iso-builder-*.yml"),
+     frozenset({"productName", "appId", "urlScheme", "assetPrefix", "catalogSite", "repository"})),
 ]
 # Never rewritten: generated copies, upstream data, test fixtures of other projects.
 EXCLUDE = (

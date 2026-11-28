@@ -9,6 +9,8 @@ keeps its own license files; this table is the index.
 | `macos/` | GPL-3.0 | `macos/LICENSE` |
 | `desktop/`, `helper/`, `linux/` | Apache-2.0 | `desktop/LICENSE` |
 | `catalog/` | Apache-2.0 | `catalog/LICENSE` |
+| `iso-builder/` | Apache-2.0 | `iso-builder/LICENSE` |
+| `bootc-migrate/` | MIT OR Apache-2.0 | `bootc-migrate/LICENSE-MIT`, `bootc-migrate/LICENSE-APACHE` |
 
 ## Rules for moving code between directories
 
@@ -20,4 +22,5 @@ keeps its own license files; this table is the index.
   with GPL-3.0). Keep the Apache-2.0 notice on every copied file.
 - The apps run `tunaos-media-helper`, `tacklebox`, `bootc-rebase` and the
   asahi-installer backend as separate processes. Do not link them into a GPL
-  binary.
+  binary. `bootc-migrate/` is dual-licensed, so its code may also be used
+  under MIT in a GPL-2.0 tree.
