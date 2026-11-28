@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ISO Builder</title>
+<link rel="icon" type="image/png" href="data:,">
+<script>
+  // The bare URL opens the one-click download view, and so does a link that
+  // names only a TunaOS image (?image=tuna-os/<variant>:<flavor>, optionally
+  // with the amd64 ?platform=), as tunaos.org sends: the view opens on that
+  // desktop and base (TBOX_QUICK_IMAGE, read by app.js and quick-start.js).
+  // Any other query parameter (a share link, ?customize=1, a preset) opens
+  // the full builder. Set before first paint so the full builder never
+  // flashes. quick-start.js removes the class when this deployment cannot
+  // offer the quick view or does not offer that image in it.
+  (function () {
+    const q = new URLSearchParams(location.search);
+    const keys = [...q.keys()];
+    const amd64 = (p) => p === "linux/amd64" || p === "x86_64";
+    if (keys.length && keys.every((k) => k === "image" || k === "platform") && q.getAll("image").length === 1 &&
+        q.getAll("platform").length <= 1 && (!q.has("platform") || amd64(q.get("platform")))) {
+      const m = /^(?:(?:ghcr\.io\/)?tuna-os\/)?([a-z0-9-]+):([a-z0-9-]+)$/.exec(q.get("image").trim());
+      if (m) globalThis.TBOX_QUICK_IMAGE = { variant: m[1], flavor: m[2] };
+    }
+    if (!location.search || globalThis.TBOX_QUICK_IMAGE) document.documentElement.classList.add("quick");
+  })();
+</script>
+<style>
+  /* Palette and type shared with tunaos.org (src/css/custom.css and
+     src/css/page.module.css there). The two sites sit behind one nav bar and
+     must read as one product: Vesper dark base, one blue accent, JetBrains
+     Mono, borderless panels on a 6px radius.
+
+     The site pulls JetBrains Mono from Google Fonts; this app does not. It
+     tells people nothing they load is uploaded anywhere, and a webfont
+     request to a third party would undercut that, so the face is used when
+     it is installed locally and a system monospace stands in otherwise. */
+
+  :root {
+    --bg: #1d1f21; --bg-2: #232323; --panel: #2a2d31; --panel-2: #303236;
+    --border: rgba(93, 171, 240, 0.12); --fg: #f0f2f5; --dim: #b0b8c0;
+    --accent: #5dabf0; --accent-soft: #7bbdf5;
+    --ok: #7cda92; --warn: #f0c040; --err: #f09090;
+    --header-bg: #1d1f21; --header-fg: #eaeaea; --header-link: #81a2be;
+    --mono: 'JetBrains Mono', 'JetBrainsMono Nerd Font', ui-monospace, SFMono-Regular,
+      Menlo, Consolas, 'Liberation Mono', monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.6 var(--mono); background: var(--bg); color: var(--fg); }
+  main { max-width: 880px; margin: 0 auto; padding: 2.5rem 1rem 4rem; }
+
+  .site-header { background: var(--header-bg); border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+  .site-header .inner { max-width: 1200px; margin: 0 auto; display: flex; align-items: center; gap: .75rem; padding: .5rem 1rem; }
+  .site-header img { display: block; width: auto; max-width: 100%; height: 30px; object-fit: contain; border-radius: 0; }
+  .site-header .brand { flex: 0 0 auto; max-width: 100%; font-weight: 700; font-size: 1.15rem; letter-spacing: -0.01em; color: var(--header-fg); text-decoration: none; }
+  .site-header nav { margin-left: auto; display: flex; gap: .3rem; flex-wrap: wrap; }
+  .site-header nav a { color: var(--header-link); text-decoration: none; font-size: .92rem; font-weight: 500; padding: .4rem .6rem; }
+  .site-header nav a:hover, .site-header nav a.active { color: var(--header-fg); }
+  .site-header nav a.active { position: relative; }
+  .site-header nav a.active::after { content: ''; position: absolute; left: 50%; bottom: 0; transform: translateX(-50%);
+    width: 20px; height: 2px; border-radius: 1px; background: var(--accent); }
+
+  h1 { font-size: clamp(1.6rem, 4vw, 2.1rem); font-weight: 700; letter-spacing: -0.02em; margin: 0 0 .4rem; }
+  h3 { font-size: 1.05rem; font-weight: 700; letter-spacing: -0.01em; }
+  .eyebrow { display: inline-block; margin-bottom: .6rem; font-size: .7rem; font-weight: 600;
+    letter-spacing: .16em; text-transform: uppercase; color: var(--accent-soft); }
+  .sub { color: var(--dim); margin: 0 0 1.75rem; }
+
+  .card { background: var(--panel); border: none; border-radius: 6px; padding: 1.25rem 1.35rem; margin-bottom: 1rem; }
+  label { display: block; font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .08em;
+    color: var(--accent-soft); margin-bottom: .4rem; }
+  input[type=text] { width: 100%; padding: .6rem .75rem; border-radius: 6px; border: none;
+    background: var(--bg); color: var(--fg); font: inherit; font-size: .9rem; }
+  input[type=text]::placeholder { color: var(--dim); opacity: .7; }
+  .row { display: flex; gap: .75rem; flex-wrap: wrap; align-items: end; }
+  .row > div { flex: 1 1 220px; }
+
+  button { padding: .6rem 1.2rem; border-radius: 6px; border: none; background: var(--accent); color: var(--accent-ink, #1d1f21);
+    font: inherit; font-weight: 700; font-size: .88rem; cursor: pointer;
+    transition: background .18s ease, transform .18s ease; }
+  button:hover:not(:disabled) { filter: brightness(1.12); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.secondary { background: var(--panel-2); color: var(--fg); }
+  button.secondary:hover { background: var(--bg-2); }
+
+  .facts { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .9rem; }
+  .badge { border: none; border-radius: 6px; background: var(--bg); padding: .25rem .6rem;
+    font-size: .72rem; letter-spacing: .04em; color: var(--dim); }
+  .badge b { color: var(--fg); font-weight: 600; }
+  .badge.de { color: var(--accent-soft); }
+
+  progress { width: 100%; height: 6px; accent-color: var(--accent); }
+  #log { font: 12px/1.7 var(--mono); color: var(--dim); white-space: pre-wrap; max-height: 180px;
+    overflow-y: auto; margin-top: .9rem; }
+  details { margin-top: .9rem; }
+  summary { cursor: pointer; color: var(--dim); font-size: .88rem; }
+  summary:hover { color: var(--fg); }
+
+  .fplist { display: flex; flex-direction: column; gap: .25rem; margin-top: .4rem; }
+  .fplist label { display: flex; align-items: center; gap: .5rem; font-weight: 400; font-size: .86rem;
+    text-transform: none; letter-spacing: 0; color: var(--fg); margin: 0; }
+  .fplist code { color: var(--dim); font-size: .78rem; }
+  .fpresults { display: flex; flex-direction: column; gap: .2rem; margin-top: .3rem; }
+  .fpresults button { text-align: left; background: var(--bg); color: var(--fg); border: none;
+    font-weight: 400; font-size: .85rem; padding: .4rem .6rem; }
+  .fpresults button:hover { background: var(--panel-2); }
+  .fpresults button .avail { color: var(--ok); font-size: .74rem; margin-left: .3rem; }
+  .fpresults button .unavail { color: var(--warn); font-size: .74rem; margin-left: .3rem; }
+
+  .repohelp { display: flex; gap: .4rem; margin-top: .4rem; flex-wrap: wrap; }
+  .repohelp select, .repohelp input { padding: .4rem .55rem; border-radius: 6px; border: none;
+    background: var(--bg); color: var(--fg); font: inherit; font-size: .86rem; }
+  .repohelp input { flex: 1; min-width: 140px; }
+
+  textarea { width: 100%; min-height: 90px; margin-top: .5rem; font: 13px var(--mono);
+    background: var(--bg); color: var(--fg); border: none; border-radius: 6px; padding: .6rem; }
+  .note { font-size: .82rem; color: var(--warn); margin-top: .6rem; }
+  .hidden { display: none; }
+  a { color: var(--accent-soft); }
+  main a { text-decoration: underline; text-underline-offset: 3px; }
+
+  .editions { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: .5rem; margin-top: .4rem; }
+  .edition { display: flex; flex-direction: column; align-items: flex-start; gap: .25rem; padding: .8rem .9rem;
+    border: none; border-left: 2px solid transparent; border-radius: 6px; background: var(--bg); color: var(--fg);
+    cursor: pointer; font-weight: 700; font-size: .92rem; text-align: left;
+    transition: background .18s ease, border-color .18s ease; }
+  .edition:hover { background: var(--panel-2); }
+  .edition.selected { border-left-color: var(--accent); background: var(--panel-2); }
+  .edition small { color: var(--dim); font-weight: 400; font-size: .7rem; letter-spacing: .04em; }
+
+  .variant-select { margin-top: .4rem; padding: .55rem .65rem; border-radius: 6px; border: none;
+    background: var(--bg); color: var(--fg); font: inherit; font-size: .9rem; width: 100%; max-width: 340px; }
+
+  pre { background: var(--bg); border-radius: 6px; }
+
+  dialog { background:var(--panel); color:var(--fg); border:1px solid var(--accent); border-radius:14px; max-width: min(650px, calc(100% - 2rem)); overflow-wrap:anywhere; }
+  dialog::backdrop { background:#000a; }
+  .mobile-planning { display:none; }
+  @media(max-width:600px) { .mobile-planning { display:block; } }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    button, .edition { transition: none; }
+  }
+
+  /* Quiet defaults; technical configuration is disclosed only on request. */
+  body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  main { max-width: 920px; }
+  h2 { margin: 0 0 .35rem; font-size: 1.25rem; letter-spacing: -.025em; }
+  .helper { color: var(--dim); font-size: .9rem; margin: .45rem 0 1rem; }
+  .optional { font-size: .75rem; font-weight: 400; color: var(--dim); margin-left: .5rem; }
+  .journey { display:flex; gap:1.5rem; list-style:none; padding:0 0 1rem; color:var(--accent-soft); font-size:.85rem; flex-wrap:wrap; }
+  .journey span { color:var(--dim); }
+  .card { padding:1.6rem; border-radius:14px; }
+  label { text-transform:none; letter-spacing:0; font-size:.9rem; }
+  input[type=text], input[type=search], .variant-select { min-height:44px; border:1px solid var(--border); }
+  input[type=search] { width:100%; padding:.6rem .75rem; border-radius:6px; background:var(--bg); color:var(--fg); font:inherit; }
+  summary { padding:.55rem 0; font-weight:600; }
+  details details { padding-left:.8rem; border-left:1px solid var(--border); }
+  .editions { grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:.7rem; }
+  .edition { min-height:110px; border:1px solid var(--border); border-radius:10px; padding:1rem; }
+  .edition.selected { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
+  .edition .desktop-description { font-size:.85rem; font-weight:400; color:var(--dim); }
+  .edition small { font-size:.75rem; letter-spacing:0; }
+  .next-action { margin-top:1.25rem; }
+  .next-action button { min-height:48px; }
+  .next-action .helper { margin:.5rem 0 0; }
+  .fplist, .fpresults { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:.65rem; margin:.75rem 0; }
+  .fplist .app-card, .fpresults .app-card { display:flex; align-items:flex-start; gap:.75rem; padding:1rem; border:1px solid var(--border); border-radius:10px; background:var(--bg); color:var(--fg); text-align:left; font-size:.9rem; font-weight:400; min-width:0; }
+  .app-card:has(input:checked), .fpresults .app-card[aria-pressed=true] { border-color:var(--accent); }
+  .app-card input { margin-top:.35rem; accent-color:var(--accent); width:18px; height:18px; flex-shrink:0; }
+  .app-icon { width:44px; height:44px; object-fit:contain; flex-shrink:0; }
+  .app-icon-fallback { display:grid; place-items:center; background:var(--panel); border-radius:10px; color:var(--dim); font-size:1.25rem; }
+  .app-copy { display:flex; flex-direction:column; gap:.25rem; min-width:0; overflow-wrap:anywhere; }
+  .app-copy strong { font-size:1rem; }
+  .app-copy small, .app-copy .app-summary { color:var(--dim); font-size:.8rem; }
+  .app-copy .app-state { color:var(--accent-soft); font-size:.8rem; }
+  #fpcount { font-size:.8rem; color:var(--dim); margin-left:.5rem; }
+  #fpstatus { min-height:1.5em; }
+  #facts { margin-top:1rem; }
+  @media(max-width:600px) {
+    main { padding-top:1.5rem; } .card { padding:1.1rem; }
+    .site-header .inner { flex-wrap:wrap; } .site-header nav { margin-left:0; }
+    .site-header nav a { font-size:.8rem; padding:.3rem; }
+    .journey { gap:.55rem; flex-direction:column; }
+    .editions, .fplist, .fpresults { grid-template-columns:1fr; }
+    .next-action button { width:100%; }
+    .row > div { min-width:0; } .variant-select { max-width:100%; }
+    .repohelp { flex-direction:column; } .repohelp input { min-width:0; }
+  }
+
+  /* Shared catalog questions. Project policy and artwork come from config. */
+  .guided-paths,.guided-controls,.guided-chips,.guided-breadcrumbs {display:flex;flex-wrap:wrap;gap:.6rem;margin:1rem 0;}
+  .guided-paths [aria-pressed="true"],.guided-breadcrumbs [aria-current="step"] {border-color:var(--accent);color:var(--fg);}
+  .guided-breadcrumbs button {padding:.35rem .6rem;font-size:.8rem;}
+  .guided-selected {border-left:3px solid var(--accent);padding:.7rem 1rem;background:var(--panel-2);}
+  .guided-recommendation {padding:1rem;border:1px solid var(--border);border-radius:10px;margin:1rem 0;}
+  .guided-question {border:0;padding:0;margin:1.2rem 0;min-width:0;}
+  .guided-question legend {font-size:1.3rem;font-weight:600;margin-bottom:.7rem;}
+  .guided-choice-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;}
+  .guided-choice-wrap {min-width:0;}
+  .guided-choice {position:relative;display:flex;gap:.7rem;height:100%;padding:1rem;border:2px solid var(--border);border-radius:12px;background:var(--panel);cursor:pointer;overflow:hidden;}
+  .guided-choice:has(input:focus-visible) {outline:3px solid var(--choice-focus,var(--accent));outline-offset:3px;}
+  .guided-choice.is-selected {border-color:var(--accent);background:var(--choice-selected,var(--panel-2));}
+  .guided-choice:hover {background:var(--choice-hover,var(--panel-2));border-color:var(--choice-focus,var(--accent));}
+  .guided-choice.is-disabled {opacity:.65;cursor:not-allowed;}
+  .guided-choice input {width:1.15rem;height:1.15rem;flex:none;accent-color:var(--accent);margin:.2rem 0;z-index:2;}
+  .guided-choice-copy {display:flex;flex-direction:column;gap:.4rem;min-width:0;overflow-wrap:anywhere;}
+  .guided-choice-copy small {color:var(--dim);font-size:.8rem;}
+  .guided-art-card {min-height:400px;padding:1rem;align-items:flex-end;}
+  .guided-art-card img {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;}
+  .guided-art-card::after {content:"";position:absolute;inset:0;background:linear-gradient(rgba(0,0,0,.15),rgba(0,0,0,.4) 30%,rgba(0,0,0,.92));}
+  .guided-art-card .guided-choice-copy {z-index:1;color:white;}
+  .guided-art-card .guided-choice-copy small {color:#ddd;}
+  .guided-card-badge {position:absolute;right:10px;top:10px;z-index:2;border:1px solid #ffffff33;background:#0009;border-radius:6px;padding:5px 10px;color:white;font-size:.8rem;}
+  .guided-next,.guided-use {background:var(--accent);color:var(--accent-ink);font-weight:600;}
+  .guided-leaf {border:1px solid var(--border);border-radius:10px;padding:1rem;margin:.8rem 0;overflow-wrap:anywhere;}
+  .guided-leaf h3 {margin-top:0;}
+  .desktop-preview {margin:.75rem 0;}
+  .desktop-preview img {display:block;width:100%;height:auto;max-width:640px;border-radius:8px;}
+  .desktop-preview img[hidden],.guided-art-card img[hidden] {display:none;}
+  .preview-unavailable {position:relative;z-index:2;color:var(--fg);background:var(--panel);padding:.6rem;border-radius:6px;font-size:.85rem;}
+  .guided-art-card.artwork-unavailable {min-height:200px;flex-wrap:wrap;}
+  .guided-art-card.artwork-unavailable::after {display:none;}
+  .guided-art-card.artwork-unavailable .guided-choice-copy,.guided-art-card.artwork-unavailable .guided-choice-copy small {color:var(--fg);}
+  .guided-leaf code {white-space:normal;overflow-wrap:anywhere;}
+  .guided-conflict {padding:1rem;border:1px solid var(--warn);border-radius:10px;}
+  .guided-resolved {padding-left:1.2rem;color:var(--dim);font-size:.85rem;}
+  @media(max-width:480px){.guided-choice-grid{grid-template-columns:1fr;}.guided-art-card{min-height:360px;}.guided-controls button{max-width:100%;white-space:normal;}}
+  [data-choice-style="thumbnail"] .guided-art-card {min-height:290px;display:flex;flex-direction:column;align-items:center;padding:0 0 14px;gap:0;border-radius:10px;}
+  [data-choice-style="thumbnail"] .guided-art-card img {position:static;height:235px;flex:none;}
+  [data-choice-style="thumbnail"] .guided-art-card::after {display:none;}
+  [data-choice-style="thumbnail"] .guided-art-card input {position:absolute;left:12px;top:12px;}
+  [data-choice-style="thumbnail"] .guided-choice-copy {text-align:center;align-items:center;padding:0 12px;color:var(--fg);}
+  [data-choice-style="thumbnail"] .guided-choice-copy small {color:var(--dim);}
+  .guided-ack, .repo-trust-row {display:flex;align-items:flex-start;gap:.6rem;margin:1rem 0;font-weight:400;}
+  .guided-ack input, .repo-trust-row input {width:1.2rem;height:1.2rem;flex:none;margin-top:.2rem;}
+  .experience-switcher {margin-bottom:1.5rem;}
+  .experience-switcher select {max-width:100%;min-height:44px;font:inherit;color:var(--fg);background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:.5rem;}
+  .experience-switcher .helper {font-size:.8rem;margin:.3rem 0;}
+  @font-face {font-family:"Builder Inter";font-style:normal;font-weight:400 700;font-display:swap;src:url("fonts/inter-latin.woff2") format("woff2");}
+  @font-face {font-family:"Builder DM Sans";font-style:normal;font-weight:400 700;font-display:swap;src:url("fonts/dm-sans-latin.woff2") format("woff2");}
+  [data-font-family="inter"] body {font-family:"Builder Inter",system-ui,sans-serif;}
+  [data-font-family="dm-sans"] body {font-family:"Builder DM Sans",system-ui,sans-serif;}
+
+  /* One-click download view (quick-start.js). Fits one screen: no scrolling. */
+  #quick, html.quick main > :not(#quick) { display: none; }
+  html.quick #quick { display: block; }
+  html.quick main { max-width: 760px; padding-top: 2rem; padding-bottom: 1rem; }
+  #quick [hidden] { display: none !important; }
+  #quick h1 { margin-bottom: .3rem; }
+  .quick-sub { color: var(--dim); margin: 0 0 1.1rem; }
+  .quick-desktops { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: .6rem; }
+  .quick-desktop { position: relative; display: flex; flex-direction: column; gap: .3rem; margin: 0; padding: .9rem 1rem;
+    min-height: 104px; border: 2px solid var(--border); border-radius: 12px; background: var(--panel); cursor: pointer; }
+  .quick-desktop:hover { border-color: var(--accent); }
+  .quick-desktop:has(input:checked) { border-color: var(--accent); background: var(--panel-2); }
+  .quick-desktop:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .quick-desktop input { position: absolute; opacity: 0; pointer-events: none; }
+  .quick-desktop strong { font-size: 1.02rem; }
+  .quick-desktop span { color: var(--dim); font-size: .8rem; font-weight: 400; line-height: 1.35; }
+  .quick-base { display: flex; align-items: center; gap: .6rem; margin: 1rem 0 0; flex-wrap: wrap; }
+  .quick-base label { margin: 0; color: var(--dim); font-weight: 400; }
+  .quick-base select { min-height: 40px; padding: .4rem .6rem; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--panel); color: var(--fg); font: inherit; font-size: .92rem; max-width: 100%; }
+  .quick-action { margin-top: 1.3rem; }
+  #quick .button, #quick-download { display: inline-flex; align-items: center; justify-content: center; min-height: 52px;
+    padding: .7rem 2rem; border-radius: 10px; border: none; background: var(--accent); color: var(--accent-ink, #1d1f21);
+    font: inherit; font-weight: 700; font-size: 1.05rem; text-decoration: none; cursor: pointer; }
+  #quick .button:hover, #quick-download:hover:not(:disabled) { filter: brightness(1.12); }
+  .quick-fine { color: var(--dim); font-size: .85rem; margin: .55rem 0 0; }
+  #quick-arm { margin: 0 0 .9rem; padding: .7rem .9rem; border-radius: 8px; border-left: 3px solid var(--warn); background: var(--panel); }
+  #quick code { font-size: .8rem; color: var(--fg); overflow-wrap: anywhere; }
+  #quick-app-reason, #quick-app-title { margin: 0 0 .6rem; }
+  #quick-app-title { font-weight: 600; }
+  /* Beside another primary route the app is the second action: a rule above
+     it and an outlined button, so the primary button stays the one to press. */
+  #quick-app.is-secondary { margin-top: .8rem; padding-top: .8rem; border-top: 1px solid var(--border); }
+  #quick-app.is-secondary .button { min-height: 40px; padding: .4rem 1.2rem; font-size: .95rem; background: none;
+    color: var(--accent-soft); border: 1px solid var(--accent); }
+  .quick-app-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.2rem; }
+  .quick-app-links { font-size: .92rem; }
+  .quick-app-links a, .quick-app-links .linklike { color: var(--accent-soft); }
+  #quick-phone p:first-child { margin: 0 0 .8rem; font-size: 1.02rem; }
+  #quick-app .quick-fine { margin-top: .3rem; }
+  #quick-app #quick-app-nothing { color: var(--warn); }
+  #quick-progress progress { height: 10px; margin-top: .5rem; }
+  #quick-stage { margin: 0; font-weight: 600; }
+  #quick-result { margin-top: 1.2rem; padding: 1rem 1.2rem; border-radius: 12px; background: var(--panel); }
+  #quick-result p { margin: 0 0 .5rem; }
+  #quick-result p:last-child { margin-bottom: 0; }
+  #quick-result[data-kind="failed"] #quick-result-text { color: var(--err); }
+  #quick-failed-actions { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; }
+  .linklike { background: none; border: none; padding: 0; color: var(--accent-soft); font: inherit; font-weight: 400;
+    text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .quick-more { margin: 1.2rem 0 0; font-size: .9rem; }
+  #quick-back { display: inline-block; margin-bottom: 1rem; font-size: .9rem; }
+  #quick.is-busy .quick-desktop { cursor: default; opacity: .6; }
+  @media (max-width: 600px) { html.quick main { padding-top: 1.2rem; } .quick-desktops { grid-template-columns: 1fr 1fr; }
+    .quick-desktop { min-height: 0; } #quick .button, #quick-download { width: 100%; } }
+</style>
+</head>
+<body>
+<header class="site-header">
+  <div class="inner">
+    <a class="brand" style="display:flex;align-items:center;gap:.55rem"></a>
+    <nav aria-label="Project links"></nav>
+  </div>
+</header>
+<main>
+  <section id="quick" aria-labelledby="quick-title">
+    <h1 id="quick-title">Download</h1>
+    <p class="quick-sub">Pick a desktop. You get one file to put on a USB stick and install from.</p>
+    <div id="quick-desktops" class="quick-desktops" role="radiogroup" aria-label="Desktop"></div>
+    <div class="quick-base"><label for="quick-base">Based on</label><select id="quick-base"></select></div>
+    <div class="quick-action" id="quick-action">
+      <p id="quick-arm" role="note" hidden>This download is for PCs with Intel or AMD processors. Macs with Apple chips (M1, M2 and newer) can’t start TunaOS yet: <a href="https://tunaos.org/docs/apple-silicon">Apple Silicon Macs</a>.</p>
+      <button id="quick-download" type="button">Download ISO</button>
+      <a id="quick-prebuilt" class="button" hidden>Download ISO</a>
+      <div id="quick-phone" hidden>
+        <p id="quick-phone-text">You’ll need a Windows, Mac or Linux PC and a USB stick of 16 GB or larger. Open this page on that computer to download TunaOS.</p>
+        <button type="button" id="quick-phone-share" class="button">Copy link</button>
+        <p class="quick-fine" id="quick-phone-status" role="status"></p>
+      </div>
+      <div id="quick-progress" hidden>
+        <p id="quick-stage" role="status" aria-live="polite"></p>
+        <progress id="quick-bar" max="1" aria-label="Download progress"></progress>
+        <p class="quick-fine">Keep this tab open until it finishes. <button type="button" id="quick-cancel" class="linklike">Cancel</button></p>
+      </div>
+      <div id="quick-under">
+        <p id="quick-meta" class="quick-fine"></p>
+        <p class="quick-fine" id="quick-pin" hidden></p>
+        <p class="quick-fine" id="quick-flatpaks" hidden></p>
+        <p class="quick-fine" id="quick-usb">You need a USB stick of 16 GB or larger; everything on it is erased.</p>
+        <p class="quick-fine" id="quick-erase">Installing erases the computer’s drive. Want to keep Windows? <a href="https://tunaos.org/wootc">Use wootc</a>.</p>
+        <p class="quick-fine" id="quick-mac" hidden>For PCs and Intel Macs. Macs with Apple chips can’t start it: <a href="https://tunaos.org/docs/apple-silicon">Apple Silicon Macs</a>.</p>
+      </div>
+      <div id="quick-app" hidden>
+        <p id="quick-app-reason"></p>
+        <p id="quick-app-title">Or skip the ISO file: TunaOS Media Writer downloads TunaOS and writes the USB stick for you.</p>
+        <div class="quick-app-row">
+          <a id="quick-app-download" class="button">Get the app</a>
+          <span id="quick-app-links" class="quick-app-links"><a id="quick-app-open">Open in Media Writer</a><span id="quick-app-sep"> · </span><button type="button" id="quick-app-request" class="linklike">Download this image’s build request</button></span>
+        </div>
+        <p class="quick-fine" id="quick-app-nothing" role="status" hidden>Nothing happened? Install the app first, then choose Open in Media Writer again.</p>
+        <p class="quick-fine" id="quick-app-how"></p>
+        <p class="quick-fine" id="quick-app-other"></p>
+        <p class="quick-fine" id="quick-app-hint" hidden></p>
+        <p class="quick-fine" id="quick-app-linux" hidden>Installing it needs Flatpak, which Ubuntu doesn’t include. Set it up once: open Terminal, run <code>sudo apt install flatpak gnome-software-plugin-flatpak</code>, then restart (<a href="https://flathub.org/setup/Ubuntu">Flathub’s Ubuntu guide</a>). Then open the downloaded file with Software.<span id="quick-app-etcher"> Or skip the app: download the ISO and write it with <a href="https://etcher.balena.io/">balenaEtcher</a>.</span></p>
+        <p class="quick-fine" id="quick-app-error" role="alert" hidden></p>
+      </div>
+    </div>
+    <div id="quick-result" hidden role="status">
+      <p id="quick-result-text"></p>
+      <p id="quick-next">Next: write the ISO to your USB stick with <a href="https://etcher.balena.io/">balenaEtcher</a> (choose Flash from file). Then <a href="https://tunaos.org/docs/start-from-usb">start the computer from the USB stick</a> and <a href="https://tunaos.org/docs/installer">follow the installer</a>.</p>
+      <p id="quick-failed-actions"><a id="quick-alt-prebuilt" class="button">Download the ready-made ISO</a><button type="button" id="quick-alt-local" class="linklike">Build it on your computer instead</button><button type="button" id="quick-retry" class="linklike">Try again</button></p>
+    </div>
+    <p class="quick-more"><a href="https://tunaos.org/download">Other ways to install TunaOS</a> · <button type="button" id="quick-customize" class="linklike">Customize apps and settings</button></p>
+  </section>
+  <a id="quick-back" href="./" hidden>← Simple download</a>
+  <div class="experience-switcher"><label for="experience">Experience</label><select id="experience" aria-describedby="experience-help"></select><p id="experience-help" class="helper">Changing experience starts a new setup. Finish any build or save first.</p></div>
+  <span class="eyebrow">ISO builder</span>
+  <h1 id="builder-headline">Make your own image</h1>
+  <p id="builder-intro" class="sub"></p>
+  <p id="builder-disclaimer" class="note" hidden></p>
+  <details><summary>Installation and USB writer guidance</summary>
+    <p id="writer-policy" class="helper">Follow the selected system’s writer and hardware guidance. A tool working for one system does not establish support for another.</p>
+    <a id="installation-guide" href="#">Installation documentation</a>
+  </details>
+  <ol class="journey" aria-label="Build steps"><li>1. Choose your system</li><li>2. Check the target computer</li><li>3. Personalize <span>(optional)</span></li><li>4. Review &amp; create</li><li>5. Save &amp; install</li></ol>
+
+  <p class="helper mobile-planning">Planning on a phone? Choose a setup here, then use the setup link below to continue on a desktop. The link carries supported choices; it does not upload files or create a cloud account.</p>
+  <section class="card" aria-labelledby="choose-heading">
+    <h2 id="choose-heading">Choose your desktop</h2>
+    <p id="desktop-help" class="helper">The desktop is how your computer looks and feels. Choose the layout you prefer. Your selection does not guarantee that a browser build is available.</p>
+    <details id="base-options"><summary>Change Linux base or computer type</summary>
+    <div class="row" style="align-items:end">
+      <div>
+        <label for="variant">Linux base</label>
+        <select id="variant" class="variant-select"></select>
+      </div>
+      <div style="flex:0 0 220px">
+        <label for="platform">Computer type</label>
+        <select id="platform" class="variant-select" aria-label="Target platform">
+          <option value="linux/amd64/v3">Intel / AMD (x86-64-v3)</option>
+          <option value="linux/amd64/v2">Intel / AMD (x86-64-v2)</option>
+          <option value="linux/amd64">Intel / AMD (x86-64)</option>
+          <option value="linux/arm64">ARM (aarch64)</option>
+        </select>
+      </div>
+    </div>
+    </details>
+    <p id="selection-summary" class="helper"></p>
+    <div id="guided-picker" hidden></div>
+    <div class="editions" id="editions" role="group" aria-label="Desktop choices"></div>
+    <details id="custom-image-options">
+      <summary>Use a custom container image</summary>
+      <div class="row" style="margin-top:.6rem">
+        <div>
+          <label for="image">Bootable container image</label>
+          <input type="text" id="image" placeholder="registry.example.org/project/image:tag" spellcheck="false">
+        </div>
+
+      </div>
+    </details>
+    <div class="facts hidden" id="facts"></div>
+  </section>
+  <section class="card" aria-labelledby="hardware-heading">
+    <h2 id="hardware-heading">Check your target computer</h2>
+    <p class="helper">Use the specifications of the computer you will install on, even if you are planning on a phone or another computer. We do not infer compatibility from this browser.</p>
+    <details><summary>Find the architecture and hardware requirements</summary>
+      <ul>
+        <li>On Windows, open Settings → System → About and find System type and processor. On macOS, use About This Mac. On Linux, open system information or run <code>uname -m</code> for the architecture.</li>
+        <li>Intel/AMD x86-64 and ARM64 are different targets. An x86-64 result alone does not establish the v2 or v3 CPU baseline. Check the processor specifications against the selected image requirements.</li>
+        <li>Apple Silicon and Apple T2 Macs need explicitly supported hardware paths. Generic ARM64 or Intel/AMD media does not establish Mac support.</li>
+        <li>Check graphics, firmware and boot requirements in the selected system’s installation documentation. An available catalog image is not a hardware compatibility test.</li>
+      </ul>
+      <button type="button" id="choose-architecture" class="secondary">Choose computer architecture</button>
+      <p id="hardware-help-status" role="status"></p>
+    </details>
+  </section>
+  <section class="card" aria-labelledby="apps-heading">
+    <h2 id="apps-heading">Plan your apps <span class="optional">Optional</span></h2>
+    <p class="helper">Choose optional apps from Flathub. Your choices are saved as an app request list. These requests are not yet applied to the live image or installed system.</p>
+    <details id="apps-options"><summary>Choose apps <span id="fpcount">0 selected</span></summary>
+      <p id="fpempty" class="helper">No extra apps selected. Check the image to load its suggested defaults.</p>
+      <p id="fpdefaults-status" class="helper" role="status">Defaults have not been checked for this image.</p>
+      <div class="row"><button type="button" id="fpdefaults-restore" class="secondary" disabled>Use checked image defaults</button>
+      <button type="button" id="fpnone" class="secondary">Select no extra apps</button></div>
+      <p id="fproles" class="helper">Terminal, browser and installer coverage is unknown. The image does not provide verified app-role inventory. Native or bundled apps may supply these roles; requested Flathub additions are separate and are not applied yet.</p>
+      <div id="fplist" class="fplist"></div>
+      <label for="fpsearch">Search Flathub</label>
+      <input type="search" id="fpsearch" placeholder="Find an app, like Firefox or GIMP" spellcheck="false" autocomplete="off" aria-describedby="fpstatus">
+      <p id="fpstatus" class="helper" role="status" aria-live="polite">Type at least 3 characters to search.</p>
+      <div id="fpresults" class="fpresults"></div>
+      <details><summary>Add an app collection</summary>
+        <p class="helper">Collections are maintained by other Linux projects. Review the selected apps after adding one.</p>
+        <div class="row"><select id="curatedset" class="variant-select" aria-label="Curated Flatpak set"></select>
+        <button type="button" id="curated" class="secondary">Add collection</button></div>
+      </details>
+    </details>
+  </section>
+  <section class="card" aria-labelledby="review-heading">
+    <h2 id="review-heading">Check your image</h2>
+    <p class="helper">We’ll check whether this image can be built in your browser before starting a download.</p>
+    <details id="advanced-options"><summary>Advanced settings</summary>
+      <details><summary>Configuration source (TOML)</summary>
+        <p class="helper">Branding, catalog choices and defaults come from the primary <code>tunaos.toml</code> configuration and its validated export. This form edits a build request; it is not a complete TOML editor.</p>
+        <p class="helper">TOML import and lossless editing are not available here yet. Keep your original TOML, including advanced fields. Fork maintainers should use the <a href="https://github.com/tuna-os/iso-builder/blob/main/docs/BUILDER-CONFIG.md">configuration export workflow</a>. BuildRequest JSON is engine transport, not a replacement configuration.</p>
+      </details>
+      <p class="helper">The defaults work for most people. Only change these if you need a specific system setup.</p>
+      <label for="label">USB image name</label>
+      <input type="text" id="label" value="" spellcheck="false">
+      <details><summary>Add system packages</summary>
+      <label style="margin-top:1rem">System packages (layered on the installed system via <a href="https://github.com/tuna-os/remora" target="_blank" rel="noopener">remora</a> — persists across updates)</label>
+      <div id="pkglist" class="fplist"></div>
+      <label for="pkgsearch">Search system packages</label>
+      <input type="text" id="pkgsearch" placeholder="Search packages for this image's distro…" spellcheck="false" autocomplete="off" style="margin-top:.4rem">
+      <div id="pkgresults" class="fpresults"></div>
+
+      </details>
+      <details><summary>Add a repository or setup command</summary>
+      <p class="helper">These are advanced setup commands, not verified app sources. Review their effects and trust the publisher. Never enter private keys or tokens.</p>
+      <label class="repo-trust-row"><input type="checkbox" id="repo-trust">I trust this source and have reviewed this command.</label>
+      <p id="repo-error" role="alert"></p>
+      <div class="repohelp">
+        <select id="repokind" aria-label="Repository type">
+          <option value="copr">Fedora COPR</option>
+          <option value="ppa">Ubuntu PPA</option>
+          <option value="obs">openSUSE OBS</option>
+          <option value="raw">Raw command</option>
+        </select>
+        <label for="reporef">Repository or command</label>
+        <input type="text" id="reporef" placeholder="e.g. atim/starship" spellcheck="false">
+        <button type="button" id="addrepo" class="secondary">Add</button>
+      </div>
+      <div id="repolist" class="fplist"></div>
+
+      </details>
+      <details><summary>Override boot files or registry connection</summary>
+      <label for="initrdurl" style="margin-top:1rem">tbox initramfs URL (optional override — by default the builder appends the tbox live modules to the image's own initramfs automatically)</label>
+      <input type="text" id="initrdurl" placeholder="https://…/initramfs-tbox.img" spellcheck="false">
+
+      <label for="shimurl" style="margin-top:1rem">Registry relay URL (CORS shim)</label>
+      <input type="text" id="shimurl" placeholder="https://relay.tunaos.org" spellcheck="false">
+
+      </details>
+      <details><summary>Manage downloaded files</summary>
+      <label style="margin-top:1rem">Downloaded layers (kept in browser storage so the next build of an image downloads nothing it already has)</label>
+      <div class="row" style="align-items:center">
+        <span id="cachestat" style="flex:1">—</span>
+        <button type="button" id="clearcache" class="secondary">Clear downloaded layers</button>
+      </div>
+      </details>
+    </details>
+    <div class="next-action"><button id="introspect">Check image &amp; continue</button><p id="preview-note" class="helper">No ISO download starts yet.</p></div>
+  </section>
+
+  <dialog id="build-review" aria-labelledby="build-review-heading">
+    <h2 id="build-review-heading">Before you create your ISO</h2>
+    <p id="review-target" class="helper"></p>
+    <p>This creates a multi-GB ISO file on this computer. Keep this tab open and allow time for downloads and temporary browser storage. The final size and space required depend on the image; available space is not guaranteed.</p>
+    <p>Check the selected architecture against your target computer’s specifications. This browser cannot establish its hardware compatibility. Browser build eligibility does not mean this exact output has passed an installation test.</p>
+    <p id="review-apps" class="note"></p>
+    <p>The browser does not flash a USB drive. After saving, use a separate writer and follow the system’s installation guide.</p>
+    <div class="row"><button id="review-back" class="secondary">Back to setup</button><button id="review-create">Create ISO file</button></div>
+  </dialog>
+  <div class="card hidden" id="buildcard">
+    <div class="row">
+      <div>
+        <div id="stage" tabindex="-1" role="status" aria-live="polite" style="font-weight:600">Ready.</div>
+        <progress aria-label="Image build progress" id="bar" max="1" value="0"></progress>
+      </div>
+      <div style="flex:0 0 auto">
+        <button id="build" disabled>Build ISO</button>
+      </div>
+    </div>
+    <div class="note hidden" id="browsernote"></div>
+    <div class="note hidden" id="initrdnote"></div>
+    <details><summary>Technical details</summary><div id="log"></div></details>
+  </div>
+  <div class="card hidden" id="mediumcard">
+    <h3 style="margin-top:0">Download the installer image</h3>
+    <p class="sub" id="medium-blurb">CI built and qualified this image. This tab fetches it, verifies it, and saves one file. That file boots as an ISO and also works with <code>dd</code>.</p>
+    <p class="helper" id="medium-pin"></p>
+    <p class="helper" id="medium-flatpaks"></p>
+    <div class="row">
+      <button id="medium-download">Download the installer image</button>
+      <button type="button" id="medium-cancel" class="secondary" disabled>Cancel</button>
+    </div>
+    <p id="medium-stage" role="status" aria-live="polite"></p>
+    <progress aria-label="Installer image download progress" id="medium-bar" max="1"></progress>
+    <p id="medium-result" role="status"></p>
+  </div>
+  <div class="card hidden" id="fallbackcard">
+    <h3 style="margin-top:0">Build on your own machine</h3>
+    <p id="fallback-app" hidden><a id="fallback-app-link"></a> builds this image and writes your USB stick, no commands needed. Or build it from a terminal:</p>
+    <p class="sub" id="fallbackreason" style="margin-top:-.4rem;margin-bottom:.75rem">Build this exact target locally, without browser memory or storage limits. Save build-request.json, then run the command below in the same folder. It needs Go 1.26 or newer and access to the image registry, and writes the ISO to ./tunaos-pure.iso.</p>
+    <pre style="padding:.6rem;overflow-x:auto;margin:.4rem 0;font:12px var(--mono)"><code id="fallbackcmd">go run github.com/tuna-os/tacklebox/cmd/purebuild@latest --request build-request.json</code></pre>
+    <div style="display:flex;gap:.5rem;margin-top:.6rem;flex-wrap:wrap">
+      <button type="button" id="downloadrequest" class="secondary">Download build-request.json</button>
+      <button type="button" id="copyfallback" class="secondary">Copy command &amp; request</button>
+    </div>
+    <p id="export-error" role="alert"></p>
+    <details style="margin-top:.6rem">
+      <summary>Inspect BuildRequest v1 JSON</summary>
+      <pre style="padding:.6rem;overflow-x:auto;margin:.4rem 0;font:12px var(--mono)"><code id="fallbackjson">{}</code></pre>
+    </details>
+  </div>
+
+
+  <div class="card hidden" id="postcard">
+    <h3 style="margin-top:0">Save, verify, and install</h3>
+    <p class="sub" style="margin-top:-.4rem;margin-bottom:1rem">Creating an ISO does not write a USB drive or test an installation. Confirm the file has saved before continuing.</p>
+    
+    <p id="delivery-status" role="status"></p>
+    <p class="helper">Saving does not independently verify the saved file. Input digest checks establish byte integrity, not publisher authentication. A successful build does not establish that this ISO boots or installs on your computer.</p>
+    <p id="postcard-next">Next: write the ISO to a USB stick of 16 GB or larger with <a href="https://etcher.balena.io/" target="_blank" rel="noopener">balenaEtcher</a> (choose Flash from file; everything on the stick is erased). Then follow the <a id="postcard-guide" target="_blank" rel="noopener">installation guide</a>.</p>
+  </div>
+
+  <details id="planning-recovery"><summary>Save planning choices for a refresh</summary>
+    <p class="helper">Save supported catalog choices, app requests, packages and the image label in this tab’s session storage. Nothing is uploaded. Restoring never starts a build or restores trust acknowledgements. Custom images, commands, connection overrides, TOML and secrets are not supported. Use the setup link to move supported choices to a different computer.</p>
+    <div class="row"><button type="button" id="save-plan" class="secondary">Save plan in this tab</button><button type="button" id="restore-plan" class="secondary">Restore saved plan</button><button type="button" id="forget-plan" class="secondary">Forget saved plan</button></div>
+    <p id="plan-status" role="status" aria-live="polite"></p>
+  </details>
+  <details class="share-options"><summary>Share this setup</summary><p class="helper">The link includes the supported image, platform, app requests, packages and label. It excludes setup commands, boot-file and relay overrides, branding and TOML fields. Keep the original configuration for a complete setup. Do not put secrets in shared values.</p><p class="sub" style="margin-top:1rem">Share a preset:
+    <a id="sharelink" href="#" style="word-break:break-all"><code id="share">?image=…</code></a>
+    <button id="copyshare" class="secondary" style="padding:.2rem .6rem;font-size:.8rem;margin-left:.4rem">Copy</button>
+  </p></details>
+  <p class="helper"><a href="https://tunaos.org/docs/iso-builder">How this builder works (developer documentation)</a></p>
+</main>
+<script src="wasm_exec.js"></script>
+<script src="layercache.js"></script>
+<script src="build-result.js"></script>
+<script src="builder-config.js"></script>
+<script src="builder-config-data.js"></script>
+<script src="guided-catalog.js"></script>
+<script src="guided-catalog-data.js"></script>
+<script src="guided-picker.js"></script>
+<script src="experience-data.js"></script>
+<script src="experiences.js"></script>
+<script src="flatpak-defaults.js"></script>
+<script src="write-medium.js"></script>
+<script src="setup-safety.js"></script>
+<script src="setup-draft.js"></script>
+<script src="app.js"></script>
+<script src="quick-start.js"></script>
+</body>
+</html>

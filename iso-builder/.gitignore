@@ -1,0 +1,23 @@
+node_modules/
+e2e/node_modules/
+e2e/test-results/
+e2e/playwright-report/
+e2e/.cache/
+*.iso
+*.img
+.DS_Store
+.wrangler/
+native/e2e/screenshots/
+.claude/
+
+# WASM engine build artifacts — built in CI (wasm job) from pinned tacklebox.
+# See "Updating the WASM Engine" in README for local rebuild.
+# A rebuilt .wasm differs in almost every byte, so git cannot delta-compress
+# it: each committed revision cost ~12 MB of history (#152). Ignore any .wasm
+# under app/ so a renamed or relocated build cannot slip in either.
+app/**/*.wasm
+app/public/wasm_exec.js
+
+# Generated at deploy time by scripts/generate-downloads.py (prebuilt ISO and
+# Media Writer links for the one-click download view).
+app/public/downloads.json
