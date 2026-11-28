@@ -1,0 +1,3 @@
+[submodule "windows/fisherman"]
+	path = windows/fisherman
+	url = https://github.com/tuna-os/fisherman.git
