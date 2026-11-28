@@ -41,7 +41,9 @@ def identity(package):
     if not ledger.SHA.fullmatch(sha):
         raise ValueError('Native proof requires a full source SHA')
     require_package_source(package, sha)
-    rows = subprocess.check_output(['git', 'ls-tree', '-rz', '--full-tree', sha], cwd=ROOT).split(b'\0')
+    # Without --full-tree git lists only ROOT's subtree, with paths relative to
+    # it (shell/, app/), whether ROOT is a repository root or windows/ in the monorepo.
+    rows = subprocess.check_output(['git', 'ls-tree', '-rz', sha], cwd=ROOT).split(b'\0')
     files = []
     for row in filter(None, rows):
         metadata, path = row.split(b'\t', 1)
