@@ -13,7 +13,7 @@
     </StackPanel>
     <!-- The mode chooser. Moving this PC is selected at start, so the
          migration flow, its UI tests and the E2E drive start unchanged;
-         a tunaos-media-writer:// link or --target opens the writer. -->
+         a tunaos-media-writer:// link or the target argument opens the writer. -->
     <RadioButtons x:Name="ModeChoice" Header="What would you like to do?" MaxColumns="2" AutomationProperties.Name="What would you like to do?" AutomationProperties.AutomationId="ModeChoice">
       <RadioButton x:Name="MigrateModeChoice" AutomationProperties.AutomationId="MigrateMode" />
       <RadioButton x:Name="WriteModeChoice" AutomationProperties.AutomationId="WriteMode" />
