@@ -151,7 +151,7 @@ modules:
       - python3 -m compileall -q /app/share/tunaos-media-writer
       - install -Dm644 data/org.tunaos.MediaWriter.desktop /app/share/applications/org.tunaos.MediaWriter.desktop
       - install -Dm644 data/org.tunaos.MediaWriter.metainfo.xml /app/share/metainfo/org.tunaos.MediaWriter.metainfo.xml
-      - install -Dm644 data/org.tunaos.MediaWriter.svg /app/share/icons/hicolor/scalable/apps/org.tunaos.MediaWriter.svg
+      - install -Dm644 icon.svg /app/share/icons/hicolor/scalable/apps/org.tunaos.MediaWriter.svg
     sources:
       - type: dir
         path: tunaos_media_writer
@@ -162,5 +162,8 @@ modules:
       - type: file
         path: bin/tunaos-media-writer
         dest: bin
+      # The product icon is shared by every app (brand/README.md).
+      - type: file
+        path: ../brand/icon.svg
       - type: file
         path: ../catalog/catalog.json

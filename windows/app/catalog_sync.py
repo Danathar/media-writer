@@ -35,8 +35,11 @@ SNAPSHOT_URL = "https://iso.tunaos.org/catalog-snapshot.json"
 SNAPSHOT_FILE = "tunaos-catalog-snapshot.json"
 TUNAOS_BRAND_CATALOG = "app/branding/tunaos/images.json"
 TUNAOS_REPOSITORY_PREFIX = "ghcr.io/tuna-os/"
-# An install run of this installer: before the monorepo, wootc's own Actions.
-INSTALL_RUN = re.compile(r"https://github\.com/tuna-os/(?:wootc|media-writer)/actions/runs/([1-9][0-9]*)")
+# Repositories whose Actions runs are install runs of this installer: wootc's
+# own before the monorepo, then the monorepo (brand/brand.json "repository").
+INSTALL_REPOSITORIES = ("tuna-os/wootc", "tuna-os/media-writer")
+INSTALL_RUN = re.compile(r"https://github\.com/(?:%s)/actions/runs/([1-9][0-9]*)"
+                         % "|".join(re.escape(repository) for repository in INSTALL_REPOSITORIES))
 # Flavor tokens that need hardware a generic Windows PC does not have: an NVIDIA
 # GPU, hardware-enablement kernels, the CachyOS kernel, Apple silicon or T2
 # Macs, the ThinkPad X13s, or a ZFS root.

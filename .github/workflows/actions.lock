@@ -8,6 +8,8 @@ workflows:
     '.github/workflows/actions-security.yml':
         - 'actions/checkout@v7.0.1'
         - 'zizmorcore/zizmor-action@v0.8.1'
+    '.github/workflows/brand.yml':
+        - 'actions/checkout@v7.0.1'
     '.github/workflows/catalog.yml':
         - 'actions/checkout@v7.0.1'
     '.github/workflows/desktop-media-writer-macos.yml':

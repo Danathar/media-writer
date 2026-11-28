@@ -46,7 +46,9 @@ defaults:
     working-directory: macos
 
 env:
-  BOOTSTRAP_IDENTITY: https://github.com/tuna-os/media-writer/.github/workflows/macos-build-bootstrap-image.yml@refs/heads/main
+  # The bootstrap image is signed by this repository's own workflow, so a fork
+  # trusts its own builds.
+  BOOTSTRAP_IDENTITY: https://github.com/${{ github.repository }}/.github/workflows/macos-build-bootstrap-image.yml@refs/heads/main
   BOOTSTRAP_ISSUER: https://token.actions.githubusercontent.com
   PUBLIC_BASE: https://download.tunaos.org/asahi
 

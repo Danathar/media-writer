@@ -15,11 +15,19 @@ One app per operating system with two modes:
 | [`helper/`](helper/) | `tunaos-media-helper`: catalog, drives, `medium`, `write` (JSON Lines, [`PROTOCOL.md`](helper/PROTOCOL.md)) | — | Apache-2.0 |
 | [`catalog/`](catalog/) | Shared Migrate catalog and its offer gate | — | Apache-2.0 |
 | [`desktop/`](desktop/) | Former iso-builder macOS and Windows apps; `release.yml` still ships them (see Status) | — | Apache-2.0 |
+| [`brand/`](brand/) | Product name, app ID, link scheme, icons and links in one file, and the script that applies them | — | Apache-2.0 |
 
 External engines stay in their own repositories, pinned by version:
 [tacklebox](https://github.com/tuna-os/tacklebox) (`write-medium`, also used by
 the browser builder and CI) and
 [bootc-migrate](https://github.com/tuna-os/bootc-migrate).
+
+## Make your own
+
+Fork this repository, edit `brand/brand.json`, and run
+`python3 brand/apply.py`. Then read [`brand/README.md`](brand/README.md). It
+lists the parts to replace by hand: the icons, the image catalog and the
+secrets that sign the apps.
 
 ## Status
 

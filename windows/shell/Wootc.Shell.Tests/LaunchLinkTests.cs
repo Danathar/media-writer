@@ -13,7 +13,7 @@ public sealed class LaunchLinkTests
     [InlineData("tunaos-media-writer://build?target=yellowfin%3Agnome%3Alinux%2Famd64", "yellowfin:gnome:linux/amd64")]
     [InlineData("tunaos-media-writer://build?target=yellowfin:gnome:linux/amd64", "yellowfin:gnome:linux/amd64")]
     [InlineData("tunaos-media-writer://build/?target=bonito%3Agnome%3Alinux%2Famd64", "bonito:gnome:linux/amd64")]
-    [InlineData("TunaOS-Media-Writer://BUILD?target=bonito%3Akde%3Alinux%2Farm64", "bonito:kde:linux/arm64")]
+    [InlineData("TUNAOS-MEDIA-WRITER://BUILD?target=bonito%3Akde%3Alinux%2Farm64", "bonito:kde:linux/arm64")]
     [InlineData("tunaos-media-writer://build?target=albacore%3Agnome-asahi%3Alinux%2Farm64%2Fv8", "albacore:gnome-asahi:linux/arm64/v8")]
     [InlineData("tunaos-media-writer://build?utm_source=site&target=yellowfin%3Agnome%3Alinux%2Famd64", "yellowfin:gnome:linux/amd64")]
     public void BuildLinksOpenTheirTarget(string link, string target)

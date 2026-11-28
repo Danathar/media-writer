@@ -336,7 +336,7 @@ public static class MediaWriterText
         $"Everything on {drive.Label} will be erased and replaced with the {image.Label} installer. This cannot be undone.";
 
     public static string DoneBody(WriterImage? image, HelperDone written) =>
-        $"The {image?.Label ?? "TunaOS"} installer is on the USB stick, and reading it back matched what was written ({Size(written.Bytes)}). You can remove the stick.";
+        $"The {image?.Label ?? "system"} installer is on the USB stick, and reading it back matched what was written ({Size(written.Bytes)}). You can remove the stick.";
 
     public static string FailureTitle(HelperOutcome outcome) => outcome.Kind == HelperOutcomeKind.ElevationDeclined ? "Permission was not given" : outcome.ErrorKind switch
     {

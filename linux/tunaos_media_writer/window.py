@@ -884,7 +884,7 @@ class MigratePages:
 def about(window: Gtk.Window, version: str) -> None:
     dialog = Adw.AboutDialog(
         application_name=strings.APP_NAME, application_icon=APP_ID, version=version,
-        website="https://tunaos.org", issue_url="https://github.com/tuna-os/iso-builder/issues",
+        website="https://tunaos.org", issue_url="https://github.com/tuna-os/media-writer/issues",
         license_type=Gtk.License.APACHE_2_0,
     )
     dialog.present(window)

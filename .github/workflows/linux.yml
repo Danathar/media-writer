@@ -12,6 +12,7 @@ on:
       - helper/**
       # tunaos_media_writer/data/catalog.json must stay equal to it (tests/test_migrate.py).
       - catalog/**
+      - brand/**
       - .github/workflows/linux.yml
   push:
     branches: [main]
@@ -19,6 +20,7 @@ on:
       - linux/**
       - helper/**
       - catalog/**
+      - brand/**
       - .github/workflows/linux.yml
   workflow_dispatch:
   workflow_call:

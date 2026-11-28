@@ -63,11 +63,11 @@ plutil -replace CFBundleShortVersionString -string "$version" "$app/Contents/Inf
 plutil -replace CFBundleVersion -string "$build_number" "$app/Contents/Info.plist"
 plutil -lint "$app/Contents/Info.plist"
 
-# Icon from the website's fish mark.
+# Icon from the shared product mark (brand/README.md).
 iconset="$out/AppIcon.iconset"
 rm -rf "$iconset"
 mkdir -p "$iconset"
-mark="$pkg/Packaging/mark-192.png"
+mark="$here/../brand/icon-192.png"
 for size in 16 32 128 256 512; do
   sips -z "$size" "$size" "$mark" --out "$iconset/icon_${size}x${size}.png" >/dev/null
   double=$((size * 2))

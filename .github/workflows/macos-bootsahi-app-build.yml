@@ -29,6 +29,7 @@ on:
     paths:
       - "macos/macos-app/**"
       - "helper/**"
+      - "brand/**"
       - "macos/scripts/build-media-helper.sh"
       - "macos/scripts/build-app.sh"
       - "macos/scripts/make-dmg.sh"
@@ -46,6 +47,7 @@ on:
     paths:
       - "macos/macos-app/**"
       - "helper/**"
+      - "brand/**"
       - "macos/scripts/build-media-helper.sh"
       - "macos/scripts/build-app.sh"
       - "macos/scripts/make-dmg.sh"
