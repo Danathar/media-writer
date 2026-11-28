@@ -1,0 +1,143 @@
+# Fast validation CI: linting, formatting, unit tests, and dependency policy.
+#
+# Following the bootc/composefs-rs convention, nearly everything here runs
+# through `just` so it can be reproduced locally with a single command
+# (`just check`). The QEMU end-to-end matrix lives in e2e-tests.yml and is
+# called from the `e2e` job below.
+name: CI
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch: {}
+
+env:
+  CARGO_TERM_COLOR: always
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Linting, formatting, and unit tests — everything `just check` runs.
+  validate:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2.9.3
+      - uses: extractions/setup-just@v4.0.0  # zizmor: ignore[unpinned-tools] installs the latest just release, as before; a pinned version would have no updater
+      - name: Run checks (clippy, rustfmt, unit tests, shellcheck)
+        run: just check
+
+  # Line-coverage regression floor. Report-first: the summary lands in the
+  # job summary; the floor (see `just coverage-check`) only catches commits
+  # that delete or bypass meaningful test coverage — it is NOT a target.
+  # Raise the floor as milestones add tests; never lower it to merge.
+  coverage:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: llvm-tools-preview
+      - uses: Swatinem/rust-cache@v2.9.3
+      - uses: taiki-e/install-action@cargo-llvm-cov
+      - name: Coverage with regression floor
+        run: |
+          set -o pipefail
+          cargo llvm-cov --workspace --all-features --summary-only \
+            --fail-under-lines 68 | tee cov.txt
+          {
+            echo '## Line coverage'
+            echo '```'
+            tail -5 cov.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Workflow-file lint: catches broken expressions/needs/inputs in the CI
+  # definitions themselves before they bite at dispatch time.
+  actionlint:
+    runs-on: ubuntu-26.04
+    # Style-level shellcheck findings stay advisory, matching the repo's
+    # `shellcheck --severity=warning` convention (justfile lint-shell).
+    env:
+      SHELLCHECK_OPTS: --severity=warning
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run actionlint
+        # Pinned to a digest, not :latest. This is a required check, so a
+        # mutable tag lets an upstream image replacement turn main red with
+        # no commit here to explain it, and makes an old run unreproducible
+        # from its own source tree. To upgrade: resolve the new tag with
+        #   docker buildx imagetools inspect rhysd/actionlint:<version>
+        # and update the digest and the version comment together.
+        #
+        # actionlint v1.7.12 (what :latest resolved to on 2026-09-02, so
+        # this pin does not change current lint behavior)
+        uses: docker://rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+        with:
+          args: -color
+
+  # Dependency advisory, license, and source policy (deny.toml).
+  cargo-deny:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: EmbarkStudios/cargo-deny-action@v2.1.2
+        with:
+          log-level: warn
+          # `advisories` must be listed explicitly: `cargo deny check` runs
+          # only the checks it is named, so omitting it skips the RustSec
+          # database entirely and deny.toml's [advisories] section is never
+          # read. This job is a required check, so a vulnerable dependency
+          # would otherwise merge green (bootc-migrate#164).
+          command: check advisories bans sources licenses
+
+  # Sentinel job for branch protection — set this as the single required check.
+  # Accepts 'skipped' so optional jobs never block a PR (e2e skips on fork PRs
+  # and when KVM_E2E_ENABLED='false').
+  #
+  # e2e MUST be in this list. Its absence let PR #73 auto-merge despite a
+  # failing E2E cell: required-checks passed on validate+cargo-deny alone
+  # while the E2E gate independently reported failure, and branch protection
+  # only watches this sentinel. required-checks is the merge gate, so every
+  # other gate must feed into it.
+  required-checks:
+    if: always()
+    needs: [validate, cargo-deny, coverage, actionlint, e2e]
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Check all jobs succeeded
+        env:
+          NEEDS: ${{ toJson(needs) }}
+        run: |
+          FAILED=$(echo "$NEEDS" | jq -r 'to_entries[] | select(.value.result | IN("success","skipped") | not) | .key')
+          if [ -n "$FAILED" ]; then
+            echo "The following jobs did not succeed: $FAILED"
+            exit 1
+          fi
+
+  # The E2E matrix, called as a reusable workflow so required-checks depends
+  # on its result directly. This replaced an e2e-gate job that held a runner
+  # for up to five hours polling for a separately triggered E2E run. PRs and
+  # pushes keep the baseline slice and add TUI coverage for TUI changes.
+  e2e:
+    needs: [validate]
+    if: github.event_name != 'workflow_dispatch'
+    uses: $/.github/workflows/e2e-tests.yml

@@ -1,0 +1,23 @@
+[package]
+name = "bootc-rebase"
+description = "Universal bootc re-base engine: migrate a bootc system between backends, bootloaders, and images (scaffold)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+bootc-migrate-core.workspace = true
+clap.workspace = true
+anyhow.workspace = true
+serde_json.workspace = true
+rustix.workspace = true
+tempfile.workspace = true
+# Same versions bootc-migrate's /etc drift review already uses — the
+# boot-entry checklist deliberately shares its look and keybindings.
+ratatui.workspace = true
+crossterm.workspace = true
+
+[lints]
+workspace = true

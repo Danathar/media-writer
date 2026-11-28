@@ -1,0 +1,76 @@
+name: Published catalogs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - catalog/**
+      - .github/workflows/catalog.yml
+  pull_request:
+    paths:
+      - catalog/**
+      - .github/workflows/catalog.yml
+  workflow_dispatch: {}
+  schedule:
+    - cron: '17 3 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-catalog-feed
+  cancel-in-progress: false
+
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install registry inspector
+        run: sudo apt-get update && sudo apt-get install -y skopeo
+      - name: Compose and validate catalogs
+        run: |
+          python3 catalog/generate.py --probe --output public/images.json
+          cp catalog/apps.json public/apps.json
+          python3 -m json.tool public/images.json >/dev/null
+          python3 -m json.tool public/apps.json >/dev/null
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: catalog-feed
+          path: public/*.json
+
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: compose
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1  # zizmor: ignore[artipacked] a later step pushes the catalog-feed branch with these credentials
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: catalog-feed
+          path: catalog-output
+      - name: Publish stable raw JSON feed
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin catalog-feed >/dev/null; then
+            git fetch origin catalog-feed
+            git checkout -B catalog-feed origin/catalog-feed
+          else
+            git checkout --orphan catalog-feed
+            git rm -rf .
+          fi
+          cp catalog-output/images.json images.json
+          cp catalog-output/apps.json apps.json
+          git add images.json apps.json
+          if ! git diff --cached --quiet; then
+            git commit -m "catalog: Refresh published feeds"
+            git push origin catalog-feed
+          fi

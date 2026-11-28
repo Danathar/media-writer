@@ -1,0 +1,31 @@
+# Rust build artifacts
+target/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# E2E test artifacts: disk images, keys, logs, OVMF NVRAM
+*.raw
+*.raw.*
+test_key
+test_key.pub
+luks.key
+*.log
+qemu.log
+serial-*.log
+ovmf_vars.fd
+*.fd
+.e2e-package-images/
+package-cloud-init.iso
+
+# Scratch agent transcripts / notes (not versioned)
+2026-*.txt*
+context.md
+status.md
+research.md
+
+# Agent tooling state — never versioned
+.pi/
+__pycache__/
