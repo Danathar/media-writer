@@ -124,32 +124,28 @@ the installed user must explicitly unlock them; see the
 
 ## Catalogue provenance is not support evidence
 
-`app/data/catalog-sources.json` holds the public snapshot of upstream source.
-`app/data/catalog-provenance.json` records the reviewed bootc-migrate commit for that snapshot.
-`app/data/catalog-policy.json` retains
-wootc-owned display, support status, bootloader, family and MOK policy.
-Go combines source and policy; `app/data/images.json` is the generated
-artifact for packages/E2E, not an independent hand-maintained catalogue.
+The monorepo's shared Migrate catalog, `../catalog/catalog.json`, holds each
+image's identity, display fields, backend and, in its `windows-x86_64` block,
+wootc's bootloader, MOK policy, support status and evidence.
+`../catalog/scripts/validate-catalog.py` enforces the cross-platform gate
+(`green` needs evidence). `app/catalog_sync.py` adds wootc's own rules (ghcr.io
+identity; ostree + grub2 or composefs + systemd-boot) and generates
+`app/data/images.json`, which the app embeds and packages/E2E read. Never edit
+the generated file by hand.
 
-From the repository root:
+From `windows/`:
 
 ```bash
 python3 app/catalog_sync.py --check
 python3 app/catalog_sync.py
-python3 app/catalog_sync.py --revision <reviewed-40-character-lowercase-hex-commit>
 python3 app/catalog_sync.py --snapshot
 python3 app/catalog_sync.py --candidates
 ```
 
-The first checks offline. The second regenerates from the retained snapshot
-and reviewed policy. The last downloads an immutable revision of reviewed source,
-validates it, then writes it. Replace the angle-bracket argument
-with the reviewed full commit.
+The first checks offline. The second regenerates after a shared catalog edit.
 
-Upstream publication does not automatically add
-a product or promote its wootc status. Its v1 identity/backend/family rules do
-not supply bootloader, MOK, firmware compatibility or wootc runtime acceptance.
-An upstream backend change must pass wootc's explicit check for consistent boot policy.
+Registry publication does not add a product or promote its wootc status. A
+backend change must pass wootc's explicit check for consistent boot policy.
 It must not silently change the installed boot chain. Private brand
 and enterprise overrides keep the public `Image` contract.
 
@@ -166,14 +162,15 @@ is a TunaOS candidate. Flavors with an `nvidia`, `hwe`, `cachyos`, `asahi`,
 `x13s`, `t2` or `zfs` part need special hardware, so they are not
 candidates. `publication.ref` is the image reference.
 
-The TunaOS brand shows a candidate only when its `catalog-policy.json` entry
-has the green status and `"evidence": {"run": <run ID>}`. That run is a wootc
-install run that passed.
+The TunaOS brand shows a candidate only when its `windows-x86_64` block in the
+shared catalog has the green status. Its evidence must also name an install run
+of this installer (`https://github.com/tuna-os/media-writer/actions/runs/<ID>`,
+or a `tuna-os/wootc` run from before the monorepo).
 `catalog_sync.py` writes these entries to `app/branding/tunaos/images.json`.
 `--candidates` lists each candidate as proven or unproven. Use the list to
 pick the next E2E runs.
 
-The backend (ostree or composefs) comes from the reviewed policy, not from the
+The backend (ostree or composefs) comes from the shared catalog, not from the
 snapshot. No fact in the snapshot tells the backend. The producer writes
 `hasSdBoot: false` for each image that it did not probe, and `repoFamily`
 comes from the build route. When the snapshot gets a `facts.bootBackend`

@@ -16,7 +16,7 @@ vc = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(vc)
 
 SCHEMA = json.loads((ROOT / "schema" / "catalog.schema.json").read_text())
-CATALOG = json.loads((ROOT / "catalog" / "catalog.json").read_text())
+CATALOG = json.loads((ROOT / "catalog.json").read_text())
 
 
 def entry(doc, eid):
@@ -36,11 +36,12 @@ def test_shipped_catalog_is_valid():
     assert errors(copy.deepcopy(CATALOG)) == []
 
 
-def test_shipped_catalog_serves_both_platforms_from_shared_entries():
+def test_shipped_catalog_serves_every_platform_from_shared_entries():
     platforms = [set(e["platforms"]) for e in CATALOG["entries"]]
     assert any("windows-x86_64" in p for p in platforms)
     assert any("macos-arm64" in p for p in platforms)
-    assert any(p == {"windows-x86_64", "macos-arm64"} for p in platforms)
+    assert any("linux" in p for p in platforms)
+    assert any(p == {"windows-x86_64", "macos-arm64", "linux"} for p in platforms)
 
 
 def test_green_windows_entry_without_evidence_is_rejected(doc):

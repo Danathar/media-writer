@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Validate catalog/catalog.json: schema shape plus the cross-field safety rules.
+"""Validate catalog.json: schema shape plus the cross-field safety rules.
 
 This is the conformance gate both apps run. It generalises bootsahi's
 scripts/validate-catalog.sh (verified => clean harness pass, signer trusted) and
 wootc's `status: green` gate (green => evidence), so neither app can offer an
 image the other platform's rules would refuse.
 
-Usage: validate-catalog.py [catalog.json]   (default: catalog/catalog.json)
+Usage: validate-catalog.py [catalog.json]   (default: catalog.json beside schema/)
 Exit 0 = valid, 1 = invalid, 2 = unreadable input.
 """
 from __future__ import annotations
@@ -20,7 +20,7 @@ from jsonschema import Draft202012Validator
 
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA = ROOT / "schema" / "catalog.schema.json"
-DEFAULT_CATALOG = ROOT / "catalog" / "catalog.json"
+DEFAULT_CATALOG = ROOT / "catalog.json"
 
 PASS_RATE = re.compile(r"^(\d+)/(\d+)$")
 

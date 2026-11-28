@@ -93,6 +93,15 @@
         "properties": { "evidence": { "required": ["ref", "passRate", "date"] } }
       }
     },
+    "linux": {
+      "description": "Offered to bootc hosts through bootc-migrate. No gate field: `bootc-rebase scan` decides compatibility on the host before anything changes.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["imageRef"],
+      "properties": {
+        "imageRef": { "$ref": "#/$defs/imageRef" }
+      }
+    },
     "entry": {
       "type": "object",
       "additionalProperties": false,
@@ -116,7 +125,8 @@
           "minProperties": 1,
           "properties": {
             "windows-x86_64": { "$ref": "#/$defs/windows" },
-            "macos-arm64": { "$ref": "#/$defs/macos" }
+            "macos-arm64": { "$ref": "#/$defs/macos" },
+            "linux": { "$ref": "#/$defs/linux" }
           }
         }
       }

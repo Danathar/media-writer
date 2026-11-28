@@ -19,6 +19,10 @@
 # It also checks that every entry's cosign signer is one the bootstrap ships
 # in trusted-signers.json, since the agent refuses any other.
 #
+# catalog.json and harness-results.json are generated from the monorepo's
+# ../catalog/catalog.json by scripts/sync-catalog.py. This script first checks
+# that they are in sync, then validates them independently.
+#
 # Usage: ./scripts/validate-catalog.sh
 set -euo pipefail
 
@@ -26,6 +30,9 @@ HERE=$(cd "$(dirname "$0")/.." && pwd)
 CATALOG="$HERE/macos-app/Bootsahi/Sources/Bootsahi/Resources/catalog.json"
 RECORDS="$HERE/docs/harness-results.json"
 SIGNERS="$HERE/components/bootsahi-agent/trusted-signers.json"
+
+echo "==> Checking the generated catalog files match ../catalog/catalog.json"
+python3 "$HERE/scripts/sync-catalog.py" --check
 
 for f in "$CATALOG" "$RECORDS" "$SIGNERS"; do
 	[ -f "$f" ] || { echo "ERROR: missing $f" >&2; exit 1; }

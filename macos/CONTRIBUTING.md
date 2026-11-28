@@ -30,7 +30,7 @@ swift build -v
 swift test -v
 ```
 
-CI (`.github/workflows/bootsahi-app-build.yml`) builds and tests this on
+CI (`.github/workflows/macos-bootsahi-app-build.yml` at the repository root) builds and tests this on
 `macos-15` with a pre-6.2 Swift toolchain and a macOS 13 deployment target.
 It also runs on `macos-26` for the Swift 6.2+ Liquid Glass path. It runs on
 pushes to `main` and on PRs that change `macos-app/**`.
@@ -38,12 +38,13 @@ pushes to `main` and on PRs that change `macos-app/**`.
 ### Shell scripts and the bootstrap/agent harness
 
 ```sh
-# Lint (matches CI's selftest.yml lint job)
+# Lint (matches CI's macos-selftest.yml lint job)
 shellcheck -S warning scripts/*.sh components/*/*.sh
 
-# catalog.json's `verified` field must be backed by a docs/harness-results.json
-# record, not just hand-edited (#70)
+# catalog.json and docs/harness-results.json are generated from
+# ../catalog/catalog.json; `verified` must be backed by a clean record (#70)
 ./scripts/validate-catalog.sh
+python3 scripts/test_sync_catalog.py
 
 # Harness selftest: payload structure + installer_data.json contract
 sudo ./scripts/selftest.sh
@@ -64,27 +65,29 @@ sudo ./scripts/selftest.sh
 sudo ./components/bootsahi-agent/test-agent-disk.sh
 ```
 
-`.github/workflows/selftest.yml` runs on every PR and on pushes to `main`. Its
+`.github/workflows/macos-selftest.yml` runs on every PR and on pushes to `main`. Its
 `lint` and `selftest` jobs run the commands above, except
 `test-asahi-bootbin-sync.sh`: no workflow runs that test yet (#201). Its
 `install-selftest` job runs `test-agent-install.sh` (a real `bootc install`
 against a stand-in image) on `ubuntu-26.04-arm`.
 
 `test-bootstrap-boot.sh` builds the bootstrap image and boots it under
-qemu+U-Boot. It runs only when a person starts `bootstrap-boot.yml` by hand
+qemu+U-Boot. It runs only when a person starts `macos-bootstrap-boot.yml` by hand
 (`workflow_dispatch`).
 
 Other PR checks:
 
-- `actions-security.yml` (every PR): `gh actions-lock --verify` checks
-  `.github/workflows/actions.lock`, and zizmor lints the workflows.
-- `actionlint.yml` (PRs that change `.github/workflows/**`): actionlint.
-- `ste.yml` (PRs that change Markdown, `.ste-budget` or `ste.yml`): a check
-  of the Markdown against Simplified Technical English. The budget is a
-  ratchet. The number of findings must be equal to the number in
-  `.ste-budget`. If your PR removes findings, the check fails and gives the
-  new number. Write that number into `.ste-budget` in the same PR. A PR that
-  raises `.ste-budget` needs the `ratchet-raise` label.
+- `actions-security.yml` at the monorepo root (every PR): `gh actions-lock
+  --verify` checks `.github/workflows/actions.lock`, and zizmor lints the
+  workflows.
+- `actionlint.yml` at the monorepo root (PRs that change `.github/**`):
+  actionlint over every workflow, with the root `.github/actionlint.yaml`.
+- `ste.yml` at the monorepo root (PRs that change Markdown or a `.ste-budget`):
+  a check of each tree's Markdown against Simplified Technical English. The
+  budget is a ratchet. The number of findings in `macos/` must be equal to the
+  number in `macos/.ste-budget`. If your PR removes findings, the check fails
+  and gives the new number. Write that number into `.ste-budget` in the same
+  PR.
 
 ## Code style
 

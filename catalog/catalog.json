@@ -21,20 +21,23 @@
       "platforms": {
         "windows-x86_64": {
           "imageRef": "ghcr.io/projectbluefin/bluefin:stable",
-          "bootloader": "grub2",
           "status": "green",
+          "bootloader": "grub2",
+          "mokEnroll": "universalblue",
           "evidence": {
             "ref": "https://github.com/tuna-os/wootc/actions/runs/32604804979",
             "date": "2026-08-22"
-          },
-          "mokEnroll": "universalblue"
+          }
+        },
+        "linux": {
+          "imageRef": "ghcr.io/projectbluefin/bluefin:stable"
         }
       }
     },
     {
       "id": "dakota",
       "name": "Dakota",
-      "description": "Bluefin's next-generation composefs desktop. Newly proven end-to-end.",
+      "description": "Bluefin's next-generation composefs desktop. Experimental: not yet proven end-to-end.",
       "emoji": "🐬",
       "base": "Universal Blue (Fedora, composefs)",
       "desktop": "gnome",
@@ -44,12 +47,11 @@
       "platforms": {
         "windows-x86_64": {
           "imageRef": "ghcr.io/projectbluefin/dakota:stable",
-          "bootloader": "systemd-boot",
-          "status": "green",
-          "evidence": {
-            "ref": "https://github.com/tuna-os/wootc/actions/runs/30710282014",
-            "date": "2026-08-02"
-          }
+          "status": "experimental",
+          "bootloader": "systemd-boot"
+        },
+        "linux": {
+          "imageRef": "ghcr.io/projectbluefin/dakota:stable"
         }
       }
     },
@@ -66,8 +68,14 @@
       "platforms": {
         "windows-x86_64": {
           "imageRef": "ghcr.io/tuna-os/yellowfin:gnome",
+          "status": "green",
           "bootloader": "grub2",
-          "status": "experimental"
+          "evidence": {
+            "ref": "https://github.com/tuna-os/wootc/actions/runs/43355848310"
+          }
+        },
+        "linux": {
+          "imageRef": "ghcr.io/tuna-os/yellowfin:gnome"
         }
       }
     },
@@ -84,8 +92,14 @@
       "platforms": {
         "windows-x86_64": {
           "imageRef": "ghcr.io/tuna-os/yellowfin:kde",
+          "status": "green",
           "bootloader": "grub2",
-          "status": "experimental"
+          "evidence": {
+            "ref": "https://github.com/tuna-os/wootc/actions/runs/44673307377"
+          }
+        },
+        "linux": {
+          "imageRef": "ghcr.io/tuna-os/yellowfin:kde"
         }
       }
     },
@@ -102,8 +116,11 @@
       "platforms": {
         "windows-x86_64": {
           "imageRef": "ghcr.io/tuna-os/bonito:gnome",
+          "status": "green",
           "bootloader": "grub2",
-          "status": "experimental"
+          "evidence": {
+            "ref": "https://github.com/tuna-os/wootc/actions/runs/44678870578"
+          }
         },
         "macos-arm64": {
           "imageRef": "ghcr.io/tuna-os/bonito:gnome-asahi",
@@ -119,6 +136,9 @@
             "passRate": "37/37",
             "date": "2026-11-20"
           }
+        },
+        "linux": {
+          "imageRef": "ghcr.io/tuna-os/bonito:gnome"
         }
       }
     },
@@ -135,8 +155,14 @@
       "platforms": {
         "windows-x86_64": {
           "imageRef": "ghcr.io/tuna-os/bonito:kde",
+          "status": "green",
           "bootloader": "grub2",
-          "status": "experimental"
+          "evidence": {
+            "ref": "https://github.com/tuna-os/wootc/actions/runs/44673324947"
+          }
+        },
+        "linux": {
+          "imageRef": "ghcr.io/tuna-os/bonito:kde"
         }
       }
     },
@@ -153,8 +179,11 @@
       "platforms": {
         "windows-x86_64": {
           "imageRef": "ghcr.io/tuna-os/yellowfin:xfce",
+          "status": "green",
           "bootloader": "grub2",
-          "status": "experimental"
+          "evidence": {
+            "ref": "https://github.com/tuna-os/wootc/actions/runs/44673316081"
+          }
         }
       }
     },
@@ -171,8 +200,8 @@
       "platforms": {
         "windows-x86_64": {
           "imageRef": "ghcr.io/tuna-os/bonito:xfce",
-          "bootloader": "grub2",
-          "status": "experimental"
+          "status": "experimental",
+          "bootloader": "grub2"
         }
       }
     },
@@ -189,8 +218,59 @@
       "platforms": {
         "windows-x86_64": {
           "imageRef": "ghcr.io/tuna-os/bonito:niri",
+          "status": "green",
           "bootloader": "grub2",
-          "status": "experimental"
+          "evidence": {
+            "ref": "https://github.com/tuna-os/wootc/actions/runs/44673333510"
+          }
+        }
+      }
+    },
+    {
+      "id": "skipjack-gnome",
+      "name": "Skipjack",
+      "description": "GNOME on CentOS Stream 10, the upstream of the next RHEL.",
+      "emoji": "🍣",
+      "base": "CentOS Stream 10",
+      "desktop": "gnome",
+      "desktopName": "GNOME",
+      "family": "el10",
+      "backend": "ostree",
+      "platforms": {
+        "windows-x86_64": {
+          "imageRef": "ghcr.io/tuna-os/skipjack:gnome",
+          "status": "green",
+          "bootloader": "grub2",
+          "evidence": {
+            "ref": "https://github.com/tuna-os/wootc/actions/runs/44679774645"
+          }
+        },
+        "linux": {
+          "imageRef": "ghcr.io/tuna-os/skipjack:gnome"
+        }
+      }
+    },
+    {
+      "id": "albacore-gnome",
+      "name": "Albacore",
+      "description": "GNOME on AlmaLinux 10. Enterprise Linux with long-term stability.",
+      "emoji": "🐟",
+      "base": "AlmaLinux 10",
+      "desktop": "gnome",
+      "desktopName": "GNOME",
+      "family": "el10",
+      "backend": "ostree",
+      "platforms": {
+        "windows-x86_64": {
+          "imageRef": "ghcr.io/tuna-os/albacore:gnome",
+          "status": "green",
+          "bootloader": "grub2",
+          "evidence": {
+            "ref": "https://github.com/tuna-os/wootc/actions/runs/44681673371"
+          }
+        },
+        "linux": {
+          "imageRef": "ghcr.io/tuna-os/albacore:gnome"
         }
       }
     },
@@ -207,8 +287,8 @@
       "platforms": {
         "windows-x86_64": {
           "imageRef": "ghcr.io/tuna-os/marlin:niri",
-          "bootloader": "systemd-boot",
-          "status": "experimental"
+          "status": "experimental",
+          "bootloader": "systemd-boot"
         }
       }
     },
@@ -225,8 +305,11 @@
       "platforms": {
         "windows-x86_64": {
           "imageRef": "ghcr.io/tuna-os/marlin:gnome",
-          "bootloader": "systemd-boot",
-          "status": "experimental"
+          "status": "experimental",
+          "bootloader": "systemd-boot"
+        },
+        "linux": {
+          "imageRef": "ghcr.io/tuna-os/marlin:gnome"
         }
       }
     },
@@ -243,13 +326,16 @@
       "platforms": {
         "windows-x86_64": {
           "imageRef": "ghcr.io/ublue-os/aurora:stable",
-          "bootloader": "grub2",
           "status": "green",
+          "bootloader": "grub2",
+          "mokEnroll": "universalblue",
           "evidence": {
             "ref": "https://github.com/tuna-os/wootc/actions/runs/32613697020",
             "date": "2026-08-23"
-          },
-          "mokEnroll": "universalblue"
+          }
+        },
+        "linux": {
+          "imageRef": "ghcr.io/ublue-os/aurora:stable"
         }
       }
     },
@@ -266,13 +352,16 @@
       "platforms": {
         "windows-x86_64": {
           "imageRef": "ghcr.io/ublue-os/bazzite:stable",
-          "bootloader": "grub2",
           "status": "green",
+          "bootloader": "grub2",
+          "mokEnroll": "universalblue",
           "evidence": {
             "ref": "https://github.com/tuna-os/wootc/actions/runs/38792319332",
             "date": "2026-10-15"
-          },
-          "mokEnroll": "universalblue"
+          }
+        },
+        "linux": {
+          "imageRef": "ghcr.io/ublue-os/bazzite:stable"
         }
       }
     },
@@ -289,8 +378,8 @@
       "platforms": {
         "windows-x86_64": {
           "imageRef": "ghcr.io/ublue-os/bazzite-deck:stable",
-          "bootloader": "grub2",
           "status": "experimental",
+          "bootloader": "grub2",
           "mokEnroll": "universalblue"
         }
       }
@@ -308,25 +397,38 @@
       "platforms": {
         "windows-x86_64": {
           "imageRef": "ghcr.io/tuna-os/flounder:gnome",
-          "bootloader": "systemd-boot",
-          "status": "experimental"
+          "status": "experimental",
+          "bootloader": "systemd-boot"
+        },
+        "linux": {
+          "imageRef": "ghcr.io/tuna-os/flounder:gnome"
         }
       }
     },
     {
       "id": "grouper-gnome",
-      "name": "Grouper GNOME",
-      "description": "Grouper with GNOME, Asahi build.",
-      "base": "Ubuntu 26.04",
+      "name": "Grouper",
+      "description": "GNOME on Ubuntu 26.04 LTS with composefs.",
+      "emoji": "🐠",
+      "base": "Ubuntu 26.04 LTS",
       "desktop": "gnome",
       "desktopName": "GNOME",
       "family": "debian",
-      "backend": "ostree",
+      "backend": "composefs",
       "platforms": {
+        "windows-x86_64": {
+          "imageRef": "ghcr.io/tuna-os/grouper:gnome",
+          "status": "green",
+          "bootloader": "systemd-boot",
+          "evidence": {
+            "ref": "https://github.com/tuna-os/wootc/actions/runs/44798646505"
+          }
+        },
         "macos-arm64": {
           "imageRef": "ghcr.io/tuna-os/grouper:gnome-asahi",
           "verified": true,
           "stream": "stable",
+          "description": "Grouper with GNOME, Asahi build.",
           "cosign": {
             "identity": "https://github.com/tuna-os/tunaOS/.github/workflows/reusable-build-image.yml@refs/heads/main",
             "issuer": "https://token.actions.githubusercontent.com"
@@ -335,6 +437,30 @@
             "ref": "https://github.com/tuna-os/tunaOS/actions/runs/44667761621",
             "passRate": "37/37",
             "date": "2026-11-20"
+          }
+        },
+        "linux": {
+          "imageRef": "ghcr.io/tuna-os/grouper:gnome"
+        }
+      }
+    },
+    {
+      "id": "flounder-gnome-sid",
+      "name": "Flounder (sid)",
+      "description": "GNOME on Debian unstable (sid) with composefs.",
+      "emoji": "🐡",
+      "base": "Debian sid",
+      "desktop": "gnome",
+      "desktopName": "GNOME",
+      "family": "debian",
+      "backend": "composefs",
+      "platforms": {
+        "windows-x86_64": {
+          "imageRef": "ghcr.io/tuna-os/flounder:gnome-sid",
+          "status": "green",
+          "bootloader": "systemd-boot",
+          "evidence": {
+            "ref": "https://github.com/tuna-os/wootc/actions/runs/44798653922"
           }
         }
       }

@@ -1,22 +1,24 @@
-# media-writer-core
+# Shared Migrate catalog
 
-Shared contract for the TunaOS media writer: **one catalog, one gate, two native apps.**
+One catalog for the "Move this computer to TunaOS" mode of every TunaOS Media
+Writer app: one logical image per entry, offered per platform.
 
-| Platform | App | Repo |
+| Platform key | App | Consumes it through |
 |---|---|---|
-| `windows-x86_64` | wootc (WinUI shell + Go engine) | [tuna-os/wootc](https://github.com/tuna-os/wootc) |
-| `macos-arm64` | Bootsahi (SwiftUI + Asahi bootstrap) | [tuna-os/bootsahi](https://github.com/tuna-os/bootsahi) |
+| `windows-x86_64` | `../windows/` (wootc) | `windows/app/catalog_sync.py` → `windows/app/data/images.json` |
+| `macos-arm64` | `../macos/` (Bootsahi) | `macos/scripts/sync-catalog.py` → app `catalog.json` + `docs/harness-results.json` |
+| `linux` | `../linux/` (bootc-migrate) | embedded as `linux/tunaos_media_writer/data/catalog.json` |
 
-The apps stay separate programs. Their platform engines (Windows BCD/ESP/BitLocker,
-macOS `diskutil`/recoveryOS) share nothing, each has its own hardware release gate,
-and wootc is GPL-2.0 while Bootsahi is GPL-3.0. This repo holds only what both must
-agree on, under Apache-2.0 so both can consume it.
+Each consumer's generator has a `--check` mode, so a catalog edit that is not
+regenerated fails that app's CI. The "Write a USB installer" targets do not
+live here: the helper's `catalog` subcommand reads them from iso.tunaos.org.
 
 ## Contents
 
-- `schema/catalog.schema.json` — catalog shape. One logical image, offered per platform.
-- `catalog/catalog.json` — the catalog, merged from wootc's `app/data/images.json` and
-  Bootsahi's `catalog.json` + `docs/harness-results.json`.
+- `schema/catalog.schema.json` — catalog shape.
+- `catalog.json` — the catalog. Seeded from wootc's `app/data/images.json`,
+  Bootsahi's `catalog.json` + `docs/harness-results.json`, and the published
+  images of bootc-migrate `catalog/sources.json` at `8c9b551` (the `linux` blocks).
 - `scripts/validate-catalog.py` — schema plus the rules a schema cannot express.
 
 ```bash
@@ -36,14 +38,16 @@ An image is offered only when its platform block carries evidence:
 
 Never set `green` or `verified` from tag enumeration or a green build. Link the run.
 
-## Status
+## Notes
 
-- The catalog and validator exist and are tested.
-- **wootc and Bootsahi do not consume this catalog yet.** Each still reads its own file.
-  Migrating them, and deleting `validate-catalog.sh` from Bootsahi, is the next step.
-- wootc's `images.json` marks `yellowfin-gnome` and `bonito-gnome` `green` with no linked
-  run, and wootc's `docs/status.md` calls ✅ marks before 2026-07-27 unverified. They are
-  `experimental` here until someone links a run. `dakota` keeps its `green` mark on run
-  `30710282014`, but wootc [#209](https://github.com/tuna-os/wootc/issues/209) (Phase-2 hang) is open.
-- `grouper-gnome` lists `backend: ostree` and `family: debian` from the tunaOS README
-  (Ubuntu base); neither is stated by Bootsahi. Confirm before relying on them.
+- Linux blocks need no gate field: `bootc-rebase scan` checks the host
+  against the image before anything changes.
+- Windows blocks were seeded from wootc `app/data/catalog-policy.json` at
+  tuna-os/wootc@7e93328: its `evidence.run` IDs became wootc run URLs. wootc
+  kept `bluefin`, `aurora` and `bazzite` green with no recorded run; their
+  evidence here is the run wootc `docs/status.md` links for each (GUI-driven
+  runs from 2026-08-22, 2026-08-23 and 2026-10-15).
+- Entry-level fields (`name`, `base`, `family`, `backend`) come from wootc.
+  Bootsahi's wording is kept as `macos-arm64.description`. `grouper-gnome`'s
+  `backend: composefs` is the amd64 image's; the Asahi build has not been
+  probed.

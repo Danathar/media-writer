@@ -22,11 +22,15 @@ Two places consume that status, and they must agree:
 
 When a matrix cell passes, update its `status` and the applicable policy flag.
 Include those changes in the PR that records the run that passed. Never open a gate before its evidence.
-For a TunaOS image, also add `"evidence": {"run": <run ID>}` to its entry in
-`app/data/catalog-policy.json` and run `python3 app/catalog_sync.py`. The TunaOS
-brand shows only entries with evidence (see
-[architecture-boundary.md](architecture-boundary.md)). Use a run whose job log
-still shows the pass banner of `run-e2e.sh`.
+
+The statuses are in the monorepo's shared catalog, `../catalog/catalog.json`,
+in the `windows-x86_64` block of each image. A `green` block needs
+`"evidence": {"ref": "<run URL>"}`. For a TunaOS image, the URL must name the
+install run (`https://github.com/tuna-os/media-writer/actions/runs/<ID>`).
+The TunaOS brand shows only entries with such a run (see
+[architecture-boundary.md](architecture-boundary.md)). Then run
+`python3 app/catalog_sync.py`. Use a run whose job log still shows the pass
+banner of `run-e2e.sh`.
 
 ## Channels
 
