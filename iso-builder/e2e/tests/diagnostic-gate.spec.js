@@ -499,7 +499,7 @@ test.describe("production code and CI wiring", () => {
   });
 
   test("only the full-matrix build step can set the override, only for a named cell", () => {
-    const wf = fs.readFileSync(path.join(ROOT, ".github/workflows/ci.yml"), "utf8");
+    const wf = fs.readFileSync(path.join(ROOT, "../.github/workflows/iso-builder-ci.yml"), "utf8");
     const lines = wf.split("\n");
     const hits = lines.map((l, i) => [l, i]).filter(([l]) => /DIAGNOSTIC_ALLOW_UNQUALIFIED:/.test(l));
     // Two build steps may exist: full-gpu-build (hosted runner, uploads the

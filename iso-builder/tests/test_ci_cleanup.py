@@ -28,8 +28,9 @@ def touch(path, data=b'x' * 16):
 def job(tmp_path):
     temp = tmp_path / 'runner-temp'
     ws = tmp_path / 'workspace'
+    proj = ws / cc.PROJECT
     temp.mkdir()
-    ws.mkdir()
+    proj.mkdir(parents=True)
     env = {'RUNNER_TEMP': str(temp), 'GITHUB_WORKSPACE': str(ws), 'GITHUB_RUN_ID': '777',
            'GITHUB_RUN_ATTEMPT': '2', 'SLUG': 'yellowfin-gnome', 'HOME': str(tmp_path / 'home'),
            'CI_CLEANUP_KILL_GRACE': '1'}
@@ -43,12 +44,12 @@ def job(tmp_path):
         touch(temp / 'iso-roundtrip-result.json'),
         touch(temp / 'candidate-retention-venv/bin/python'),
         touch(temp / 'pw-profile-777-2/tmp/pw-prof-0/Default/Cache'),
-        touch(ws / 'luks-verify-yellowfin-gnome/disk.qcow2', b'q' * 4096),
-        touch(ws / 'luks-verify-yellowfin-gnome/swtpm/swtpm.pid'),
-        touch(ws / 'luks-verify-yellowfin-gnome-diag/serial.log'),
-        touch(ws / 'e2e/test-results/qual-evidence.json'),
-        touch(ws / 'e2e/playwright-report/index.html'),
-        touch(ws / 'e2e/iso-builder-e2e-output.iso'),
+        touch(temp / 'luks-verify-yellowfin-gnome/disk.qcow2', b'q' * 4096),
+        touch(temp / 'luks-verify-yellowfin-gnome/swtpm/swtpm.pid'),
+        touch(temp / 'luks-verify-yellowfin-gnome-diag/serial.log'),
+        touch(proj / 'e2e/test-results/qual-evidence.json'),
+        touch(proj / 'e2e/playwright-report/index.html'),
+        touch(proj / 'e2e/iso-builder-e2e-output.iso'),
     ]
     kept = [
         touch(temp / 'bonito-kde.iso'),                    # another cell's ISO
@@ -58,11 +59,12 @@ def job(tmp_path):
         touch(temp / 'pw-profile-777-1/Default/Cache'),    # another attempt
         touch(temp / 'pw-profile-778-2/Default/Cache'),    # another run
         touch(temp / '_runner_file_commands/save_state'),  # the runner's own state
-        touch(ws / 'luks-verify-bonito-kde/disk.qcow2'),
-        touch(ws / 'luks-verify-yellowfin-gnome-2/disk.qcow2'),
-        touch(ws / 'e2e/package.json'),
-        touch(ws / 'e2e/tests/builder.spec.js'),
-        touch(ws / 'justfile'),
+        touch(temp / 'luks-verify-bonito-kde/disk.qcow2'),
+        touch(temp / 'luks-verify-yellowfin-gnome-2/disk.qcow2'),
+        touch(ws / 'e2e/test-results/other-tree.json'),        # not this tree's e2e/
+        touch(proj / 'e2e/package.json'),
+        touch(proj / 'e2e/tests/builder.spec.js'),
+        touch(proj / 'justfile'),
     ]
     return env, owned, kept
 
@@ -103,8 +105,8 @@ def test_slug_list_cleans_each_cell(job):
     other = touch(Path(env['RUNNER_TEMP']) / 'bonito-kde.iso')
     assert cc.main(dict(env, SLUG='yellowfin-gnome, bonito-kde')) == 0
     assert not other.exists()
-    assert not (Path(env['GITHUB_WORKSPACE']) / 'luks-verify-bonito-kde').exists()
-    assert (Path(env['GITHUB_WORKSPACE']) / 'luks-verify-yellowfin-gnome-2/disk.qcow2').exists()
+    assert not (Path(env['RUNNER_TEMP']) / 'luks-verify-bonito-kde').exists()
+    assert (Path(env['RUNNER_TEMP']) / 'luks-verify-yellowfin-gnome-2/disk.qcow2').exists()
     assert (Path(env['RUNNER_TEMP']) / 'yellowfin-gnome-extra.iso').exists()
 
 
@@ -153,9 +155,9 @@ def test_a_workspace_directory_that_escapes_through_a_symlink_is_refused(job, tm
     env, owned, kept = job
     outside = tmp_path / 'outside'
     touch(outside / 'test-results/precious.json')
-    ws = Path(env['GITHUB_WORKSPACE'])
-    shutil.rmtree(ws / 'e2e')
-    (ws / 'e2e').symlink_to(outside, target_is_directory=True)
+    proj = Path(env['GITHUB_WORKSPACE']) / cc.PROJECT
+    shutil.rmtree(proj / 'e2e')
+    (proj / 'e2e').symlink_to(outside, target_is_directory=True)
     assert cc.main(env) == 1
     assert (outside / 'test-results/precious.json').exists()
 
@@ -173,13 +175,12 @@ def spawn(*marker_args):
 @needs_proc
 def test_stops_processes_started_against_this_jobs_paths_only(job):
     env, owned, kept = job
-    ws = Path(env['GITHUB_WORKSPACE'])
     temp = Path(env['RUNNER_TEMP'])
-    qemu = spawn(f"-pidfile={ws / 'luks-verify-yellowfin-gnome/qemu.pid'}")
-    swtpm = spawn('--tpmstate', f"dir={ws / 'luks-verify-yellowfin-gnome/swtpm'}")
+    qemu = spawn(f"-pidfile={temp / 'luks-verify-yellowfin-gnome/qemu.pid'}")
+    swtpm = spawn('--tpmstate', f"dir={temp / 'luks-verify-yellowfin-gnome/swtpm'}")
     chromium = spawn(f"--user-data-dir={temp / 'pw-profile-777-2/tmp/pw-prof-0'}")
-    other_cell = spawn(f"-pidfile={ws / 'luks-verify-bonito-kde/qemu.pid'}")
-    prefix_sibling = spawn(f"-pidfile={ws / 'luks-verify-yellowfin-gnome-2/qemu.pid'}")
+    other_cell = spawn(f"-pidfile={temp / 'luks-verify-bonito-kde/qemu.pid'}")
+    prefix_sibling = spawn(f"-pidfile={temp / 'luks-verify-yellowfin-gnome-2/qemu.pid'}")
     other_run = spawn(f"--user-data-dir={temp / 'pw-profile-778-2/tmp/pw-prof-0'}")
     bystander = spawn('/usr/bin/unrelated')
     try:
@@ -197,8 +198,8 @@ def test_stops_processes_started_against_this_jobs_paths_only(job):
 @needs_proc
 def test_dry_run_leaves_processes_running(job):
     env, *_ = job
-    ws = Path(env['GITHUB_WORKSPACE'])
-    qemu = spawn(f"-pidfile={ws / 'luks-verify-yellowfin-gnome/qemu.pid'}")
+    temp = Path(env['RUNNER_TEMP'])
+    qemu = spawn(f"-pidfile={temp / 'luks-verify-yellowfin-gnome/qemu.pid'}")
     try:
         assert cc.main(dict(env, DRY_RUN='1')) == 0
         assert qemu.poll() is None
@@ -210,8 +211,8 @@ def test_dry_run_leaves_processes_running(job):
 @needs_proc
 def test_process_that_ignores_sigterm_is_killed_after_the_grace_period(job):
     env, *_ = job
-    ws = Path(env['GITHUB_WORKSPACE'])
-    marker = ws / 'luks-verify-yellowfin-gnome/qemu.pid'
+    temp = Path(env['RUNNER_TEMP'])
+    marker = temp / 'luks-verify-yellowfin-gnome/qemu.pid'
     code = 'import signal,time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(120)'
     proc = subprocess.Popen([sys.executable, '-c', code, str(marker)])
     time.sleep(0.3)
@@ -262,7 +263,7 @@ def test_browser_profile_root_the_recipes_choose_is_the_one_cleanup_owns(job, tm
 # --- workflow wiring ----------------------------------------------------------
 
 def test_every_job_that_builds_isos_or_browsers_has_an_always_cleanup_step():
-    workflow = yaml.safe_load((ROOT / '.github/workflows/ci.yml').read_text())
+    workflow = yaml.safe_load((ROOT.parent / '.github/workflows/iso-builder-ci.yml').read_text())
     for name in ('e2e', 'full-matrix'):
         steps = workflow['jobs'][name]['steps']
         last = steps[-1]

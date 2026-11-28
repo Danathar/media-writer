@@ -2,7 +2,8 @@
 
 Run 41141898527 failed because `luks-verify-<slug>-same-byte-diagnostic-unqualified`
 pushed strict-plain-warm-serial.sock to 131 bytes. The recipe now uses a short
-directory and refuses to start the harness when the longest socket would not fit.
+directory under RUNNER_TEMP (the checkout's iso-builder/ directory is too deep)
+and refuses to start the harness when the longest socket would not fit.
 """
 import json
 import os
@@ -14,7 +15,9 @@ import tempfile
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNNER_WORKSPACE = '/home/runner/work/iso-builder/iso-builder'
+# The longer of the hosted (/home/runner/work/_temp) and the self-hosted
+# tuna-iso-gpu scale set's RUNNER_TEMP.
+RUNNER_TEMP = '/home/runner/_work/_temp'
 needs_just = pytest.mark.skipif(shutil.which('just') is None, reason='just not installed')
 
 
@@ -24,7 +27,8 @@ def longest_slug():
     return max((e['slug'] for e in editions), key=len)
 
 
-def run_strict(tmp_path, workdir, slug, mode=None):
+def run_strict(tmp_path, media, slug, mode=None):
+    """Run the recipe with RUNNER_TEMP=`media`, where the harness output goes."""
     harness = tmp_path / 'ws/tunaos-e2e-current/scripts/iso-e2e.sh'
     harness.parent.mkdir(parents=True)
     ran = tmp_path / 'harness-ran'
@@ -39,8 +43,7 @@ def run_strict(tmp_path, workdir, slug, mode=None):
                     '  *) exec "$@" ;;\n'
                     'esac\n')
     sudo.chmod(0o755)
-    media = tmp_path / 'media'
-    media.mkdir()
+    media.mkdir(parents=True, exist_ok=True)
     (media / f'{slug}-roundtrip.iso').write_bytes(b'fixture')
     env = {**os.environ, 'SLUG': slug, 'RUNNER_TEMP': str(media),
            'PATH': str(bindir) + os.pathsep + os.environ['PATH'],
@@ -55,45 +58,37 @@ def run_strict(tmp_path, workdir, slug, mode=None):
     env.pop('DIAGNOSTIC_UNQUALIFIED', None)
     if mode is not None:
         env['STRICT_INSTALL_MODE'] = mode
-    r = subprocess.run(['just', '--justfile', str(ROOT / 'justfile'), '--working-directory', str(workdir),
+    r = subprocess.run(['just', '--justfile', str(ROOT / 'justfile'), '--working-directory', str(ROOT),
                         'full-guest-verify-strict'], env=env, text=True, capture_output=True)
     return r, ran
 
 
 @needs_just
 def test_too_long_output_dir_fails_before_the_harness_runs(tmp_path):
-    r, ran = run_strict(tmp_path, tmp_path, 'x' * 80)
+    r, ran = run_strict(tmp_path, tmp_path / 'media', 'x' * 80)
     assert r.returncode != 0
     assert not ran.exists()
 
 
 @needs_just
 def test_short_output_dir_reaches_the_harness_with_local_defaults(tmp_path):
-    with tempfile.TemporaryDirectory(prefix='strict-') as workdir:
-        r, ran = run_strict(tmp_path, Path(workdir), 'skipjack-gnome')
+    with tempfile.TemporaryDirectory(prefix='strict-') as media:
+        r, ran = run_strict(tmp_path, Path(media), 'skipjack-gnome')
     assert r.returncode == 0, r.stdout + r.stderr
     assert ran.exists()
 
 
 @needs_just
-def test_runner_length_workspace_with_longest_slug_passes_the_guard(tmp_path):
-    # A workspace exactly as long as the hosted runner's: the checkout itself
-    # on the runner, otherwise a padded directory inside a shorter checkout.
-    pad = len(RUNNER_WORKSPACE) - len(str(ROOT)) - 1
-    if pad == -1:
-        workdir, made = ROOT, False
-    elif pad >= 1:
-        workdir, made = ROOT / ('w' * pad), True
-    else:
-        pytest.skip('checkout path cannot be shaped to the hosted runner workspace length')
-    assert len(str(workdir)) == len(RUNNER_WORKSPACE)
-    if made:
-        workdir.mkdir(exist_ok=True)
-    try:
-        r, ran = run_strict(tmp_path, workdir, longest_slug())
-    finally:
-        if made:
-            workdir.rmdir()
+def test_runner_length_temp_with_longest_slug_passes_the_guard(tmp_path):
+    # A RUNNER_TEMP exactly as long as the runner's: a padded directory inside
+    # a shorter temporary directory.
+    with tempfile.TemporaryDirectory(prefix='s-') as base:
+        pad = len(RUNNER_TEMP) - len(base) - 1
+        if pad < 1:
+            pytest.skip('temporary directory cannot be shaped to the runner RUNNER_TEMP length')
+        media = Path(base) / ('w' * pad)
+        assert len(str(media)) == len(RUNNER_TEMP)
+        r, ran = run_strict(tmp_path, media, longest_slug())
     assert r.returncode == 0, r.stdout + r.stderr
     assert ran.exists()
 
@@ -101,18 +96,19 @@ def test_runner_length_workspace_with_longest_slug_passes_the_guard(tmp_path):
 @needs_just
 @pytest.mark.parametrize('mode,expected', [(None, 'plain'), ('plain', 'plain'), ('both', 'plain,luks')])
 def test_install_mode_selects_the_harness_legs(tmp_path, mode, expected):
-    with tempfile.TemporaryDirectory(prefix='strict-') as workdir:
-        r, ran = run_strict(tmp_path, Path(workdir), 'skipjack-gnome', mode)
+    with tempfile.TemporaryDirectory(prefix='strict-') as media:
+        r, ran = run_strict(tmp_path, Path(media), 'skipjack-gnome', mode)
+        output = str(Path(media) / 'luks-verify-skipjack-gnome')
     assert r.returncode == 0, r.stdout + r.stderr
     args = ran.read_text().splitlines()
     assert f'--strict-offline-gui={expected}' in args
-    assert args[args.index('--output') + 1] == 'luks-verify-skipjack-gnome'
+    assert args[args.index('--output') + 1] == output
 
 
 @needs_just
 @pytest.mark.parametrize('mode', ['plain,luks', 'all', 'LUKS'])
 def test_unknown_install_mode_fails_before_the_harness_runs(tmp_path, mode):
-    with tempfile.TemporaryDirectory(prefix='strict-') as workdir:
-        r, ran = run_strict(tmp_path, Path(workdir), 'skipjack-gnome', mode)
+    with tempfile.TemporaryDirectory(prefix='strict-') as media:
+        r, ran = run_strict(tmp_path, Path(media), 'skipjack-gnome', mode)
     assert r.returncode != 0
     assert not ran.exists()

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Reap stale GitHub Actions runs and artifacts through `gh api`.
 
-Invoked as `just ci-reap-stale` by .github/workflows/ci-reaper.yml (daily and
-on dispatch). Three actions, all through the REST API:
+Invoked as `just ci-reap-stale` by .github/workflows/iso-builder-ci-reaper.yml
+(daily and on dispatch). Three actions, all through the REST API:
 
   cancel   runs that are still queued/waiting for STALE_QUEUED_HOURS, or still
            in progress for STALE_RUNNING_HOURS. A queued run has no business
@@ -24,6 +24,10 @@ Never touched, whatever their age:
     deliberately retained diagnostic ISOs, kept for 1-90 days by the person
     who dispatched the run, and deleting the run would delete them too.
 
+Scope: with REAP_WORKFLOW_PREFIX set, only runs whose workflow file path starts
+with it, and only artifacts of those runs, are considered at all. The repository
+is shared with other trees' workflows, whose runs are theirs to keep.
+
 Environment:
   GITHUB_REPOSITORY / REPO   owner/name (required)
   GH_TOKEN                   token with actions: write
@@ -34,6 +38,8 @@ Environment:
   REAP_KEEP_ARTIFACT_PREFIXES  comma-separated, default `iso-`
   REAP_MAX_PAGES             listing page cap (100 items/page), default 30
   DRY_RUN=1                  print the plan, change nothing
+  REAP_WORKFLOW_PREFIX       workflow path prefix this reaper owns, e.g.
+                             `.github/workflows/iso-builder-` (default: all)
 """
 import json
 import os
@@ -96,6 +102,15 @@ def config(env):
 def _key(run):
     head = (run.get('head_repository') or {}).get('full_name')
     return (run.get('workflow_id'), run.get('head_branch'), head)
+
+
+def in_scope(runs, artifacts, prefix):
+    """Runs whose workflow path starts with `prefix`, and the artifacts of those runs."""
+    if not prefix:
+        return runs, artifacts
+    runs = [r for r in runs if (r.get('path') or '').startswith(prefix)]
+    ids = {r['id'] for r in runs}
+    return runs, [a for a in artifacts if (a.get('workflow_run') or {}).get('id') in ids]
 
 
 def decide(runs, artifacts, now, cfg, default_branch):
@@ -191,6 +206,7 @@ def main(env=None, now=None):
     except GhError as e:
         print(f'::error::ci-reap-stale: {e}', file=sys.stderr)
         return 1
+    runs, artifacts = in_scope(runs, artifacts, env.get('REAP_WORKFLOW_PREFIX', ''))
     actions = decide(runs, artifacts, now, cfg, default_branch)
     print(f'ci-reap-stale {repo}: {len(runs)} runs, {len(artifacts)} artifacts, '
           f'{len(actions)} action(s){" (dry run)" if dry else ""}; default branch {default_branch}')

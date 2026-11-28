@@ -8,7 +8,7 @@ for why that's the point, not building yet another ISO burner.
 ## Status
 
 Builds on all three platforms — Linux, Windows, and macOS each have their own
-job in `.github/workflows/ci.yml` (`native-linux`/`native-windows`/`native-macos`,
+job in `.github/workflows/iso-builder-ci.yml` (`native-linux`/`native-windows`/`native-macos`,
 on `ubuntu-latest`/`windows-latest`/`macos-latest`), rather than one
 cross-compiled job, because the platform-specific files (`exec_windows.go`,
 `exec_darwin.go`, `blockdev_windows.go`, `blockdev_darwin.go`, `managed_windows.go`,

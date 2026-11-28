@@ -12,7 +12,7 @@ import yaml
 
 ROOT = Path(__file__).parents[1]
 SCRIPT = ROOT / 'scripts/ci-reap-stale.py'
-REPO = 'tuna-os/iso-builder'
+REPO = 'tuna-os/media-writer'
 
 # A stand-in `gh` that serves GET listings from a JSON state file, pages them
 # like the real API (100 per page) and logs every mutating call.
@@ -54,11 +54,11 @@ def stamp(**ago):
     return (NOW - timedelta(**ago)).strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
-def run(status='completed', wf=1, branch='feature', event='pull_request', **ago):
+def run(status='completed', wf=1, branch='feature', event='pull_request', path='.github/workflows/iso-builder-ci.yml', **ago):
     rid = next(_next_id)
     return {'id': rid, 'workflow_id': wf, 'name': f'wf{wf}', 'run_number': rid, 'head_branch': branch,
             'event': event, 'status': status, 'created_at': stamp(**ago), 'run_started_at': stamp(**ago),
-            'head_repository': {'full_name': REPO}}
+            'head_repository': {'full_name': REPO}, 'path': path}
 
 
 def artifact(run_obj, name='qual-x-evidence', expired=True, **ago):
@@ -86,7 +86,7 @@ def gh(tmp_path):
             full = {**os.environ, 'PATH': f'{bin_dir}:{os.environ["PATH"]}', 'GH_FAKE_STATE': str(state_file),
                     'GH_FAKE_LOG': str(log), 'GITHUB_REPOSITORY': REPO, 'GITHUB_RUN_ID': '1'}
             for key in ('DRY_RUN', 'STALE_QUEUED_HOURS', 'STALE_RUNNING_HOURS', 'KEEP_RUN_DAYS',
-                        'REAP_PROTECTED_BRANCHES', 'REAP_KEEP_ARTIFACT_PREFIXES', 'REPO'):
+                        'REAP_PROTECTED_BRANCHES', 'REAP_KEEP_ARTIFACT_PREFIXES', 'REAP_WORKFLOW_PREFIX', 'REPO'):
                 full.pop(key, None)
             full.update({k: str(v) for k, v in env.items()})
             self.proc = subprocess.run(command or [sys.executable, str(SCRIPT)], cwd=ROOT, env=full, text=True, capture_output=True)
@@ -147,7 +147,7 @@ def test_never_touches_the_newest_run_per_workflow_and_branch(gh):
 def test_runs_from_different_head_repositories_are_different_lanes(gh):
     mine = run('completed', days=40, branch='patch-1')
     fork = run('completed', days=40, branch='patch-1')
-    fork['head_repository'] = {'full_name': 'someone/iso-builder'}
+    fork['head_repository'] = {'full_name': 'someone/media-writer'}
     assert gh.reap([mine, fork]).deleted_runs() == set()
 
 
@@ -226,6 +226,24 @@ def test_a_run_with_a_live_retained_iso_artifact_is_not_deleted(gh):
     assert gh.reap([keeper, newest_guard()], [expired_iso]).deleted_runs() == {keeper['id']}
 
 
+def test_workflow_prefix_scopes_runs_and_their_artifacts(gh):
+    mine_old, mine_stuck = run(days=30), run('queued', hours=9)
+    theirs_old = run(wf=2, days=30, path='.github/workflows/windows-ci.yml')
+    theirs_stuck = run('queued', wf=2, hours=9, path='.github/workflows/windows-ci.yml')
+    theirs_head = run(wf=2, minutes=1, path='.github/workflows/windows-ci.yml')
+    theirs_expired = artifact(theirs_old, days=30)
+    runs = [mine_old, mine_stuck, theirs_old, theirs_stuck, theirs_head, newest_guard()]
+    h = gh.reap(runs, [theirs_expired], REAP_WORKFLOW_PREFIX='.github/workflows/iso-builder-')
+    assert h.proc.returncode == 0, h.proc.stderr
+    assert h.cancelled() == {mine_stuck['id']}
+    assert h.deleted_runs() == {mine_old['id']}
+    assert h.deleted_artifacts() == set()
+    # unscoped, the reaper acts on every workflow of the repository
+    h = gh.reap(runs, [theirs_expired])
+    assert h.cancelled() == {mine_stuck['id'], theirs_stuck['id']}
+    assert h.deleted_runs() == {mine_old['id'], theirs_old['id']}
+
+
 def test_lists_every_page(gh):
     runs = [run(days=30, branch='bulk') for _ in range(250)]
     h = gh.reap(runs)
@@ -275,7 +293,7 @@ def test_recipe_forwards_the_environment_to_the_script(gh):
 
 
 def test_reaper_workflow_is_scheduled_dry_by_default_and_least_privilege():
-    wf = yaml.safe_load((ROOT / '.github/workflows/ci-reaper.yml').read_text())
+    wf = yaml.safe_load((ROOT.parent / '.github/workflows/iso-builder-ci-reaper.yml').read_text())
     triggers = wf.get('on') or wf[True]
     assert triggers['schedule'] and 'cron' in triggers['schedule'][0]
     assert triggers['workflow_dispatch']['inputs']['dry_run']['default'] is True
@@ -288,3 +306,5 @@ def test_reaper_workflow_is_scheduled_dry_by_default_and_least_privilege():
     # scheduled runs are live; only a dispatch can ask for a dry run
     assert "github.event_name == 'workflow_dispatch' && inputs.dry_run" in step['env']['DRY_RUN']
     assert step['env']['DRY_RUN'].endswith("'0' }}")
+    # the repository is shared: only this tree's workflow runs are reaped
+    assert step['env']['REAP_WORKFLOW_PREFIX'] == '.github/workflows/iso-builder-'

@@ -251,9 +251,11 @@ function producerEnvironment(env) {
     runId: positive(raw.GITHUB_RUN_ID), runAttempt: positive(raw.GITHUB_RUN_ATTEMPT) };
 }
 
+// Paths are relative to the checkout root, where the executing workflow file
+// also lives; this tree is its iso-builder/ directory.
 const HARNESS_SOURCE_PATHS = [
-  "e2e/tests/build-measurements.js", "e2e/tests/builder.spec.js",
-  "e2e/tests/fixtures.js", "e2e/playwright.config.js",
+  "iso-builder/e2e/tests/build-measurements.js", "iso-builder/e2e/tests/builder.spec.js",
+  "iso-builder/e2e/tests/fixtures.js", "iso-builder/e2e/playwright.config.js",
 ];
 
 function githubWorkflowPath(env) {
@@ -362,7 +364,7 @@ async function observeLoadedHarnessSource(root, snapshots) {
   } finally { try { session.disconnect(); } catch (_) {} }
 }
 
-async function captureExecutingSource({ root = path.resolve(__dirname, "../.."), additionalFiles = [], env = process.env } = {}) {
+async function captureExecutingSource({ root = path.resolve(__dirname, "../../.."), additionalFiles = [], env = process.env } = {}) {
   try {
     root = fs.realpathSync(root);
     const gitEnv = { ...process.env };

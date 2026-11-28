@@ -7,12 +7,13 @@ over shared state:
 
   $RUNNER_TEMP    <slug>.iso, <slug>-roundtrip.iso, <slug>-s<N>.iso (the multi-GB
                   ISOs), iso-artifact/, iso-roundtrip/, qualification-receipt/,
-                  the retention scratch files, the candidate-retention venv, and the run-scoped
-                  Playwright profile root pw-profile-<run>-<attempt>/.
-  $GITHUB_WORKSPACE
+                  the retention scratch files, the candidate-retention venv, the run-scoped
+                  Playwright profile root pw-profile-<run>-<attempt>/, and
                   luks-verify-<slug>/ and the same-byte variant (harness
                   output: serial logs, multi-GB qcow2 disks, swtpm state, often
-                  root-owned), and the Playwright output under e2e/.
+                  root-owned).
+  $GITHUB_WORKSPACE
+                  the Playwright output under iso-builder/e2e/.
   processes       QEMU/swtpm started by the guest harness against those
                   luks-verify dirs, and Chromium started against the profile
                   root: matched by an absolute path of ours on their command
@@ -44,6 +45,8 @@ SLUG_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]*$')
 TEMP_SCRATCH = ('iso-artifact', 'iso-roundtrip', 'iso-artifact-manifest.json',
                 'iso-roundtrip-result.json', 'same-byte-inputs.env',
                 'candidate-retention-venv', 'qualification-receipt')
+# This tree's directory in the tuna-os/media-writer checkout.
+PROJECT = 'iso-builder'
 E2E_OUTPUT = ('test-results', 'playwright-report', 'screenshots', 'iso-builder-e2e-output.iso')
 
 
@@ -103,16 +106,15 @@ def plan(env):
         for slug in slugs:
             owned.append((temp / f'{slug}.iso', temp))
             owned.append((temp / f'{slug}-roundtrip.iso', temp))
+            for suffix in ('', '-diag'):
+                d = temp / f'luks-verify-{slug}{suffix}'
+                owned.append((d, temp))
+                markers.append(d)
             if temp.is_dir():
                 pattern = re.compile(rf'{re.escape(slug)}-s[0-9]+\.iso')
                 owned.extend((temp / n, temp) for n in sorted(os.listdir(temp)) if pattern.fullmatch(n))
-    for slug in slugs:
-        for suffix in ('', '-diag'):
-            d = ws / f'luks-verify-{slug}{suffix}'
-            owned.append((d, ws))
-            markers.append(d)
     for name in E2E_OUTPUT:
-        owned.append((ws / 'e2e' / name, ws))
+        owned.append((ws / PROJECT / 'e2e' / name, ws))
 
     paths = []
     for path, root in owned:

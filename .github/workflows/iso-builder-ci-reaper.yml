@@ -1,7 +1,8 @@
-# Daily stale-run reaper. Cancels runs stuck queued/in progress, deletes old
-# completed runs and expired artifacts, and leaves the newest run of every
-# workflow + branch alone. All logic lives in `just ci-reap-stale`
-# (scripts/ci-reap-stale.py); this file only schedules it.
+# Daily stale-run reaper for this tree's workflows (iso-builder-*.yml). Cancels
+# runs stuck queued/in progress, deletes old completed runs and expired
+# artifacts, and leaves the newest run of every workflow + branch alone. All
+# logic lives in `just ci-reap-stale` (scripts/ci-reap-stale.py); this file
+# only schedules it.
 #
 # Scheduled runs act for real. A manual dispatch defaults to a dry run that
 # prints the plan and changes nothing; untick `dry_run` to apply it.
@@ -24,8 +25,12 @@ permissions:
 # Two reapers racing would just double the API calls; never cancel one that is
 # half way through a listing.
 concurrency:
-  group: ci-reaper
+  group: iso-builder-ci-reaper
   cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: iso-builder
 
 jobs:
   reap:
@@ -47,4 +52,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '0' }}
+          # The repository is shared with the other trees' workflows; their runs are not ours.
+          REAP_WORKFLOW_PREFIX: .github/workflows/iso-builder-
         run: just ci-reap-stale

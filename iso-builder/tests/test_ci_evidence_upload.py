@@ -7,7 +7,7 @@ import yaml
 ROOT = Path(__file__).parents[1]
 sys.path.insert(0, str(ROOT / 'tests'))
 from ci_sources import recipe  # noqa: E402
-WORKFLOW = yaml.safe_load((ROOT / '.github/workflows/ci.yml').read_text())
+WORKFLOW = yaml.safe_load((ROOT.parent / '.github/workflows/iso-builder-ci.yml').read_text())
 STEPS = WORKFLOW['jobs']['full-matrix']['steps']
 
 
@@ -49,7 +49,7 @@ def test_browser_evidence_needs_only_the_build_and_not_the_guest():
     condition = str(s['if'])
     assert "steps.browser-build.outcome == 'success'" in condition
     assert 'guest' not in condition and 'success()' not in condition.replace('always()', '')
-    assert s['with']['path'] == 'e2e/test-results/*.json'
+    assert s['with']['path'] == 'iso-builder/e2e/test-results/*.json'
     assert s['with']['if-no-files-found'] == 'error'
     assert 'run${{ github.run_id }}' in s['with']['name'] and 'run_attempt' in s['with']['name']
 

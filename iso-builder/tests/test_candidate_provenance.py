@@ -8,6 +8,7 @@ import pytest
 spec = importlib.util.spec_from_file_location('provenance', Path(__file__).parents[1] / 'scripts/collect-candidate-provenance.py')
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
+S = m.SERVED
 
 
 @pytest.fixture
@@ -15,7 +16,7 @@ def candidate(tmp_path):
     def git(*args):
         return subprocess.check_output(['git', '-C', str(tmp_path), *args], text=True).strip()
     git('init', '-q')
-    for name in ('app/public/index.html', 'app/public/app.js', '.github/workflows/ci.yml', 'justfile'):
+    for name in (f'{S}/index.html', f'{S}/app.js', *m.WORKFLOW_FILES):
         p = tmp_path / name
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text('synthetic fixture only\n')
@@ -26,12 +27,12 @@ def candidate(tmp_path):
     head = git('rev-parse', 'HEAD')
     env = dict(GITHUB_ACTIONS='true', GITHUB_EVENT_NAME='workflow_dispatch', GITHUB_REPOSITORY=m.REPOSITORY,
                GITHUB_SHA=head, GITHUB_WORKFLOW_SHA=head, GITHUB_RUN_ID='123', GITHUB_RUN_ATTEMPT='1',
-               GITHUB_JOB='full-matrix', GITHUB_WORKFLOW_REF=m.REPOSITORY + '/.github/workflows/ci.yml@refs/heads/fixture')
+               GITHUB_JOB='full-matrix', GITHUB_WORKFLOW_REF=f'{m.REPOSITORY}/{m.WORKFLOW}@refs/heads/fixture')
     iso = tmp_path / 'candidate.iso'
     iso.write_bytes(b'synthetic not bootable iso')
     ev = dict(kind='diagnostic-build-measurements', qualification='not-assessed',
               iso=m.digest_file(iso),
-              loadedWasm=m.digest_file(tmp_path / 'app/public/tbox.wasm'))
+              loadedWasm=m.digest_file(tmp_path / S / 'tbox.wasm'))
     return tmp_path, ev, env, iso
 
 
@@ -47,9 +48,10 @@ def test_context_is_never_authenticated_or_qualified(candidate):
 
 
 @pytest.mark.parametrize('key,value', [('GITHUB_ACTIONS', 'false'), ('GITHUB_EVENT_NAME', 'pull_request'),
-    ('GITHUB_REPOSITORY', 'attacker/iso-builder'), ('GITHUB_SHA', '0' * 40), ('GITHUB_WORKFLOW_SHA', '0' * 40),
+    ('GITHUB_REPOSITORY', 'attacker/media-writer'), ('GITHUB_SHA', '0' * 40), ('GITHUB_WORKFLOW_SHA', '0' * 40),
     ('GITHUB_RUN_ID', '-1'), ('GITHUB_RUN_ATTEMPT', '0'), ('GITHUB_JOB', 'deploy'),
-    ('GITHUB_WORKFLOW_REF', 'tuna-os/iso-builder/.github/workflows/other.yml@refs/heads/main')])
+    ('GITHUB_WORKFLOW_REF', 'tuna-os/media-writer/.github/workflows/other.yml@refs/heads/main'),
+    ('GITHUB_WORKFLOW_REF', 'tuna-os/iso-builder/.github/workflows/ci.yml@refs/heads/main')])
 def test_bad_context_rejected(candidate, key, value):
     root, ev, env, iso = candidate
     env[key] = value
@@ -59,12 +61,12 @@ def test_bad_context_rejected(candidate, key, value):
 
 def test_wasm_mismatch(candidate):
     root, ev, env, iso = candidate
-    (root / 'app/public/tbox.wasm').write_bytes(b'other bytes')
+    (root / S / 'tbox.wasm').write_bytes(b'other bytes')
     with pytest.raises(ValueError, match='WASM'):
         m.collect(root, ev, env, iso)
 
 
-@pytest.mark.parametrize('which', ['app/public/app.js', '.github/workflows/ci.yml', 'justfile'])
+@pytest.mark.parametrize('which', [f'{S}/app.js', *m.WORKFLOW_FILES])
 def test_dirty_served_checkout_rejected(candidate, which):
     root, ev, env, iso = candidate
     (root / which).write_text('different')
@@ -74,16 +76,16 @@ def test_dirty_served_checkout_rejected(candidate, which):
 
 def test_unknown_served_file_rejected(candidate):
     root, ev, env, iso = candidate
-    (root / 'app/public/surprise.js').write_text('unknown')
+    (root / S / 'surprise.js').write_text('unknown')
     with pytest.raises(ValueError, match='untracked'):
         m.collect(root, ev, env, iso)
 
 
 def test_symlink_generated_asset_rejected(candidate):
     root, ev, env, iso = candidate
-    p = root / 'app/public/wasm_exec.js'
+    p = root / S / 'wasm_exec.js'
     p.unlink()
-    p.symlink_to(root / 'app/public/app.js')
+    p.symlink_to(root / S / 'app.js')
     with pytest.raises(ValueError, match='symlink'):
         m.collect(root, ev, env, iso)
 
@@ -113,8 +115,8 @@ def test_caller_qualification_claim_rejected(candidate):
 @pytest.mark.parametrize('flag', ['--assume-unchanged', '--skip-worktree'])
 def test_index_flags_cannot_hide_frontend_mutation(candidate, flag):
     root, ev, env, iso = candidate
-    subprocess.check_call(['git', '-C', str(root), 'update-index', flag, 'app/public/app.js'])
-    (root / 'app/public/app.js').write_text('changed but hidden from git diff')
+    subprocess.check_call(['git', '-C', str(root), 'update-index', flag, f'{S}/app.js'])
+    (root / S / 'app.js').write_text('changed but hidden from git diff')
     with pytest.raises(ValueError, match='committed'):
         m.collect(root, ev, env, iso)
 
@@ -124,8 +126,8 @@ def test_replace_ref_cannot_substitute_reviewed_commit(candidate):
     def git(*args):
         return subprocess.check_output(['git', '-C', str(root), *args], text=True).strip()
     original = env['GITHUB_SHA']
-    (root / 'app/public/app.js').write_text('unreviewed replacement')
-    git('add', 'app/public/app.js')
+    (root / S / 'app.js').write_text('unreviewed replacement')
+    git('add', f'{S}/app.js')
     git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'replacement')
     replacement = git('rev-parse', 'HEAD')
     git('update-ref', 'HEAD', original)
@@ -138,12 +140,12 @@ def test_index_and_external_diff_cannot_hide_missing_asset(candidate):
     root, ev, env, iso = candidate
     def git(*args):
         return subprocess.check_output(['git', '-C', str(root), *args], text=True).strip()
-    extra = root / 'app/public/additional.js'
+    extra = root / S / 'additional.js'
     extra.write_text('additional required asset')
-    git('add', 'app/public/additional.js')
+    git('add', f'{S}/additional.js')
     git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'additional asset')
     env['GITHUB_SHA'] = env['GITHUB_WORKFLOW_SHA'] = git('rev-parse', 'HEAD')
-    git('update-index', '--force-remove', 'app/public/additional.js')
+    git('update-index', '--force-remove', f'{S}/additional.js')
     extra.unlink()
     git('config', 'diff.external', 'true')
     with pytest.raises(ValueError):

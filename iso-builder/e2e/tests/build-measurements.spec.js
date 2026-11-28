@@ -597,7 +597,7 @@ test.describe("consumed request observation fixtures", () => {
 
   test("records environment run and attempt as observations, never authentication", () => {
     const measured = producerEnvironment({
-      GITHUB_REPOSITORY: "tuna-os/iso-builder", GITHUB_RUN_ID: "41388681015", GITHUB_RUN_ATTEMPT: "1",
+      GITHUB_REPOSITORY: "tuna-os/media-writer", GITHUB_RUN_ID: "41388681015", GITHUB_RUN_ATTEMPT: "1",
       GITHUB_SHA: "a".repeat(40), GITHUB_WORKFLOW_SHA: "b".repeat(40),
       ACTIONS_ID_TOKEN_REQUEST_TOKEN: "must never leak",
     });
@@ -659,8 +659,10 @@ test.describe("measured executing checkout fixtures", () => {
   });
 
   let root, env, revision;
-  const sourcePaths = ["e2e/tests/build-measurements.js", "e2e/tests/builder.spec.js",
-    "e2e/tests/fixtures.js", "e2e/playwright.config.js", ".github/workflows/ci.yml"];
+  // A checkout root holding this tree under iso-builder/, like tuna-os/media-writer.
+  const sourcePaths = ["iso-builder/e2e/tests/build-measurements.js", "iso-builder/e2e/tests/builder.spec.js",
+    "iso-builder/e2e/tests/fixtures.js", "iso-builder/e2e/playwright.config.js", ".github/workflows/iso-builder-ci.yml"];
+  const helper = "iso-builder/e2e/tests/helper.js";
   const git = (...args) => execFileSync("git", ["-C", root, ...args],
     { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
   const commit = () => {
@@ -684,14 +686,14 @@ test.describe("measured executing checkout fixtures", () => {
   test.beforeEach(async () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), "measured-checkout-"));
     git("init", "-q", "--initial-branch=main");
-    for (const filename of [...sourcePaths, "e2e/tests/helper.js"]) {
+    for (const filename of [...sourcePaths, helper]) {
       await fs.mkdir(path.dirname(path.join(root, filename)), { recursive: true });
       await fs.writeFile(path.join(root, filename),
         filename.endsWith(".js") ? "module.exports = () => 42;\n" : "# measured fixture workflow\n");
     }
     revision = commit();
-    env = { GITHUB_REPOSITORY: "tuna-os/iso-builder",
-      GITHUB_WORKFLOW_REF: "tuna-os/iso-builder/.github/workflows/ci.yml@refs/heads/main",
+    env = { GITHUB_REPOSITORY: "tuna-os/media-writer",
+      GITHUB_WORKFLOW_REF: "tuna-os/media-writer/.github/workflows/iso-builder-ci.yml@refs/heads/main",
       GITHUB_RUN_ID: "123", GITHUB_RUN_ATTEMPT: "2",
       GITHUB_SHA: revision, GITHUB_WORKFLOW_SHA: revision };
     for (const filename of sourcePaths.filter(filename => filename.endsWith(".js"))) await loadSource(filename);
@@ -704,7 +706,7 @@ test.describe("measured executing checkout fixtures", () => {
   });
 
   test("measures tracked HEAD blobs, executing dependencies and matching run context without authentication", async () => {
-    expect((await loadSource("e2e/tests/helper.js"))()).toBe(42);
+    expect((await loadSource(helper))()).toBe(42);
     const before = await captureExecutingSource({ root, env });
     const measured = await finalizeExecutingSource(before, { env });
     expect(measured.status).toBe("measured");
@@ -713,15 +715,15 @@ test.describe("measured executing checkout fixtures", () => {
     expect(measured.loadedSource.status).toBe("matched");
     expect(measured.loadedSource.files.every(file => file.scripts.length === 1 &&
       ["exact-source", "standard-commonjs-wrapper"].includes(file.scripts[0].comparison))).toBe(true);
-    expect(measured.files.map(file => file.path)).toEqual([...sourcePaths, "e2e/tests/helper.js"].sort());
+    expect(measured.files.map(file => file.path)).toEqual([...sourcePaths, helper].sort());
     for (const file of measured.files) {
       const bytes = await fs.readFile(path.join(root, file.path));
       expect(file.sha256).toBe(digest(bytes));
       expect(file.sizeBytes).toBe(bytes.length);
       expect(file.gitBlob).toBe(git("rev-parse", `${revision}:${file.path}`));
     }
-    expect(measured.producerRun).toEqual({ repository: "tuna-os/iso-builder",
-      workflowPath: ".github/workflows/ci.yml", workflowRevision: revision,
+    expect(measured.producerRun).toEqual({ repository: "tuna-os/media-writer",
+      workflowPath: ".github/workflows/iso-builder-ci.yml", workflowRevision: revision,
       sourceRevision: revision, harnessRevision: revision, runId: 123, runAttempt: 2 });
     expect(JSON.stringify(measured)).not.toContain(root);
     const identity = { operationId: 1, attempt: 2 };
@@ -772,7 +774,7 @@ test.describe("measured executing checkout fixtures", () => {
 
   test("refuses an executing dependency first loaded after the baseline", async () => {
     const before = await captureExecutingSource({ root, env });
-    expect((await loadSource("e2e/tests/helper.js"))()).toBe(42);
+    expect((await loadSource(helper))()).toBe(42);
     const measured = await finalizeExecutingSource(before, { env });
     expect(measured.producerRunMissingReason).toBe("executing-source-changed-during-build");
   });
@@ -800,16 +802,16 @@ test.describe("measured executing checkout fixtures", () => {
   }
 
   test("does not promote a modified loaded module restored to clean HEAD bytes before capture", async () => {
-    const filename = path.join(root, "e2e/tests/helper.js");
+    const filename = path.join(root, helper);
     const original = await fs.readFile(filename);
     await fs.writeFile(filename, "module.exports = () => 43;\n");
-    expect((await loadSource("e2e/tests/helper.js"))()).toBe(43);
+    expect((await loadSource(helper))()).toBe(43);
     await fs.writeFile(filename, original);
     expect(git("status", "--porcelain")).toBe("");
     const measured = await finalizeExecutingSource(await captureExecutingSource({ root, env }), { env });
     expect(measured.status).toBe("measured");
     expect(measured.sourceRevision).toBe(revision);
-    expect(measured.loadedSource.files.find(file => file.path === "e2e/tests/helper.js").status).toBe("mismatched");
+    expect(measured.loadedSource.files.find(file => file.path === helper).status).toBe("mismatched");
     expect(measured.producerRun).toBeNull();
     expect(measured.producerRunMissingReason).toBe("loaded-harness-source-not-bound-to-head");
     const identity = { operationId: 1, attempt: 2 };
@@ -820,15 +822,15 @@ test.describe("measured executing checkout fixtures", () => {
   });
 
   test("does not trust source-map sourcesContent instead of actual compiled script bytes", async () => {
-    const filename = path.join(root, "e2e/tests/helper.js");
+    const filename = path.join(root, helper);
     const original = await fs.readFile(filename, "utf8");
     const map = Buffer.from(JSON.stringify({ version: 3, sources: ["helper.js"],
       sourcesContent: [original], names: [], mappings: "" })).toString("base64");
     await fs.writeFile(filename, `${original}// transformed source\n//# sourceMappingURL=data:application/json;base64,${map}\n`);
-    expect((await loadSource("e2e/tests/helper.js"))()).toBe(42);
+    expect((await loadSource(helper))()).toBe(42);
     await fs.writeFile(filename, original);
     const measured = await finalizeExecutingSource(await captureExecutingSource({ root, env }), { env });
-    expect(measured.loadedSource.files.find(file => file.path === "e2e/tests/helper.js").status).toBe("mismatched");
+    expect(measured.loadedSource.files.find(file => file.path === helper).status).toBe("mismatched");
     expect(measured.producerRun).toBeNull();
     expect(measured.producerRunMissingReason).toBe("loaded-harness-source-not-bound-to-head");
   });
@@ -1117,7 +1119,7 @@ test.describe("diagnostic wiring boundaries", () => {
   test("the actual diagnostic filename misses every qualification consumer glob", async () => {
     const root = path.resolve(__dirname, "../..");
     const builder = await fs.readFile(path.join(__dirname, "builder.spec.js"), "utf8");
-    const workflow = await fs.readFile(path.join(root, ".github/workflows/ci.yml"), "utf8");
+    const workflow = await fs.readFile(path.join(root, "../.github/workflows/iso-builder-ci.yml"), "utf8");
     const expression = builder.match(/const measurementPath = ([^;]+);/);
     expect(expression).not.toBeNull();
     const evPath = "test-results/qual-evidence-synthetic-s1.json";

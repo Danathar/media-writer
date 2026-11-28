@@ -19,7 +19,7 @@ SCRIPT = ROOT / 'scripts/retain-iso-artifact.py'
 spec = importlib.util.spec_from_file_location('iso_artifact', SCRIPT)
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
-WORKFLOW = yaml.safe_load((ROOT / '.github/workflows/ci.yml').read_text())
+WORKFLOW = yaml.safe_load((ROOT.parent / '.github/workflows/iso-builder-ci.yml').read_text())
 
 
 def digest(data):

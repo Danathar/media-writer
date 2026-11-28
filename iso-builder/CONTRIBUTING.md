@@ -44,7 +44,7 @@ the tests that need them. To run only the relay tests, use `cd worker && npm tes
 
 If you change a JavaScript helper (configuration checks, catalog selection or
 Flatpak defaults), start with the offline unit suites. Use the Node.js version
-that `actions/setup-node` selects in [CI](.github/workflows/ci.yml). Run one
+that `actions/setup-node` selects in [CI](../.github/workflows/iso-builder-ci.yml). Run one
 suite while you work, from the repository root:
 
 ```sh

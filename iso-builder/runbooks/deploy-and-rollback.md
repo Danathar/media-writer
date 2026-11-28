@@ -8,7 +8,7 @@ when a deploy makes either of them worse.
 | `iso.tunaos.org` | `tunaos-iso-builder` | `app/` (`wrangler.jsonc`, static assets from `app/public/`) | The app itself: `index.html`, `app.js`, `layercache.js`, `tbox.wasm`, `wasm_exec.js` |
 | `relay.tunaos.org` | `ghcr-shim` | `worker/` (`wrangler.toml`, `cors-shim.js`) | The CORS relay for GHCR, Flathub search, repology search and Frostyard DDI artifacts |
 
-Both are deployed by the `deploy` job in `.github/workflows/ci.yml`, which runs
+Both are deployed by the `deploy` job in `.github/workflows/iso-builder-ci.yml`, which runs
 only on a push to `main` and only after the `wasm` and `e2e` jobs pass. Both can
 also be deployed by hand with `npm ci && npx --no-install wrangler deploy` from
 `app/` or `worker/`.

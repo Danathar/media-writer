@@ -20,7 +20,7 @@ needs_just = pytest.mark.skipif(shutil.which('just') is None, reason='just not i
 def workflow_recipes():
     """Every `just <recipe>` a workflow step runs, with the step that runs it."""
     found = []
-    for wf_path in (ROOT / '.github/workflows').glob('*.yml'):
+    for wf_path in (ROOT.parent / '.github/workflows').glob('iso-builder-*.yml'):
         wf = yaml.safe_load(wf_path.read_text())
         for job_name, job in (wf.get('jobs') or {}).items():
             for step in job.get('steps', []):
@@ -72,7 +72,7 @@ def test_every_recipe_is_shell_syntax_clean():
 
 def test_steps_that_hold_secrets_stay_in_the_workflow():
     """Publishing/retention steps with R2 credentials are deliberately not recipes."""
-    wf = yaml.safe_load((ROOT / '.github/workflows/ci.yml').read_text())
+    wf = yaml.safe_load((ROOT.parent / '.github/workflows/iso-builder-ci.yml').read_text())
     for step in wf['jobs']['full-matrix']['steps']:
         if 'secrets.' in yaml.safe_dump(step.get('env', {})):
             assert 'just ' not in step['run'], step['name']
@@ -142,14 +142,14 @@ def test_normal_browser_setup_keeps_system_dependency_install(tmp_path, cached):
 
 
 def test_full_runner_uses_existing_pinned_just_and_preserves_setup_cap():
-    jobs = yaml.safe_load((ROOT / '.github/workflows/ci.yml').read_text())['jobs']
+    jobs = yaml.safe_load((ROOT.parent / '.github/workflows/iso-builder-ci.yml').read_text())['jobs']
     full = jobs['full-matrix']
     # Hosted by default; only a karnataka-gpu dispatch selects the self-hosted scale set.
     assert full['runs-on'] == "${{ github.event.inputs.runner == 'karnataka-gpu' && 'tuna-iso-gpu' || 'ubuntu-24.04' }}"
     steps = full['steps']
     tool = next(step for step in steps if step.get('name') == 'install pinned just without apt')
     assert tool['uses'].startswith('extractions/setup-just@')
-    assert pinned_commit('ci.yml', tool['uses']) == '53165ef7e734c5c07cb06b3c8e7b647c5aa16db3'
+    assert pinned_commit('iso-builder-ci.yml', tool['uses']) == '53165ef7e734c5c07cb06b3c8e7b647c5aa16db3'
     setup = next(step for step in steps if step.get('name') == 'install deps + chromium')
     assert setup['timeout-minutes'] == 20
     assert setup['run'] == 'just e2e-install'
@@ -422,7 +422,7 @@ def test_pair_retains_receipts_across_real_playwright_output_cleanup(tmp_path, f
 
 
 def test_gpu_runner_input_defaults_to_hosted_and_preflights_only_on_karnataka():
-    wf = yaml.safe_load((ROOT / '.github/workflows/ci.yml').read_text())
+    wf = yaml.safe_load((ROOT.parent / '.github/workflows/iso-builder-ci.yml').read_text())
     on = wf.get('on', wf.get(True))
     runner = on['workflow_dispatch']['inputs']['runner']
     assert runner['type'] == 'choice' and runner['default'] == 'github'
@@ -485,7 +485,7 @@ def test_gpu_qemu_runs_virtio_gpu_bhs_on_the_main_loop_only():
 
 
 def test_strict_reuse_can_run_the_guest_on_karnataka_with_the_gpu_preflight():
-    wf = yaml.safe_load((ROOT / '.github/workflows/strict-reuse.yml').read_text())
+    wf = yaml.safe_load((ROOT.parent / '.github/workflows/iso-builder-strict-reuse.yml').read_text())
     on = wf.get('on', wf.get(True))
     runner = on['workflow_dispatch']['inputs']['runner']
     assert runner['default'] == 'github' and runner['options'] == ['github', 'karnataka-gpu']
@@ -499,7 +499,7 @@ def test_karnataka_strict_cell_builds_and_uploads_on_hosted_and_only_tests_on_gp
     """karnataka's uplink cannot upload an ISO before the artifact URL expires
     (run 42919271864), so a karnataka-gpu strict cell builds on GitHub-hosted
     full-gpu-build and full-matrix on karnataka verifies those exact bytes."""
-    jobs = yaml.safe_load((ROOT / '.github/workflows/ci.yml').read_text())['jobs']
+    jobs = yaml.safe_load((ROOT.parent / '.github/workflows/iso-builder-ci.yml').read_text())['jobs']
     build, full = jobs['full-gpu-build'], jobs['full-matrix']
     assert build['runs-on'] == 'ubuntu-24.04'
     assert build['if'] == "github.event.inputs.runner == 'karnataka-gpu' && github.event.inputs.strict_roundtrip_test == 'true'"
@@ -526,7 +526,7 @@ def test_karnataka_strict_cell_builds_and_uploads_on_hosted_and_only_tests_on_gp
     verify = next(step for step in steps if step.get('id') == 'iso-roundtrip')
     inputs = next(step for step in steps if step.get('id') == 'same-byte-inputs')
     assert "needs.full-gpu-build.result == 'success'" in fetch['if'] and "needs.full-gpu-build.result == 'success'" in verify['if']
-    assert evidence['with']['path'] == 'e2e/test-results'
+    assert evidence['with']['path'] == 'iso-builder/e2e/test-results'
     assert steps.index(fetch) < steps.index(evidence) < steps.index(verify) < steps.index(inputs)
     # The expected hash is the hosted build's browser measurement.
     assert verify['env']['ISO_SHA256'] == '${{ steps.iso-artifact.outputs.iso_sha256 || needs.full-gpu-build.outputs.iso_sha256 }}'

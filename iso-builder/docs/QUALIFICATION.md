@@ -42,7 +42,7 @@ Synthetic metadata exists only in UI fixtures, never as runtime evidence.
 
 ## Strict harness handoff
 
-The tunaOS harness that the `ref:` lines in `.github/workflows/ci.yml` pin
+The tunaOS harness that the `ref:` lines in `.github/workflows/iso-builder-ci.yml` pin
 rejects `TBOX_E2E_IMAGE` in strict mode because it enables the generic CLI install
 fallback. Pass it only to the upstream-reference LUKS path. Explicitly unset it
 for strict GUI qualification. Keep the harness guard.
@@ -97,7 +97,9 @@ and `browserBuildReceiptDigest: null`. The gate accepts this second form only
 when it has all of these fields:
 
 - `receiptSchema` is `BrowserIsoQualificationReceipt/v1`.
-- `producer` is `ci.yml` of `tuna-os/iso-builder` on `refs/heads/main`, with
+- `producer` is `.github/workflows/iso-builder-ci.yml` of `tuna-os/media-writer`
+  (or, for receipts from before the monorepo move, `.github/workflows/ci.yml` of
+  `tuna-os/iso-builder`) on `refs/heads/main`, with
   a 40-hex `sha`, a positive `runId` and a positive `runAttempt`.
 - `receiptDigest`, `isoDigest` and `receiptImageDigest` are digests, and
   `receiptPlatform` is `linux/amd64`.

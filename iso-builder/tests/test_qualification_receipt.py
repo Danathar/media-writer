@@ -19,7 +19,7 @@ import yaml
 
 ROOT = Path(__file__).parents[1]
 SCRIPT = ROOT / "scripts/build-qualification-receipt.py"
-CI_YML = ROOT / ".github/workflows/ci.yml"
+CI_YML = ROOT.parent / ".github/workflows/iso-builder-ci.yml"
 sys.path.insert(0, str(ROOT / "tests"))
 from ci_sources import pinned_commit  # noqa: E402
 
@@ -57,7 +57,7 @@ def fragment(mode):
 def binding():
     return {
         "schema": "BrowserIsoSameByteGuestTest/v1", "qualification": "not-assessed", "installMode": "both",
-        "producer": {"repository": "tuna-os/iso-builder", "runId": RUN_ID, "runAttempt": ATTEMPT, "sha": SHA,
+        "producer": {"repository": "tuna-os/media-writer", "runId": RUN_ID, "runAttempt": ATTEMPT, "sha": SHA,
                      "artifactName": f"iso-{SLUG}-run{RUN_ID}-a{ATTEMPT}", "artifactId": 777},
         "target": {"image": "tuna-os/bonito:kde", "slug": SLUG, "platform": "linux/amd64", "cpuBaseline": "x86-64"},
         "iso": {"sha256": digest("iso"), "sizeBytes": 5_000_000_000},
@@ -68,8 +68,8 @@ def binding():
 
 
 def environ(**over):
-    env = {"GITHUB_REF": "refs/heads/main", "GITHUB_REPOSITORY": "tuna-os/iso-builder",
-           "GITHUB_WORKFLOW_REF": "tuna-os/iso-builder/.github/workflows/ci.yml@refs/heads/main",
+    env = {"GITHUB_REF": "refs/heads/main", "GITHUB_REPOSITORY": "tuna-os/media-writer",
+           "GITHUB_WORKFLOW_REF": "tuna-os/media-writer/.github/workflows/iso-builder-ci.yml@refs/heads/main",
            "GITHUB_SHA": SHA, "GITHUB_RUN_ID": RUN_ID, "GITHUB_RUN_ATTEMPT": ATTEMPT}
     env.update(over)
     return env
@@ -107,7 +107,7 @@ def test_builds_the_contract_receipt_from_both_legs(tmp_path):
         "target": {"variant": "bonito", "flavor": "kde", "platform": "linux/amd64", "image": IMAGE,
                    "imageDigest": SOURCE},
         "iso": {"sha256": digest("iso"), "sizeBytes": 5_000_000_000},
-        "producer": {"repository": "tuna-os/iso-builder", "workflow": ".github/workflows/ci.yml",
+        "producer": {"repository": "tuna-os/media-writer", "workflow": ".github/workflows/iso-builder-ci.yml",
                      "ref": "refs/heads/main", "sha": SHA, "runId": 4242, "runAttempt": 2,
                      "isoArtifactName": f"iso-{SLUG}-run4242-a2", "isoArtifactId": 777},
         "harness": {"repository": "tuna-os/tunaOS", "revision": pinned()},
@@ -222,8 +222,10 @@ def test_refuses_any_ref_but_main(tmp_path, ref):
 
 
 @pytest.mark.parametrize("key,value", [
-    ("GITHUB_REPOSITORY", "someone/iso-builder"),
-    ("GITHUB_WORKFLOW_REF", "tuna-os/iso-builder/.github/workflows/other.yml@refs/heads/main"),
+    ("GITHUB_REPOSITORY", "someone/media-writer"),
+    ("GITHUB_REPOSITORY", "tuna-os/iso-builder"),
+    ("GITHUB_WORKFLOW_REF", "tuna-os/media-writer/.github/workflows/other.yml@refs/heads/main"),
+    ("GITHUB_WORKFLOW_REF", "tuna-os/iso-builder/.github/workflows/ci.yml@refs/heads/main"),
     ("GITHUB_SHA", "C" * 40), ("GITHUB_RUN_ID", "0"), ("GITHUB_RUN_ATTEMPT", "x"),
 ])
 def test_refuses_foreign_or_malformed_run_identity(tmp_path, key, value):
@@ -443,7 +445,7 @@ def test_receipt_is_built_only_after_a_passed_both_mode_run_on_main():
 def test_receipt_is_attested_with_a_pinned_action_then_verified_and_uploaded():
     attest = step("attest qualification receipt")
     assert attest["uses"].startswith("actions/attest-build-provenance@")
-    assert pinned_commit("ci.yml", attest["uses"]), "attest-build-provenance must be SHA-pinned or locked in actions.lock"
+    assert pinned_commit("iso-builder-ci.yml", attest["uses"]), "attest-build-provenance must be SHA-pinned or locked in actions.lock"
     assert attest["with"] == {"subject-path": "${{ runner.temp }}/qualification-receipt/receipt.json"}
     assert "steps.qualification-receipt.outcome == 'success'" in attest["if"]
     verify = step("verify qualification receipt attestation bundle")
@@ -469,7 +471,7 @@ def test_verify_recipe_checks_the_consumer_flags_and_certificate_run(tmp_path):
     bindir = tmp_path / "bin"
     bindir.mkdir()
     calls = tmp_path / "gh-calls"
-    cert = {"runInvocationURI": "https://github.com/tuna-os/iso-builder/actions/runs/4242/attempts/2",
+    cert = {"runInvocationURI": "https://github.com/tuna-os/media-writer/actions/runs/4242/attempts/2",
             "sourceRepositoryDigest": SHA}
     (tmp_path / "verify.json").write_text(json.dumps([{"verificationResult": {"signature": {"certificate": cert}}}]))
     gh = bindir / "gh"
@@ -477,7 +479,7 @@ def test_verify_recipe_checks_the_consumer_flags_and_certificate_run(tmp_path):
     gh.chmod(0o755)
     env = {**os.environ, "PATH": f"{bindir}{os.pathsep}{os.environ['PATH']}", "RUNNER_TEMP": str(temp),
            "BUNDLE_PATH": str(bundle), "GITHUB_SERVER_URL": "https://github.com",
-           "GITHUB_REPOSITORY": "tuna-os/iso-builder", "GITHUB_RUN_ID": "4242", "GITHUB_RUN_ATTEMPT": "2",
+           "GITHUB_REPOSITORY": "tuna-os/media-writer", "GITHUB_RUN_ID": "4242", "GITHUB_RUN_ATTEMPT": "2",
            "GITHUB_SHA": SHA}
     run = lambda: subprocess.run(["just", "--justfile", str(ROOT / "justfile"), "--working-directory", str(tmp_path),
                                   "full-qualification-receipt-verify"], env=env, text=True, capture_output=True)
@@ -485,8 +487,8 @@ def test_verify_recipe_checks_the_consumer_flags_and_certificate_run(tmp_path):
     assert r.returncode == 0, r.stdout + r.stderr
     assert (temp / "qualification-receipt/bundle.jsonl").read_text() == '{"bundle":1}\n'
     args = calls.read_text().split()
-    for flag, value in (("--repo", "tuna-os/iso-builder"),
-                        ("--signer-workflow", "tuna-os/iso-builder/.github/workflows/ci.yml"),
+    for flag, value in (("--repo", "tuna-os/media-writer"),
+                        ("--signer-workflow", "tuna-os/media-writer/.github/workflows/iso-builder-ci.yml"),
                         ("--source-ref", "refs/heads/main")):
         assert args[args.index(flag) + 1] == value
     assert args[args.index("--bundle") + 1].endswith("qualification-receipt/bundle.jsonl")

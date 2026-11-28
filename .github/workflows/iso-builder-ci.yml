@@ -51,7 +51,9 @@ permissions:
 on:
   push:
     branches: [main]
+    paths: ['iso-builder/**', '.github/workflows/iso-builder-*.yml']
   pull_request:
+    paths: ['iso-builder/**', '.github/workflows/iso-builder-*.yml']
   workflow_dispatch:
     inputs:
       run_full:
@@ -134,6 +136,10 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.head_ref || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+defaults:
+  run:
+    working-directory: iso-builder
+
 jobs:
   # Decide, from the changed paths, which job families this push/PR can affect.
   # Skipped jobs report "skipped", which satisfies a required check of the same
@@ -163,21 +169,24 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        # git diff prints repository paths: this tree's are matched relative to
+        # iso-builder/, and this workflow's own root file keeps its full path.
         run: |
           all() { printf '%s\n' native=true code=true catalog=true >> "$GITHUB_OUTPUT"; exit 0; }
           if [[ "$EVENT" != pull_request && "$EVENT" != push ]] || [[ -z "$BASE" || "$BASE" =~ ^0+$ ]]; then all; fi
           if [[ "$EVENT" == pull_request ]]; then range="$BASE...$HEAD"; else range="$BASE $HEAD"; fi
           # shellcheck disable=SC2086
-          git diff --no-renames --name-only -z $range > changed-paths 2>/dev/null || all
+          git diff --no-renames --name-only -z $range -- . ':/.github/workflows/iso-builder-ci.yml' > changed-paths 2>/dev/null || all
           native=false code=false catalog=false
           while IFS= read -r -d '' path; do
+            path="${path#iso-builder/}"
             case "$path" in
-              native/*|.github/workflows/ci.yml) native=true; code=true ;;
+              native/*|.github/workflows/iso-builder-ci.yml) native=true; code=true ;;
               *.md|docs/*|LICENSE|examples/*|.editorconfig|.github/CODEOWNERS) ;;
               *) code=true ;;
             esac
             case "$path" in
-              app/*|native/catalog*|scripts/verify-catalog.py|e2e/editions.json|.github/workflows/ci.yml) catalog=true ;;
+              app/*|native/catalog*|scripts/verify-catalog.py|e2e/editions.json|.github/workflows/iso-builder-ci.yml) catalog=true ;;
             esac
           done < changed-paths
           printf '%s\n' "native=$native" "code=$code" "catalog=$catalog" >> "$GITHUB_OUTPUT"
@@ -233,8 +242,8 @@ jobs:
 
       - uses: actions/setup-go@v7.1.0
         with:
-          go-version-file: native/go.mod
-          cache-dependency-path: native/go.sum
+          go-version-file: iso-builder/native/go.mod
+          cache-dependency-path: iso-builder/native/go.sum
 
       - name: install GUI toolkit deps
         run: |
@@ -244,27 +253,27 @@ jobs:
             libwayland-dev libxkbcommon-dev
 
       - name: go vet
-        working-directory: native
+        working-directory: iso-builder/native
         run: go vet ./...
 
       - name: go test
-        working-directory: native
+        working-directory: iso-builder/native
         run: go test -v -race -coverprofile coverage.out ./...
 
       - name: coverage summary
-        working-directory: native
+        working-directory: iso-builder/native
         run: go tool cover -func coverage.out
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v7.1.1
         with:
-          files: native/coverage.out
+          files: iso-builder/native/coverage.out
           # OIDC instead of a stored CODECOV_TOKEN secret; the job grants id-token: write.
           use_oidc: true
           fail_ci_if_error: false
 
       - name: go build
-        working-directory: native
+        working-directory: iso-builder/native
         run: go build -o tacklebox-app .
 
   native-windows:
@@ -293,8 +302,8 @@ jobs:
 
       - uses: actions/setup-go@v7.1.0
         with:
-          go-version-file: native/go.mod
-          cache-dependency-path: native/go.sum
+          go-version-file: iso-builder/native/go.mod
+          cache-dependency-path: iso-builder/native/go.sum
 
       # windows-latest images generally ship a usable mingw already, but
       # pinning it explicitly here means this job doesn't quietly start
@@ -309,22 +318,22 @@ jobs:
           }
 
       - name: go vet
-        working-directory: native
+        working-directory: iso-builder/native
         run: go vet ./...
 
       # -tags=integration needs real WSL2/usbipd hardware wiring (see
       # exec_windows.go) — excluded here same as native-linux excludes
       # its own -tags=integration suite.
       - name: go test
-        working-directory: native
+        working-directory: iso-builder/native
         run: go test -v -race -coverprofile coverage.out ./...
 
       - name: coverage summary
-        working-directory: native
+        working-directory: iso-builder/native
         run: go tool cover -func coverage.out
 
       - name: go build
-        working-directory: native
+        working-directory: iso-builder/native
         run: go build -o tacklebox-app.exe .
 
   native-macos:
@@ -340,26 +349,26 @@ jobs:
 
       - uses: actions/setup-go@v7.1.0
         with:
-          go-version-file: native/go.mod
-          cache-dependency-path: native/go.sum
+          go-version-file: iso-builder/native/go.mod
+          cache-dependency-path: iso-builder/native/go.sum
 
       - name: go vet
-        working-directory: native
+        working-directory: iso-builder/native
         run: go vet ./...
 
       # -tags=integration needs a real QEMU helper VM boot (see
       # exec_darwin_integration_test.go) — excluded here for the same
       # reason native-linux excludes its own -tags=integration suite.
       - name: go test
-        working-directory: native
+        working-directory: iso-builder/native
         run: go test -v -race -coverprofile coverage.out ./...
 
       - name: coverage summary
-        working-directory: native
+        working-directory: iso-builder/native
         run: go tool cover -func coverage.out
 
       - name: go build
-        working-directory: native
+        working-directory: iso-builder/native
         run: go build -o tacklebox-app .
 
   # Build the engine from the pinned tacklebox. app/public/tbox.wasm is not in
@@ -384,8 +393,8 @@ jobs:
 
       - uses: actions/setup-go@v7.1.0
         with:
-          go-version-file: native/go.mod
-          cache-dependency-path: native/go.sum
+          go-version-file: iso-builder/native/go.mod
+          cache-dependency-path: iso-builder/native/go.sum
 
       - name: install just without apt
         uses: extractions/setup-just@v4.0.0 # zizmor: ignore[unpinned-tools] takes the latest just as before; pinning a version is a behaviour change
@@ -407,7 +416,7 @@ jobs:
           persist-credentials: false
           repository: tuna-os/tacklebox
           ref: ${{ steps.pin.outputs.commit }}
-          path: .tacklebox
+          path: iso-builder/.tacklebox
 
       # wasm_exec.js is the toolchain's own shim and must match the compiler
       # that produced the binary, so wasm-build takes it from the same
@@ -419,8 +428,8 @@ jobs:
         with:
           name: engine
           path: |
-            app/public/tbox.wasm
-            app/public/wasm_exec.js
+            iso-builder/app/public/tbox.wasm
+            iso-builder/app/public/wasm_exec.js
 
   e2e:
     # See native-windows. full-matrix needs [full-plan, wasm] only, so
@@ -440,20 +449,20 @@ jobs:
       - uses: actions/download-artifact@v8.0.2
         with:
           name: engine
-          path: app/public/
+          path: iso-builder/app/public/
 
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: 26
           cache: "npm"
-          cache-dependency-path: e2e/package-lock.json
+          cache-dependency-path: iso-builder/e2e/package-lock.json
 
       - name: Cache Playwright browsers
         uses: actions/cache@v6.1.0
         id: playwright-cache
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('e2e/package-lock.json') }}
+          key: ${{ runner.os }}-playwright-${{ hashFiles('iso-builder/e2e/package-lock.json') }}
 
       - name: install deps + chromium
         env:
@@ -472,7 +481,7 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: e2e-screenshots
-          path: e2e/screenshots/
+          path: iso-builder/e2e/screenshots/
           if-no-files-found: ignore
 
       - name: upload report
@@ -481,8 +490,8 @@ jobs:
         with:
           name: playwright-report
           path: |
-            e2e/playwright-report/
-            e2e/test-results/
+            iso-builder/e2e/playwright-report/
+            iso-builder/e2e/test-results/
           if-no-files-found: warn
 
       # Last, after the uploads above have read test-results/: remove this run's
@@ -620,14 +629,14 @@ jobs:
         timeout-minutes: 5
         with:
           name: engine
-          path: app/public/
+          path: iso-builder/app/public/
 
       - uses: actions/setup-node@v7.1.0
         timeout-minutes: 5
         with:
           node-version: 26
           cache: "npm"
-          cache-dependency-path: e2e/package-lock.json
+          cache-dependency-path: iso-builder/e2e/package-lock.json
 
       - name: Cache Playwright browsers
         uses: actions/cache@v6.1.0
@@ -635,7 +644,7 @@ jobs:
         id: playwright-cache
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('e2e/package-lock.json') }}
+          key: ${{ runner.os }}-playwright-${{ hashFiles('iso-builder/e2e/package-lock.json') }}
 
       - name: install deps + chromium
         timeout-minutes: 20
@@ -696,7 +705,7 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: iso-${{ matrix.edition.slug }}-run${{ github.run_id }}-a${{ github.run_attempt }}-manifest
-          path: e2e/test-results/iso-artifact-manifest/manifest.json
+          path: iso-builder/e2e/test-results/iso-artifact-manifest/manifest.json
           retention-days: ${{ github.event.inputs.retain_iso_artifact_days }}
           if-no-files-found: error
 
@@ -708,7 +717,7 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: browser-evidence-${{ matrix.edition.slug }}-run${{ github.run_id }}-a${{ github.run_attempt }}
-          path: e2e/test-results/*.json
+          path: iso-builder/e2e/test-results/*.json
           if-no-files-found: error
 
       - name: upload build diagnostics
@@ -718,8 +727,8 @@ jobs:
         with:
           name: full-${{ matrix.edition.slug }}-build-diag
           path: |
-            e2e/screenshots/
-            e2e/test-results/
+            iso-builder/e2e/screenshots/
+            iso-builder/e2e/test-results/
           if-no-files-found: ignore
 
       - name: cleanup (this cell's ISOs, harness output and browser profile)
@@ -766,7 +775,7 @@ jobs:
     # the normal case. A failed hosted build must not start the guest job.
     if: ${{ !cancelled() && needs.full-plan.result == 'success' && needs.wasm.result == 'success' && (needs.full-gpu-build.result == 'success' || needs.full-gpu-build.result == 'skipped') }}
     # karnataka-gpu routes the cell to the self-hosted ARC scale set
-    # tuna-iso-gpu (runner group must allow tuna-os/iso-builder). Smithay
+    # tuna-iso-gpu (runner group must allow tuna-os/media-writer). Smithay
     # compositors and Pantheon paint nothing under software rendering on a
     # hosted runner; tunaOS iso-e2e.sh switches to virtio-vga-gl +
     # egl-headless on its own once a render node exists. Pull requests and
@@ -901,7 +910,7 @@ jobs:
         timeout-minutes: 5
         with:
           name: engine
-          path: app/public/
+          path: iso-builder/app/public/
 
       - uses: actions/setup-node@v7.1.0
         if: needs.full-gpu-build.result != 'success'
@@ -909,7 +918,7 @@ jobs:
         with:
           node-version: 26
           cache: "npm"
-          cache-dependency-path: e2e/package-lock.json
+          cache-dependency-path: iso-builder/e2e/package-lock.json
 
       - name: Cache Playwright browsers
         if: needs.full-gpu-build.result != 'success'
@@ -918,7 +927,7 @@ jobs:
         id: playwright-cache
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('e2e/package-lock.json') }}
+          key: ${{ runner.os }}-playwright-${{ hashFiles('iso-builder/e2e/package-lock.json') }}
 
       - name: install deps + chromium
         if: needs.full-gpu-build.result != 'success'
@@ -1091,7 +1100,7 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: iso-${{ matrix.edition.slug }}-run${{ github.run_id }}-a${{ github.run_attempt }}-manifest
-          path: e2e/test-results/iso-artifact-manifest/manifest.json
+          path: iso-builder/e2e/test-results/iso-artifact-manifest/manifest.json
           retention-days: ${{ github.event.inputs.retain_iso_artifact_days }}
           if-no-files-found: error
 
@@ -1140,7 +1149,7 @@ jobs:
         uses: actions/download-artifact@v8.0.2
         with:
           name: browser-evidence-${{ matrix.edition.slug }}-run${{ github.run_id }}-a${{ github.run_attempt }}
-          path: e2e/test-results
+          path: iso-builder/e2e/test-results
 
       - name: verify ISO artifact round trip
         id: iso-roundtrip
@@ -1267,8 +1276,8 @@ jobs:
       # re-checks all of that and refuses otherwise. A branch dispatch still
       # runs both legs but emits no receipt. The receipt is attested with
       # build provenance (subject receipt.json); the consumer authenticates it
-      # with `gh attestation verify receipt.json --repo tuna-os/iso-builder
-      # --signer-workflow tuna-os/iso-builder/.github/workflows/ci.yml
+      # with `gh attestation verify receipt.json --repo tuna-os/media-writer
+      # --signer-workflow tuna-os/media-writer/.github/workflows/iso-builder-ci.yml
       # --source-ref refs/heads/main --bundle bundle.jsonl`.
       - name: build qualification receipt (both-mode, main only)
         id: qualification-receipt
@@ -1319,7 +1328,7 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: browser-evidence-${{ matrix.edition.slug }}-run${{ github.run_id }}-a${{ github.run_attempt }}
-          path: e2e/test-results/*.json
+          path: iso-builder/e2e/test-results/*.json
           if-no-files-found: error
 
       # test-results/ holds Playwright's only-on-failure screenshot and
@@ -1332,19 +1341,20 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: full-${{ matrix.edition.slug }}-diag
-          # luks-verify-*/ is the harness output dir: serial logs and
+          # luks-verify-*/ is the harness output dir (under RUNNER_TEMP, for
+          # its socket paths): serial logs and
           # screenshots are the only evidence that explains a guest that
           # never came up (the dakota boot hang in run 31131445981 left no
           # uploaded serial at all). The excludes matter: the qcow2 disks
           # are tens of GB, and the swtpm state and per-run ssh key have no
           # diagnostic value.
           path: |
-            e2e/screenshots/
-            e2e/test-results/
-            luks-verify-*/
-            !luks-verify-*/*.qcow2
-            !luks-verify-*/swtpm/
-            !luks-verify-*/vsock-ssh-key*
+            iso-builder/e2e/screenshots/
+            iso-builder/e2e/test-results/
+            ${{ runner.temp }}/luks-verify-*/
+            !${{ runner.temp }}/luks-verify-*/*.qcow2
+            !${{ runner.temp }}/luks-verify-*/swtpm/
+            !${{ runner.temp }}/luks-verify-*/vsock-ssh-key*
           if-no-files-found: ignore
 
       # The spec writes one browser-half QualificationEvidence v1 file
@@ -1367,7 +1377,7 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: qual-${{ matrix.edition.slug }}-evidence
-          path: e2e/test-results/qual-evidence-${{ matrix.edition.slug }}*.json
+          path: iso-builder/e2e/test-results/qual-evidence-${{ matrix.edition.slug }}*.json
           if-no-files-found: error
 
       # Last step, after every upload that reads test-results/ and luks-verify-*/:
@@ -1403,7 +1413,7 @@ jobs:
       - uses: actions/download-artifact@v8.0.2
         with:
           name: engine
-          path: app/public/
+          path: iso-builder/app/public/
 
       # TunaOS Media Writer releases for the one-click download view, read from
       # the release list now rather than committed (unreadable: no app route).
@@ -1418,7 +1428,7 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: app
+          workingDirectory: iso-builder/app
           wranglerVersion: "4"
 
       - name: deploy relay (relay.tunaos.org)
@@ -1426,7 +1436,7 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: worker
+          workingDirectory: iso-builder/worker
           wranglerVersion: "4"
 
       # A wrangler exit 0 only means the Cloudflare API accepted an upload.

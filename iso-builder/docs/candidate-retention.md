@@ -8,7 +8,7 @@ account quota, charges or access settings.
 
 ## Dispatch exactly one candidate
 
-Use `.github/workflows/ci.yml` at an immutable frontend revision that you have reviewed:
+Use `.github/workflows/iso-builder-ci.yml` at an immutable frontend revision that you have reviewed:
 
 ```json
 {"run_full":true,"only":"yellowfin-gnome","benchmark":false,"keep_iso":false,"retain_candidate":true}
@@ -206,7 +206,7 @@ The workflow adds no cross-repository artifact credential and writes nothing to 
 Before guest execution, the workflow reads `live-source.json` and
 `live-installer-info` from the ISO payloads. These use SquashFS or the EROFS live
 root that the browser engine writes. The strict harness is the commit that the
-`ref:` lines in `.github/workflows/ci.yml` pin. It checks a fragmented welcome
+`ref:` lines in `.github/workflows/iso-builder-ci.yml` pin. It checks a fragmented welcome
 heading against one exact, original-pixel OCR crop and the complete Install action.
 It does not relax confidence, phase, geometry, or duplicate guards.
 
@@ -270,8 +270,8 @@ stops before guest execution.
 
 The sidecar preserves `not-assessed` for the observed plain context and
 `diagnostic-unqualified` for the diagnostic LUKS context. The guest output directory is
-`luks-verify-<slug>` for observed and both-mode runs and `luks-verify-<slug>-diag` for diagnostic LUKS. The harness creates Unix sockets inside this short
-directory; `sun_path` holds 107 bytes. The recipe stops before guest execution if
+`$RUNNER_TEMP/luks-verify-<slug>` for observed and both-mode runs and `$RUNNER_TEMP/luks-verify-<slug>-diag` for diagnostic LUKS. The harness creates Unix sockets inside this short
+directory (the checkout's `iso-builder/` directory is too deep for them); `sun_path` holds 107 bytes. The recipe stops before guest execution if
 `strict-plain-warm-serial.sock` there would exceed that limit.
 
 ### Isolated LUKS diagnostics
@@ -312,7 +312,7 @@ The strict path skips the separate `qual-*` evidence upload.
 To fetch and check the ISO yourself, use a hash that you saved independently:
 
 ```sh
-gh run download RUN -R tuna-os/iso-builder -n iso-skipjack-gnome-runRUN-aATTEMPT -D dl
+gh run download RUN -R tuna-os/media-writer -n iso-skipjack-gnome-runRUN-aATTEMPT -D dl
 python3 scripts/retain-iso-artifact.py verify --dir dl --diagnostic-unqualified true \
   --expected-sha256 sha256:INDEPENDENT_ISO_HASH --output skipjack-gnome.iso
 ```
@@ -324,7 +324,7 @@ These limits come from documents, not from a run of this workflow:
 - The `upload-artifact` README names no size limit for one artifact. It names 500
   artifacts for each job and the storage quota of the account.
 - The repository is public. Its retention setting is 90 days at most.
-  `gh api repos/tuna-os/iso-builder/actions/permissions/artifact-and-log-retention`
+  `gh api repos/tuna-os/media-writer/actions/permissions/artifact-and-log-retention`
   shows it.
 - `retention-days` must be from 1 to 90. GitHub deletes an artifact when it
   expires. Nothing here needs cleanup.

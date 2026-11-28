@@ -155,9 +155,12 @@ function catalogQualification(entry) {
     const inherits = "inheritedFrom" in q;
     const inheritsOk = inherits && platform === "linux/amd64" && sibling !== "" &&
       q.inheritedFrom === `${entry.target.variant}:${sibling}:linux/amd64`;
+    // Receipts from before the move to the tuna-os/media-writer monorepo were
+    // attested by tuna-os/iso-builder's ci.yml and stay valid.
+    const producer = (p.repository === "tuna-os/media-writer" && p.workflow === ".github/workflows/iso-builder-ci.yml") ||
+      (p.repository === "tuna-os/iso-builder" && p.workflow === ".github/workflows/ci.yml");
     complete = common && digest(q.receiptImageDigest) && q.receiptPlatform === "linux/amd64" &&
-      (!inherits || inheritsOk) &&
-      p.repository === "tuna-os/iso-builder" && p.workflow === ".github/workflows/ci.yml" &&
+      (!inherits || inheritsOk) && producer &&
       p.ref === "refs/heads/main" && typeof p.sha === "string" && /^[0-9a-f]{40}$/.test(p.sha) &&
       run(p.runId) && run(p.runAttempt) &&
       (platform === "linux/amd64" ? pinned && (inherits || q.receiptImageDigest === ri.platformManifestDigest)

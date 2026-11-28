@@ -8,7 +8,7 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).parents[1]
-WORKFLOW = yaml.safe_load((ROOT / '.github/workflows/ci.yml').read_text())
+WORKFLOW = yaml.safe_load((ROOT.parent / '.github/workflows/iso-builder-ci.yml').read_text())
 
 
 def plan(env):

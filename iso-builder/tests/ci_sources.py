@@ -11,7 +11,8 @@ import yaml
 
 ROOT = Path(__file__).parents[1]
 JUSTFILE = ROOT / 'justfile'
-ACTIONS_LOCK = ROOT / '.github/workflows/actions.lock'
+ACTIONS_LOCK = ROOT.parent / '.github/workflows/actions.lock'
+CI_YML = ROOT.parent / '.github/workflows/iso-builder-ci.yml'
 
 
 def recipe(name):
@@ -28,14 +29,15 @@ def recipe(name):
 
 def workflow_text():
     """ci.yml plus the justfile whose recipes its steps run."""
-    return (ROOT / '.github/workflows/ci.yml').read_text() + '\n' + JUSTFILE.read_text()
+    return CI_YML.read_text() + '\n' + JUSTFILE.read_text()
 
 
 def pinned_commit(workflow, uses):
     """Commit a step's `uses:` runs, or None if the ref can move.
 
-    A ref is fixed when it is a 40-hex commit, or when .github/workflows/actions.lock
-    locks it for `workflow` (a file name such as 'ci.yml').
+    A ref is fixed when it is a 40-hex commit, or when the repository's
+    .github/workflows/actions.lock locks it for `workflow` (a file name such as
+    'iso-builder-ci.yml').
     """
     action, _, ref = uses.partition('@')
     if re.fullmatch(r'[0-9a-f]{40}', ref):

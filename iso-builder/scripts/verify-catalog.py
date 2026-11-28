@@ -69,8 +69,14 @@ DESKTOP_IDS = {"gnome", "kde", "cosmic", "niri", "xfce"}
 
 
 RECEIPT_SCHEMA = "BrowserIsoQualificationReceipt/v1"
-RECEIPT_PRODUCER = {"repository": "tuna-os/iso-builder", "workflow": ".github/workflows/ci.yml",
-                    "ref": "refs/heads/main"}
+# Receipts produced before the move to the tuna-os/media-writer monorepo stay
+# valid: they were attested by tuna-os/iso-builder's ci.yml.
+RECEIPT_PRODUCERS = (
+    {"repository": "tuna-os/media-writer", "workflow": ".github/workflows/iso-builder-ci.yml",
+     "ref": "refs/heads/main"},
+    {"repository": "tuna-os/iso-builder", "workflow": ".github/workflows/ci.yml",
+     "ref": "refs/heads/main"},
+)
 RECEIPT_PLATFORM = "linux/amd64"
 
 
@@ -142,7 +148,8 @@ def qualification_provenance_complete(entry: dict) -> bool:
         target = entry.get("target")
         if not isinstance(producer, dict) or not isinstance(target, dict):
             return False
-        if any(producer.get(key) != value for key, value in RECEIPT_PRODUCER.items()):
+        if not any(all(producer.get(key) == value for key, value in known.items())
+                   for known in RECEIPT_PRODUCERS):
             return False
         if not (isinstance(producer.get("sha"), str) and re.fullmatch(r"[0-9a-f]{40}", producer["sha"])
                 and _run_number(producer.get("runId")) and _run_number(producer.get("runAttempt"))):

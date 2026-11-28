@@ -31,8 +31,8 @@ import sys
 
 SCHEMA = "BrowserIsoQualificationReceipt/v1"
 QUALIFICATION = "browser-qualified"
-PRODUCER_REPOSITORY = "tuna-os/iso-builder"
-WORKFLOW_PATH = ".github/workflows/ci.yml"
+PRODUCER_REPOSITORY = "tuna-os/media-writer"
+WORKFLOW_PATH = ".github/workflows/iso-builder-ci.yml"
 MAIN_REF = "refs/heads/main"
 HARNESS_REPOSITORY = "tuna-os/tunaOS"
 HARNESS_CHECKOUT_PATH = "tunaos-e2e-current"
@@ -203,7 +203,7 @@ def validate_receipt(receipt: dict, catalog: dict | None = None) -> None:
     positive_int(iso["sizeBytes"], "iso.sizeBytes")
     producer = receipt["producer"]
     require(producer["repository"] == PRODUCER_REPOSITORY and producer["workflow"] == WORKFLOW_PATH
-            and producer["ref"] == MAIN_REF, "producer must be tuna-os/iso-builder ci.yml on refs/heads/main")
+            and producer["ref"] == MAIN_REF, f"producer must be {PRODUCER_REPOSITORY} {WORKFLOW_PATH} on {MAIN_REF}")
     require(SHA40.fullmatch(producer["sha"]) is not None, "producer.sha must be 40 lowercase hex")
     run_id = positive_int(producer["runId"], "producer.runId")
     attempt = positive_int(producer["runAttempt"], "producer.runAttempt")
@@ -239,7 +239,7 @@ def build_receipt(*, harness_output: Path, binding: dict, workflow_text: str, sl
     require(environ.get("GITHUB_REPOSITORY") == PRODUCER_REPOSITORY,
             f"GITHUB_REPOSITORY is not {PRODUCER_REPOSITORY}")
     require(environ.get("GITHUB_WORKFLOW_REF") == f"{PRODUCER_REPOSITORY}/{WORKFLOW_PATH}@{MAIN_REF}",
-            "GITHUB_WORKFLOW_REF is not ci.yml on refs/heads/main")
+            f"GITHUB_WORKFLOW_REF is not {WORKFLOW_PATH} on {MAIN_REF}")
     sha = environ.get("GITHUB_SHA", "")
     require(SHA40.fullmatch(sha) is not None, "GITHUB_SHA must be 40 lowercase hex")
     run_id = positive_decimal(environ.get("GITHUB_RUN_ID"), "GITHUB_RUN_ID")
@@ -299,7 +299,8 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--harness-output", required=True, help="strict harness --output directory")
     parser.add_argument("--binding", required=True, help="same-byte-guest-test-binding-<slug>.json")
-    parser.add_argument("--workflow", default=WORKFLOW_PATH, help="ci.yml carrying the pinned harness ref")
+    parser.add_argument("--workflow", default=str(Path(__file__).resolve().parents[2] / WORKFLOW_PATH),
+                        help="iso-builder-ci.yml carrying the pinned harness ref")
     parser.add_argument("--harness-checkout", help="checked-out harness; its HEAD must equal the pin")
     parser.add_argument("--catalog", default=str(CATALOG_PATH),
                         help="catalog snapshot naming each target's published image")

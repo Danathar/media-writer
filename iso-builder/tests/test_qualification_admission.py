@@ -140,7 +140,7 @@ def receipt_entry(platform='linux/amd64'):
     entry['qualification'] = {
         'browser': None, 'browserBuildReceiptDigest': None, 'buildOrigin': 'browser',
         'isoDigest': 'sha256:' + '2' * 64,
-        'producer': {'repository': 'tuna-os/iso-builder', 'workflow': '.github/workflows/ci.yml',
+        'producer': {'repository': 'tuna-os/media-writer', 'workflow': '.github/workflows/iso-builder-ci.yml',
                      'ref': 'refs/heads/main', 'sha': '3' * 40, 'runId': 19000000001, 'runAttempt': 1},
         'qualifiedAt': '2026-11-04T09:30:00Z', 'reason': None, 'receiptDigest': 'sha256:' + '6' * 64,
         'receiptImageDigest': basis, 'receiptPlatform': 'linux/amd64',
@@ -156,12 +156,20 @@ def test_receipt_backed_entry_passes_without_browser_profile(platform):
     assert browser_status(e) == 'qualified'
 
 
+def test_receipt_from_before_the_monorepo_move_still_passes():
+    e = receipt_entry()
+    e['qualification']['producer'].update(repository='tuna-os/iso-builder', workflow='.github/workflows/ci.yml')
+    assert vc.qualification_provenance_complete(e)
+    assert browser_status(e) == 'qualified'
+
+
 @pytest.mark.parametrize('path,value', [
     (('receiptSchema',), 'BrowserIsoQualificationReceipt/v2'),
     (('receiptPlatform',), 'linux/arm64'), (('receiptImageDigest',), 'sha256:' + '7' * 64),
     (('receiptImageDigest',), None), (('isoDigest',), None), (('receiptDigest',), 'tacklebox-1.0'),
     (('buildOrigin',), 'native'), (('qualifiedAt',), '2026-11-04'),
-    (('producer', 'repository'), 'someone/iso-builder'), (('producer', 'workflow'), '.github/workflows/other.yml'),
+    (('producer', 'repository'), 'someone/media-writer'), (('producer', 'workflow'), '.github/workflows/other.yml'),
+    (('producer', 'repository'), 'tuna-os/iso-builder'), (('producer', 'workflow'), '.github/workflows/ci.yml'),
     (('producer', 'ref'), 'refs/heads/feature'), (('producer', 'sha'), 'abc'),
     (('producer', 'runId'), 0), (('producer', 'runId'), True), (('producer', 'runAttempt'), '1'),
     (('producer',), None),

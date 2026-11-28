@@ -3,7 +3,7 @@ from pathlib import Path
 
 import yaml
 
-CI = Path(__file__).parents[1] / '.github/workflows/ci.yml'
+CI = Path(__file__).parents[2] / '.github/workflows/iso-builder-ci.yml'
 
 
 def steps():

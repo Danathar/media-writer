@@ -52,7 +52,7 @@ def candidate(tmp_path):
     path.write_bytes(b'tiny unbootable fixture')
     identity = {'sizeBytes': path.stat().st_size, 'sha256': 'sha256:' + hashlib.sha256(path.read_bytes()).hexdigest()}
     provenance = {'kind': 'candidate-producer-observations', 'qualification': 'not-assessed', 'iso': identity,
-                  'producerContext': {'repository': 'tuna-os/iso-builder', 'job': 'full-matrix', 'runId': '123', 'runAttempt': '1'}}
+                  'producerContext': {'repository': 'tuna-os/media-writer', 'job': 'full-matrix', 'runId': '123', 'runAttempt': '1'}}
     env = dict(RETAIN_CANDIDATE='true', ONLY='yellowfin-gnome', BENCHMARK='false', KEEP_ISO='false',
                RUN_FULL='true', GITHUB_RUN_ID='123', GITHUB_RUN_ATTEMPT='1')
     return Storage(), 'fixture-bucket', path, provenance, env

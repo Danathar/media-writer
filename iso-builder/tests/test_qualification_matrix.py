@@ -2,7 +2,7 @@
 
 No Playwright runs, no matrix builds: every check here is a static/unit
 assertion over ``e2e/editions.json``, ``app/public/catalog-snapshot.json``,
-``.github/workflows/ci.yml`` and ``e2e/tests/builder.spec.js``.
+``../.github/workflows/iso-builder-ci.yml`` and ``e2e/tests/builder.spec.js``.
 """
 
 import json
@@ -14,7 +14,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 EDITIONS = ROOT / "e2e" / "editions.json"
 SNAPSHOT = ROOT / "app" / "public" / "catalog-snapshot.json"
-CI_YML = ROOT / ".github" / "workflows" / "ci.yml"
+CI_YML = ROOT.parent / ".github" / "workflows" / "iso-builder-ci.yml"
 BUILDER_SPEC = ROOT / "e2e" / "tests" / "builder.spec.js"
 
 SLUG_RE = re.compile(r"^[a-z0-9-]+$")

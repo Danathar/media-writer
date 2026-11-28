@@ -13,11 +13,15 @@ from pathlib import Path
 import re
 import subprocess
 
-REPOSITORY = 'tuna-os/iso-builder'
-GENERATED = {'app/public/tbox.wasm', 'app/public/wasm_exec.js'}
+REPOSITORY = 'tuna-os/media-writer'
+# Paths are relative to the checkout root (--root); this tree is one directory of it.
+PROJECT = 'iso-builder'
+SERVED = f'{PROJECT}/app/public'
+GENERATED = {f'{SERVED}/tbox.wasm', f'{SERVED}/wasm_exec.js'}
+WORKFLOW = '.github/workflows/iso-builder-ci.yml'
 # The workflow and the justfile whose recipes its steps run are one producer:
 # the build, guest-verify and retention logic lives in the recipes.
-WORKFLOW_FILES = ('.github/workflows/ci.yml', 'justfile')
+WORKFLOW_FILES = (WORKFLOW, f'{PROJECT}/justfile')
 
 
 def git(root, *args):
@@ -69,7 +73,7 @@ def collect(root, measurement, env, candidate_iso):
         if not re.fullmatch(r'[1-9][0-9]*', env.get(key, '')):
             raise ValueError(f'invalid {key}')
     workflow_ref = env.get('GITHUB_WORKFLOW_REF', '')
-    prefix = REPOSITORY + '/.github/workflows/ci.yml@'
+    prefix = f'{REPOSITORY}/{WORKFLOW}@'
     if not workflow_ref.startswith(prefix) or not workflow_ref[len(prefix):].startswith('refs/'):
         raise ValueError('unexpected workflow reference')
     workflow_sha = env.get('GITHUB_WORKFLOW_SHA', '')
@@ -90,14 +94,14 @@ def collect(root, measurement, env, candidate_iso):
     observed_iso = digest_file(Path(candidate_iso))
     if observed_iso != measurement['iso']:
         raise ValueError('candidate ISO does not match browser observation')
-    tracked = git(root, 'ls-tree', '-r', '--name-only', '-z', head, '--', 'app/public', *WORKFLOW_FILES).split('\0')
+    tracked = git(root, 'ls-tree', '-r', '--name-only', '-z', head, '--', SERVED, *WORKFLOW_FILES).split('\0')
     paths = sorted(p for p in tracked if p)
-    required = {'app/public/index.html', 'app/public/app.js', *WORKFLOW_FILES}
+    required = {f'{SERVED}/index.html', f'{SERVED}/app.js', *WORKFLOW_FILES}
     if not required.issubset(paths):
         raise ValueError('missing tracked frontend/workflow files')
-    if git(root, 'diff', '--no-ext-diff', '--no-textconv', 'HEAD', '--', 'app/public', *WORKFLOW_FILES):
+    if git(root, 'diff', '--no-ext-diff', '--no-textconv', 'HEAD', '--', SERVED, *WORKFLOW_FILES):
         raise ValueError('served frontend or workflow differs from checkout')
-    unknown = set(filter(None, git(root, 'ls-files', '--others', '-z', '--', 'app/public').split('\0'))) - GENERATED
+    unknown = set(filter(None, git(root, 'ls-files', '--others', '-z', '--', SERVED).split('\0'))) - GENERATED
     if unknown:
         raise ValueError('unexpected untracked served files')
     observations = {}
@@ -108,9 +112,9 @@ def collect(root, measurement, env, candidate_iso):
         observations[relative] = digest_file(path)
         if relative in paths and observations[relative] != checkout_file_digest(root, head, relative):
             raise ValueError('served bytes do not match committed frontend/workflow blob')
-    if observations['app/public/tbox.wasm'] != measurement['loadedWasm']:
+    if observations[f'{SERVED}/tbox.wasm'] != measurement['loadedWasm']:
         raise ValueError('served WASM does not match browser observation')
-    if git(root, 'rev-parse', 'HEAD') != head or git(root, 'diff', '--no-ext-diff', '--no-textconv', 'HEAD', '--', 'app/public', *WORKFLOW_FILES):
+    if git(root, 'rev-parse', 'HEAD') != head or git(root, 'diff', '--no-ext-diff', '--no-textconv', 'HEAD', '--', SERVED, *WORKFLOW_FILES):
         raise ValueError('checkout changed during collection')
     return {
         'schemaVersion': 1,
