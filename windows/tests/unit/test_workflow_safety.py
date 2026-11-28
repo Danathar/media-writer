@@ -15,7 +15,8 @@ import textwrap
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-WORKFLOWS = ROOT / '.github/workflows'
+# The monorepo keeps this project's workflows at its root, as windows-<name>.yml.
+WORKFLOWS = ROOT.parent / '.github/workflows'
 
 
 def block(source, header):
@@ -38,7 +39,7 @@ class WorkflowSafety(unittest.TestCase):
     def test_main_runs_do_not_share_a_cancellable_group(self):
         # A false cancel-in-progress alone still drops pending runs in a
         # shared group. Non-PR runs must also have distinct group keys.
-        for name in ('ci.yml',):
+        for name in ('windows-ci.yml',):
             with self.subTest(workflow=name):
                 concurrency = block((WORKFLOWS / name).read_text(), 'concurrency:')
                 self.assertIn('${{ github.workflow }}-${{ github.event_name }}', concurrency)
@@ -46,9 +47,9 @@ class WorkflowSafety(unittest.TestCase):
                 self.assertIn("cancel-in-progress: ${{ github.event_name == 'pull_request' }}", concurrency)
 
     def test_write_permissions_are_scoped_to_publishing_and_retry(self):
-        allowed = {'release.yml': {'publish:'},
-                   'e2e-gui.yml': {'publish:', 'flake-retry:'}}
-        for name in ('ci.yml', 'ste.yml', *allowed):
+        allowed = {'windows-release.yml': {'publish:'},
+                   'windows-e2e-gui.yml': {'publish:', 'flake-retry:'}}
+        for name in ('windows-ci.yml', 'ste.yml', *allowed):
             source = (WORKFLOWS / name).read_text()
             with self.subTest(workflow=name):
                 self.assertNotIn(': write', block(source, 'permissions:'))
@@ -60,7 +61,7 @@ class WorkflowSafety(unittest.TestCase):
     def test_free_form_inputs_never_become_shell_source(self):
         sensitive = re.compile(r'\$\{\{[^}]*\b(?:inputs\.(?:image|tag|release_tag|fault_inject)|'
                                r'github\.event\.release\.tag_name|steps\.chan\.outputs\.tag)\b[^}]*\}\}')
-        for name in ('release.yml', 'winget-publish.yml', 'e2e-hosted.yml', 'e2e-gui.yml'):
+        for name in ('windows-release.yml', 'windows-winget-publish.yml', 'windows-e2e-hosted.yml', 'windows-e2e-gui.yml'):
             source = (WORKFLOWS / name).read_text()
             # Isolate every literal run block; env/with expressions are data.
             for number, chunk in enumerate(re.split(r'(?m)^\s+run: [|>][-+]?\s*\n', source)[1:]):
@@ -75,7 +76,7 @@ class WorkflowSafety(unittest.TestCase):
                     self.assertIsNone(sensitive.search('\n'.join(script)))
 
     def resolve_tag(self, tag, ref_type='branch'):
-        source = (WORKFLOWS / 'release.yml').read_text()
+        source = (WORKFLOWS / 'windows-release.yml').read_text()
         step = block(source, '- name: Resolve channel + tag')
         self.assertIn('REQUESTED_TAG: ${{ inputs.release_tag }}', step)
         script = block(step, 'run: |')
@@ -117,7 +118,7 @@ class WorkflowSafety(unittest.TestCase):
                     self.assertEqual(output, '')
 
     def test_winget_tag_is_data_and_validated_before_download(self):
-        source = (WORKFLOWS / 'winget-publish.yml').read_text()
+        source = (WORKFLOWS / 'windows-winget-publish.yml').read_text()
         step = block(source, '- name: Render manifests from the release')
         self.assertIn('RELEASE_TAG: ${{', step)
         script = block(step, 'run: |')
@@ -130,7 +131,7 @@ class WorkflowSafety(unittest.TestCase):
         self.assertEqual(len(presets), len(set(presets)))
 
     def test_winget_submission_uses_a_verified_tool_in_a_separate_job(self):
-        source = (WORKFLOWS / 'winget-publish.yml').read_text()
+        source = (WORKFLOWS / 'windows-winget-publish.yml').read_text()
         jobs = block(source, 'jobs:')
         render = block(jobs, 'render:')
         submit = block(jobs, 'submit:')

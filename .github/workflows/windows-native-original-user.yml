@@ -1,0 +1,79 @@
+name: Native original-user binding controls
+on:
+  pull_request:
+    paths:
+      - 'windows/app/native_peer_windows.go'
+      - 'windows/app/native_pipe_windows.go'
+      - 'windows/app/native_original_user_windows*.go'
+      - 'windows/app/native_knownfolders_windows.go'
+      - 'windows/app/native_install_authorization_windows.go'
+      - 'windows/app/install_contract.go'
+      - 'windows/app/native_handshake.go'
+      - 'windows/app/knownfolders*.go'
+      - 'windows/app/go.mod'
+      - 'windows/app/go.sum'
+      - 'windows/tests/native_original_user_controls.py'
+      - 'windows/app/native_install_session*'
+      - 'windows/app/native_install_progress*'
+      - 'windows/tests/unit/fixtures/install-progress/**'
+      - 'windows/app/native_maintenance*'
+      - 'windows/tests/unit/fixtures/native-maintenance/**'
+      - 'windows/app/native_vm*'
+      - 'windows/tests/unit/fixtures/native-vm/**'
+      - 'windows/app/native_install_plan.go'
+      - 'windows/app/native_serve_windows.go'
+      - '.github/workflows/windows-native-original-user.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    working-directory: windows
+
+jobs:
+  actual-token-binding:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: windows/app/go.mod
+          cache-dependency-path: windows/app/go.sum
+      - name: Observe actual token/profile and refusal controls
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $proof = Join-Path $env:RUNNER_TEMP 'wootc-original-user-proof'
+          $ErrorActionPreference = 'Continue'
+          python tests/native_original_user_controls.py $proof
+          $result = $LASTEXITCODE
+          $ErrorActionPreference = 'Stop'
+          if ($result -ne 0) { throw 'Actual token controls refused' }
+      - name: Drive the install session over the actual one-shot authority
+        # Package tests: real captured token, recording action only. Nothing
+        # here can start an install or write to a disk.
+        shell: powershell
+        env:
+          CGO_ENABLED: '0'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Push-Location app
+          try {
+            & go test -count=1 -v -timeout 120s -run '^TestNative(Install|Maintenance|VM)' .
+            if ($LASTEXITCODE -ne 0) { throw 'Install session controls failed' }
+          } finally { Pop-Location }
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: native-original-user-runtime
+          path: '${{ runner.temp }}/wootc-original-user-proof/'
+          if-no-files-found: error
+          retention-days: 14

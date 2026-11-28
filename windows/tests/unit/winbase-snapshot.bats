@@ -21,8 +21,8 @@ setup() {
     REPO_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
     E2E="$REPO_ROOT/tests/e2e/run-e2e.sh"
     PRIME="$REPO_ROOT/tests/e2e/lib/snapshot-prime.sh"
-    PRIME_WF="$REPO_ROOT/.github/workflows/e2e-snapshot.yml"
-    HOSTED_WF="$REPO_ROOT/.github/workflows/e2e-hosted.yml"
+    PRIME_WF="$REPO_ROOT/../.github/workflows/windows-e2e-snapshot.yml"
+    HOSTED_WF="$REPO_ROOT/../.github/workflows/windows-e2e-hosted.yml"
 }
 
 # ── capture side (prime) ─────────────────────────────────────────────────────

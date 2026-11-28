@@ -245,7 +245,7 @@ setup() {
     # boot-order leak) wore flake-shaped symptoms; an unclassified red must
     # therefore never be retried, and a retry is a fresh full run, never a
     # weakened gate.
-    local E2E=tests/e2e/run-e2e.sh HOSTED=.github/workflows/e2e-hosted.yml GUI=.github/workflows/e2e-gui.yml
+    local E2E=tests/e2e/run-e2e.sh HOSTED=../.github/workflows/windows-e2e-hosted.yml GUI=../.github/workflows/windows-e2e-gui.yml
     # 1. The classifier writes a machine-readable verdict; stale verdicts
     #    from a previous run are cleared before this run can fail.
     grep -q 'note_flake()' "$E2E"

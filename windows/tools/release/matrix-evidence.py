@@ -30,7 +30,8 @@ import re
 import subprocess
 import sys
 
-WORKFLOW = '.github/workflows/e2e-matrix.yml'
+# The workflow's repository path, as the runs API reports it (monorepo root).
+WORKFLOW = '.github/workflows/windows-e2e-matrix.yml'
 # The run-name e2e-matrix.yml sets, so the tier and mode of a dispatch are
 # read from the run itself and not guessed from its jobs.
 TITLE = re.compile(r'^E2E matrix \((smoke|full), (script|gui)(?:, grep=(.*))?\)$')

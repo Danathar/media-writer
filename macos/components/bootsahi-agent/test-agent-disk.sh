@@ -210,7 +210,7 @@ elif [ ! -f "$WORK/recipe-captured.json" ]; then
 	fail=1
 else
 	# A validator built from another revision than the image ships proves
-	# nothing about the image. The selftest.yml build step and
+	# nothing about the image. The macos-selftest.yml build step and
 	# bootstrap-image/fisherman.rev are separate edits, so check, don't trust.
 	if "$HERE/../../scripts/fisherman-rev.sh" --check "$FISHERMAN_VALIDATE_BIN"; then
 		echo "ok: the validating fisherman is the revision the bootstrap image ships"

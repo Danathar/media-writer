@@ -9,8 +9,8 @@ SETUP_WOOTC="$ROOT/tests/e2e/setup-wootc.ps1"
 ASSERT_RECOVERY="$ROOT/tests/e2e/assert-recovery.ps1"
 RUN_RECOVERY="$ROOT/tests/e2e/run-recovery-matrix.sh"
 DEPLOY_SH="$ROOT/payload/deployer/deploy.sh"
-HOSTED_WF="$ROOT/.github/workflows/e2e-hosted.yml"
-MATRIX_WF="$ROOT/.github/workflows/e2e-matrix.yml"
+HOSTED_WF="$ROOT/../.github/workflows/windows-e2e-hosted.yml"
+MATRIX_WF="$ROOT/../.github/workflows/windows-e2e-matrix.yml"
 
 @test "matrix.tsv covers all 6 fault injection boundaries" {
     for boundary in "image-pull" "root-disk" "efi-staging" "bcd-arming" "pre-reboot" "deploy-failure"; do

@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = ROOT / 'tests/e2e/native-package.py'
 MODULE = ROOT / 'tests/e2e/lib/gui-native.sh'
 BRAND_SCRIPT = ROOT / 'tests/e2e/e2e-brand.sh'
-WORKFLOW = (ROOT / '.github/workflows/e2e-hosted.yml').read_text()
+WORKFLOW = (ROOT.parent / '.github/workflows/windows-e2e-hosted.yml').read_text()
 BUILD = '0123456789abcdef0123456789abcdef01234567'
 
 
@@ -482,8 +482,8 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("WOOTC_E2E_NATIVE_UNELEVATED: ${{ inputs.native_unelevated && '1' || '0' }}", e2e)
 
     def test_callers_grant_artifact_listing(self):
-        for name in ('e2e-nightly.yml', 'e2e-gui.yml', 'e2e-matrix.yml', 'release.yml'):
-            text = (ROOT / '.github/workflows' / name).read_text()
+        for name in ('windows-e2e-nightly.yml', 'windows-e2e-gui.yml', 'windows-e2e-matrix.yml', 'windows-release.yml'):
+            text = (ROOT.parent / '.github/workflows' / name).read_text()
             top = text[text.index('\npermissions:'):text.index('\njobs:')]
             self.assertIn('actions: read', top, name)
 

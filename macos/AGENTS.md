@@ -27,7 +27,7 @@ that an image exists. It requires a passing harness sweep — see
 
 ## Producer-side green is not proof
 
-Everything in `selftest.yml` except `install-selftest` checks *what recipe we
+Everything in `macos-selftest.yml` except `install-selftest` checks *what recipe we
 generate* and that fisherman can parse it. None of it observes what fisherman
 **does** to a disk, which is where the failures that cost a user their Mac
 live ([#26](https://github.com/tuna-os/bootc-installer-asahi/issues/26)).
@@ -50,7 +50,7 @@ containing `bootsahi-agent`. A stock desktop image boots and cannot install.
 
 `bootstrap-image/fisherman.rev` holds the fisherman SHA.
 `scripts/build-bootstrap-image.sh` reads it through `scripts/fisherman-rev.sh`.
-`selftest.yml` still repeats the SHA in two build steps (#203).
+`macos-selftest.yml` still repeats the SHA in two build steps (#203).
 `test-agent-disk.sh` and `test-agent-install.sh` read the `vcs.revision` stamp
 in the binary they get. They fail if it is not the SHA in `fisherman.rev`.
 Thus a re-pin that misses a copy turns CI red.
@@ -67,7 +67,7 @@ gets written to a user's disk on hardware CI cannot fully exercise.
 
 ## macOS CI is deliberately sparing
 
-`bootsahi-app-build.yml` runs on `macos-15` (plus `macos-26` for the Swift
+`macos-bootsahi-app-build.yml` runs on `macos-15` (plus `macos-26` for the Swift
 6.2+ Liquid Glass path) only on pushes to `main` and PRs touching
 `macos-app/**`. `macos-14` retired on 2026-11-02, so the `macos-15` jobs pin
 what that host used to supply: a pre-6.2 Swift toolchain and

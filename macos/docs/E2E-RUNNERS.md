@@ -15,10 +15,10 @@ part, and it cannot do the hardware install that the Alpha gate in
 
 | Test stage | Can RunsOn run it? | Why |
 |---|---|---|
-| Bootstrap image build (`build-bootstrap-image.yml`) | Yes | It is an arm64 Linux job. Graviton instances (`c7g`, `c8g`) are arm64. |
+| Bootstrap image build (`macos-build-bootstrap-image.yml`) | Yes | It is an arm64 Linux job. Graviton instances (`c7g`, `c8g`) are arm64. |
 | Payload boot under U-Boot (`test-boot-payload.sh`, `test-bootstrap-boot.sh`) | Yes | It is QEMU on an arm64 host. See the KVM section. |
 | Real `bootc install` to a loop disk (`install-selftest`) | Yes | It is an arm64 Linux job. It runs on `ubuntu-24.04-arm` now. |
-| SwiftUI app build and tests (`bootsahi-app-build.yml`) | No | RunsOn does not supply macOS runners. |
+| SwiftUI app build and tests (`macos-bootsahi-app-build.yml`) | No | RunsOn does not supply macOS runners. |
 | Install on a Mac: asahi-installer, recoveryOS step, first boot | No | No cloud service supplies this. See the Mac section. |
 
 ## The Linux stages: KVM is the real gain
@@ -51,7 +51,7 @@ space.
 
 ### The opt-in workflow
 
-[`bootstrap-boot.yml`](../.github/workflows/bootstrap-boot.yml) runs
+[`macos-bootstrap-boot.yml`](../../.github/workflows/macos-bootstrap-boot.yml) runs
 `test-bootstrap-boot.sh` on demand (`workflow_dispatch` only). It builds the
 real bootstrap image, makes a payload from it, and boots that payload under
 U-Boot. It selects the runner this way:
@@ -69,7 +69,7 @@ shows which mode it used.
 
 Before the RunsOn path can work, a maintainer must do these steps:
 
-1. Install the RunsOn app on `tuna-os/bootsahi`. It
+1. Install the RunsOn app on `tuna-os/media-writer`. It
    has access to other tuna-os repositories now.
 2. Make sure that the RunsOn stack can start Graviton `.metal` instances in
    its AWS region and account limits.

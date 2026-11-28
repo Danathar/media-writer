@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
-# ci-scope.sh: decide which path-scoped PR jobs in ci.yml a change can affect.
+# ci-scope.sh: decide which path-scoped PR jobs in windows-ci.yml a change can affect.
 #
 # Reads the changed paths (one per line) on stdin and prints one
 # "<scope>=true|false" line per scope, ready for $GITHUB_OUTPUT. Run it from
-# the repository root. Pull requests pass the PR's changed paths, pushes to
-# main the pushed range's. With --all, prints every scope as true
-# (workflow_dispatch, the nightly schedule, an unreadable push range).
+# windows/, with paths relative to windows/; the workflow itself is passed by
+# its repository path, .github/workflows/windows-ci.yml. Pull requests pass
+# the PR's changed paths, pushes to main the pushed range's. With --all,
+# prints every scope as true (workflow_dispatch, the nightly schedule, an
+# unreadable push range).
 #
-# A change to this script, to ci.yml or to a local action selects
+# A change to this script, to windows-ci.yml or to a local action selects
 # every scope. The fast tier and lint are not scoped: they run on every PR
 # and every push.
 #
@@ -32,7 +34,7 @@ else
     while IFS= read -r f; do
         [ -n "$f" ] || continue
         case "$f" in
-            .github/scripts/ci-scope.sh | .github/workflows/ci.yml | .github/actions/*)
+            .github/scripts/ci-scope.sh | .github/workflows/windows-ci.yml | .github/actions/*)
                 select_all ;;
         esac
         case "$f" in

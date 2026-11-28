@@ -1,0 +1,80 @@
+name: Native configuration observations
+on:
+  pull_request:
+    paths:
+      - 'windows/app/native_configuration*'
+      - 'windows/app/native_storage*'
+      - 'windows/app/serve.go'
+      - 'windows/app/status_location_windows.go'
+      - 'windows/app/app.go'
+      - 'windows/app/catalog.go'
+      - 'windows/app/native_serve_windows.go'
+      - 'windows/app/go.mod'
+      - 'windows/app/go.sum'
+      - 'windows/tests/native_configuration_controls.py'
+      - 'windows/shell/Wootc.Shell.Native/NativeEngineSession.cs'
+      - '.github/workflows/windows-native-configuration.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    working-directory: windows
+
+jobs:
+  native:
+    name: Actual Windows configuration and storage controls
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: windows/app/go.mod
+          cache-dependency-path: windows/app/go.sum
+      - name: Observe actual system storage and private refusal fixtures
+        shell: powershell
+        env:
+          CGO_ENABLED: '0'
+        run: |
+          $ErrorActionPreference='Stop'
+          $oldTemp=$env:TEMP
+          $oldTmp=$env:TMP
+          $base=[Environment]::GetFolderPath([Environment+SpecialFolder]::CommonApplicationData)
+          $directory=Join-Path $base "wootc-configuration-$([guid]::NewGuid().ToString('N'))"
+          if (Test-Path -LiteralPath $directory) { throw 'Refusing existing fixture' }
+          [IO.Directory]::CreateDirectory($directory) | Out-Null
+          & icacls.exe $directory /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' *> $null
+          if ($LASTEXITCODE -ne 0) { throw 'Private fixture ACL failed' }
+          try {
+            $env:TEMP=$directory
+            $env:TMP=$directory
+            & git rev-parse HEAD
+            foreach ($source in @('app/native_configuration.go','app/native_configuration_windows.go','app/native_storage_windows.go','app/native_storage_session_windows.go','app/native_storage_session_windows_test.go','app/native_storage_query.ps1','app/native_storage_windows_test.go','app/native_configuration_rpc_test.go')) {
+              Write-Output "SOURCE $source SHA256 $((Get-FileHash -LiteralPath $source).Hash)"
+            }
+            $priorPreference=$ErrorActionPreference
+            $ErrorActionPreference='Continue'
+            try {
+              & python tests/native_configuration_controls.py
+              $code=$LASTEXITCODE
+            } finally { $ErrorActionPreference=$priorPreference }
+            if ($code -ne 0) { throw 'Configuration runtime controls failed' }
+          } finally {
+            $env:TEMP=$oldTemp
+            $env:TMP=$oldTmp
+            Remove-Item -LiteralPath $directory -Recurse -Force -ErrorAction Stop
+          }
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: native-configuration-runtime
+          path: windows/out/native-configuration/
+          if-no-files-found: error

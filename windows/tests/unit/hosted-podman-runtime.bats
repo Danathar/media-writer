@@ -19,18 +19,18 @@
 
 setup() {
     REPO_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
-    WF="$REPO_ROOT/.github/workflows"
+    WF="$REPO_ROOT/../.github/workflows"
     ACTION="$REPO_ROOT/.github/actions/podman-runtime/action.yml"
 }
 
 # Workflows whose jobs run containers on GITHUB-HOSTED runners.
-# e2e-kvm.yml is deliberately absent: it runs on self-hosted boxes (himachal,
+# windows-e2e-kvm.yml is deliberately absent: it runs on self-hosted boxes (himachal,
 # dilli) whose podman/crun pair is matched, and the action no-ops there anyway.
 hosted_container_workflows() {
-    echo ci.yml
-    echo e2e-hosted.yml
-    echo e2e-snapshot.yml
-    echo release.yml
+    echo windows-ci.yml
+    echo windows-e2e-hosted.yml
+    echo windows-e2e-snapshot.yml
+    echo windows-release.yml
 }
 
 @test "every hosted workflow that runs containers wires in the runtime repair" {
@@ -65,5 +65,5 @@ hosted_container_workflows() {
 
 @test "the #71 arm gate defaults to empty so it can never gate the nightly" {
     grep -q 'require-podman-major' "$ACTION"
-    grep -q "require_podman_major: { type: string, default: '' }" "$WF/e2e-hosted.yml"
+    grep -q "require_podman_major: { type: string, default: '' }" "$WF/windows-e2e-hosted.yml"
 }

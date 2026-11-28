@@ -77,7 +77,7 @@ STUB
 
 @test "--phase3 provisions its dedicated blank target and handles none found" {
     grep -Fq 'export WOOTC_E2E_DISK2_SIZE="${WOOTC_E2E_DISK2_SIZE:-64G}"' "$E2E_RUNNER"
-    grep -Fq "WOOTC_E2E_DISK2_SIZE: \${{ inputs.phase3 && '64G' || '' }}" "$REPO_ROOT/.github/workflows/e2e-hosted.yml"
+    grep -Fq "WOOTC_E2E_DISK2_SIZE: \${{ inputs.phase3 && '64G' || '' }}" "$REPO_ROOT/../.github/workflows/windows-e2e-hosted.yml"
     # The mount TARGET is a variable on purpose: dockur creates a disk2 whenever
     # /storage2 exists, defaulting to 64 GiB, and formatting it every run starved
     # swtpm's startup race and silently disabled TPM. So phase3 runs mount it at

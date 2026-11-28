@@ -16,7 +16,7 @@ E2E=tests/e2e/run-e2e.sh
 
 @test "MokManager (mmx64.efi) travels with the signed boot chain" {
     # Same signed shim-x64 package, staged wherever shim itself is staged.
-    grep -q 'mmx64.efi' .github/workflows/release.yml
+    grep -q 'mmx64.efi' ../.github/workflows/windows-release.yml
     grep -q 'mmx64.efi' "$E2E"
     grep -q 'mmx64.efi' tests/e2e/setup-wootc.ps1
     grep -q '"mmx64.efi"' app/deployer_windows.go

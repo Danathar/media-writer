@@ -16,7 +16,7 @@ output.mkdir(parents=True, exist_ok=True)
 original = source.read_bytes()
 needle = b'if (method == "GetNativeConfiguration") requestFlushed?.Invoke(id);'
 assert original.count(needle) == 1
-source_names = ["shell/Wootc.Shell.Native/NativeEngineSession.cs", "shell/Wootc.Shell.Native/NativeDiagnosticState.cs", "shell/Wootc.Shell.Native/NativeEngineConnector.cs", "shell/Wootc.Shell.Native/StorageObservationFailure.cs", "shell/Wootc.Shell.NativeTests/DiagnosticTests.cs", "shell/Wootc.Shell.NativeTests/TransportTests.cs", "shell/Wootc.Shell.Core/StartupController.cs", "shell/Wootc.Shell/MainWindow.xaml.cs", "shell/global.json", "tests/native_configuration_flush_controls.py", "tests/windows_owned_process.py", ".github/workflows/winui-preview.yml"]
+source_names = ["shell/Wootc.Shell.Native/NativeEngineSession.cs", "shell/Wootc.Shell.Native/NativeDiagnosticState.cs", "shell/Wootc.Shell.Native/NativeEngineConnector.cs", "shell/Wootc.Shell.Native/StorageObservationFailure.cs", "shell/Wootc.Shell.NativeTests/DiagnosticTests.cs", "shell/Wootc.Shell.NativeTests/TransportTests.cs", "shell/Wootc.Shell.Core/StartupController.cs", "shell/Wootc.Shell/MainWindow.xaml.cs", "shell/global.json", "tests/native_configuration_flush_controls.py", "tests/windows_owned_process.py", "../.github/workflows/windows-winui-preview.yml"]
 sha = lambda data: hashlib.sha256(data).hexdigest()
 dotnet = str(pathlib.Path(shutil.which("dotnet")).resolve())
 git = str(pathlib.Path(shutil.which("git")).resolve())
@@ -69,7 +69,7 @@ def capture_identity():
     assert len(head) == 40 and all(char in "0123456789abcdef" for char in head)
     receipt["testedHead"] = head
     for index, name in enumerate(source_names):
-        blob = identity_read("identity-source-"+str(index), [git, "-C", str(root), "show", head+":"+name], 1024*1024)
+        blob = identity_read("identity-source-"+str(index), [git, "-C", str(root), "show", head+":./"+name], 1024*1024)
         receipt["gitSources"][name] = sha(blob)
         assert (root/name).stat().st_size <= 1024*1024
         receipt["checkoutSources"][name] = sha((root/name).read_bytes())

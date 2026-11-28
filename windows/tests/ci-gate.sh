@@ -11,7 +11,7 @@
 #   tests/ci-gate.sh report          print a human-readable summary
 #   tests/ci-gate.sh gate            check + report (default)
 #
-# Required jobs (keep in sync with .github/workflows/ci.yml):
+# Required jobs (keep in sync with the repository root's .github/workflows/windows-ci.yml):
 #   CI / fast tier (bats + go)
 #   CI / migration integration (container)
 #   CI / lint (shellcheck + yamllint)

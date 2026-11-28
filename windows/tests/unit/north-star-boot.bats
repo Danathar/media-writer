@@ -98,7 +98,7 @@ MODSETUP="payload/deployer/module-setup.sh"
     # as optional — a release without them must not brick every online
     # install — while everything else stays fail-closed.
     grep -q 'func isOptionalArtifact(name string) bool { return name == "wubildr.efi" || name == "mmx64.efi" }' app/deployer_windows.go
-    grep -q 'wubildr.efi || rm -f release-assets/wubildr.efi' .github/workflows/release.yml
+    grep -q 'wubildr.efi || rm -f release-assets/wubildr.efi' ../.github/workflows/windows-release.yml
 }
 
 @test "something is on screen before the network is up" {

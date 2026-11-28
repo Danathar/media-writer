@@ -57,7 +57,7 @@ Never post account credentials or API keys in issues or pull requests.
 ## Status
 
 - [x] Design (docs/DESIGN.md)
-- [x] D0 scaffold: `scripts/make-payload.sh` + `build-payload.yml` — package
+- [x] D0 scaffold: `scripts/make-payload.sh` + `macos-build-payload.yml` — package
       any asahi-capable bootc image as an asahi-installer zip +
       `installer_data.json` (wired with R2 upload step for `download.tunaos.org/asahi`)
 - [x] D0 validated against a real asahi image (`bonito:gnome-asahi`, tunaOS#774)

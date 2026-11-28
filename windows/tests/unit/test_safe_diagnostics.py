@@ -68,7 +68,7 @@ qga_safe_log missing > '{directory}/stdout' 2> '{directory}/stderr' || true
             self.assertNotEqual(result.returncode, 0)
 
     def test_upload_gate_refuses_a_failed_actual_sanitizer(self):
-        workflow = (ROOT / '.github/workflows/e2e-hosted.yml').read_text()
+        workflow = (ROOT.parent / '.github/workflows/windows-e2e-hosted.yml').read_text()
         sanitizer = workflow.index('id: safe_logs')
         upload = workflow.index('uses: actions/upload-artifact', sanitizer)
         self.assertIn("if: always() && steps.safe_logs.outcome == 'success'", workflow[upload:upload + 200])

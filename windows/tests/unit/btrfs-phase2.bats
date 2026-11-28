@@ -69,8 +69,8 @@ setup() {
     grep -q 'wootc.filesystem=\$Filesystem' "$REPO_ROOT/tests/e2e/setup-wootc.ps1"
     grep -q '\[ValidateSet("xfs", "ext4", "btrfs", "auto")\]' "$REPO_ROOT/tests/e2e/setup-wootc.ps1"
     # Workflow plumbing: the reusable job takes it, the matrix passes it.
-    grep -q 'WOOTC_E2E_FILESYSTEM: \${{ inputs.filesystem }}' "$REPO_ROOT/.github/workflows/e2e-hosted.yml"
-    grep -q 'filesystem: \${{ matrix.filesystem }}' "$REPO_ROOT/.github/workflows/e2e-matrix.yml"
+    grep -q 'WOOTC_E2E_FILESYSTEM: \${{ inputs.filesystem }}' "$REPO_ROOT/../.github/workflows/windows-e2e-hosted.yml"
+    grep -q 'filesystem: \${{ matrix.filesystem }}' "$REPO_ROOT/../.github/workflows/windows-e2e-matrix.yml"
     # And the matrix exercises btrfs on an image whose kernel can LOAD it.
     # An EL-family cell (bluefin:lts, yellowfin) can only ever fail here —
     # see the preflight test below and run 30700616717.

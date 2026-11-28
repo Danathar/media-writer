@@ -125,7 +125,7 @@ Why this wins:
    GitHub macos-15 and macos-26 runners, not yet run on real hardware)* SwiftUI app
    ([`macos-app/Bootsahi`](../macos-app/Bootsahi)) driving the backend;
    notarized DMG; catalog.json generation in CI. `.github/workflows/
-   bootsahi-app-build.yml` gives real compiler feedback without needing a
+   macos-bootsahi-app-build.yml` gives real compiler feedback without needing a
    physical Mac — dispatch manually against any branch. Still needs actual
    hardware to prove the app launches, drives a real backend subprocess, and
    partitions a real disk. Biggest open design gap, documented in the app's

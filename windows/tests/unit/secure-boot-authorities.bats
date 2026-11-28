@@ -14,7 +14,7 @@
 
 setup() {
     REPO_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
-    RELEASE="$REPO_ROOT/.github/workflows/release.yml"
+    RELEASE="$REPO_ROOT/../.github/workflows/windows-release.yml"
     E2E="$REPO_ROOT/tests/e2e/run-e2e.sh"
     SA="$REPO_ROOT/packaging/shim-authorities.py"
 }
@@ -128,8 +128,8 @@ setup() {
     for cell in 2011 2023 both none; do
         grep -qP "\tfirmware_db=$cell(\t|,|$)" "$m"
     done
-    grep -q "firmware_db" "$REPO_ROOT/.github/workflows/e2e-matrix.yml"
-    grep -q "WOOTC_E2E_FIRMWARE_DB" "$REPO_ROOT/.github/workflows/e2e-hosted.yml"
-    grep -q "virt-firmware" "$REPO_ROOT/.github/workflows/e2e-hosted.yml"
+    grep -q "firmware_db" "$REPO_ROOT/../.github/workflows/windows-e2e-matrix.yml"
+    grep -q "WOOTC_E2E_FIRMWARE_DB" "$REPO_ROOT/../.github/workflows/windows-e2e-hosted.yml"
+    grep -q "virt-firmware" "$REPO_ROOT/../.github/workflows/windows-e2e-hosted.yml"
     grep -q "WOOTC_E2E_FIRMWARE_DB" "$REPO_ROOT/tests/e2e/run-matrix.sh"
 }

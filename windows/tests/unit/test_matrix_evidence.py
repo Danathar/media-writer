@@ -114,7 +114,7 @@ class Grade(unittest.TestCase):
 
     def test_other_workflow_does_not_count(self):
         snap = green()
-        snap['runs'][1]['path'] = '.github/workflows/e2e-gui.yml'
+        snap['runs'][1]['path'] = '.github/workflows/windows-e2e-gui.yml'
         ok, problems = self.grade(snap)
         self.assertFalse(ok)
 
@@ -221,7 +221,7 @@ class Grade(unittest.TestCase):
 class WorkflowContract(unittest.TestCase):
     """The grader mirrors e2e-matrix.yml. Hold the two together."""
 
-    wf = (ROOT / '.github/workflows/e2e-matrix.yml').read_text()
+    wf = (ROOT.parent / '.github/workflows/windows-e2e-matrix.yml').read_text()
 
     def test_run_name_matches_the_grader(self):
         m = re.search(r'^run-name: "(.*)"$', self.wf, re.M)

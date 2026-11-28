@@ -245,7 +245,7 @@ class GitHub:
 def collect(api, old, config, today):
     # Initial import is bounded to 90 days. Retained rows are never dropped.
     since = today - dt.timedelta(days=90)
-    runs = api.pages(f'repos/{api.repo}/actions/workflows/e2e-gui.yml/runs?created=>={since.isoformat()}', 'workflow_runs')
+    runs = api.pages(f'repos/{api.repo}/actions/workflows/windows-e2e-gui.yml/runs?created=>={since.isoformat()}', 'workflow_runs')
     rows = {(r['runId'], r['runAttempt']): r for r in old}
     issues = {i: api.issue(i) for i in set(config['prerequisiteIssues']) | {345, 212}}
     for listed in runs:

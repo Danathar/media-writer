@@ -52,6 +52,6 @@ E2E=tests/e2e/run-e2e.sh
 }
 
 @test "the workflow can request the uninstall stage" {
-    grep -q 'uninstall_check: { type: boolean, default: false }' .github/workflows/e2e-hosted.yml
-    grep -q -- '--uninstall-check' .github/workflows/e2e-hosted.yml
+    grep -q 'uninstall_check: { type: boolean, default: false }' ../.github/workflows/windows-e2e-hosted.yml
+    grep -q -- '--uninstall-check' ../.github/workflows/windows-e2e-hosted.yml
 }

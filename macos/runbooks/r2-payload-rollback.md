@@ -4,7 +4,7 @@
 curl|sh bootstrap and asahi-installer read it (see
 [`docs/DESIGN.md`](../docs/DESIGN.md), [`README.md`](../README.md)). The
 `Publish release to Cloudflare R2 and move the pointer` step of
-[`build-payload.yml`](../.github/workflows/build-payload.yml) writes it. That
+[`macos-build-payload.yml`](../../.github/workflows/macos-build-payload.yml) writes it. That
 step runs only on `main`, only with `upload_r2: true`, and only after every
 payload test in the same job passed. It uses
 [`scripts/publish-payload-r2.sh`](../scripts/publish-payload-r2.sh).

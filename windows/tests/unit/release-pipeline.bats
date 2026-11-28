@@ -1,9 +1,9 @@
 #!/usr/bin/env bats
 # Release pipeline contracts that no other suite owns.
 
-RELEASE=.github/workflows/release.yml
-WINGET=.github/workflows/winget-publish.yml
-WINUI=.github/workflows/winui-preview.yml
+RELEASE=../.github/workflows/windows-release.yml
+WINGET=../.github/workflows/windows-winget-publish.yml
+WINUI=../.github/workflows/windows-winui-preview.yml
 
 @test "a full release becomes latest and goes to winget only after its native setup is attached" {
     # v0.1.0-alpha.2: release.yml published the boot artifacts as the new
@@ -11,7 +11,7 @@ WINUI=.github/workflows/winui-preview.yml
     # 404 until winui-preview.yml attached the native setup about an hour
     # later; the winget run it dispatched gave up on the setup after 30 min.
     grep -q 'make_latest: false' "$RELEASE"
-    ! grep -q 'gh workflow run winget-publish.yml' "$RELEASE"
+    ! grep -q 'gh workflow run windows-winget-publish.yml' "$RELEASE"
     grep -q 'actions: write' "$RELEASE"
     # winui-preview.yml makes it latest after the upload, for full production
     # releases, then dispatches winget (GitHub never triggers workflows from
@@ -58,7 +58,7 @@ EOF
     [ "${lines[0]}" = "curl https://github.com/o/r/releases/download/v9/TunaOS-Installer.exe" ]
     [[ "${lines[2]}" == "gh api -X PATCH repos/o/r/releases/42 -f make_latest=true" ]]
     [ "${lines[4]}" = "curl https://github.com/o/r/releases/latest/download/TunaOS-Installer.exe" ]
-    [ "${lines[5]}" = "gh workflow run winget-publish.yml --repo o/r -f tag=v9" ]
+    [ "${lines[5]}" = "gh workflow run windows-winget-publish.yml --repo o/r -f tag=v9" ]
     rm -rf "$work"
 }
 
@@ -83,7 +83,7 @@ EOF
 @test "release publishes native setup assets and no Wails fallback (#346)" {
     grep -q 'gui_frontend: native' "$RELEASE"
     ! grep -q 'wootc-legacy.exe' "$RELEASE"
-    grep -q 'gh workflow run winui-preview.yml' "$RELEASE"
+    grep -q 'gh workflow run windows-winui-preview.yml' "$RELEASE"
     grep -q '<Product>-Installer-Setup.exe' "$RELEASE"
     grep -q 'native-SHA256SUMS' "$RELEASE"
     grep -q -- '-Mode release' "$WINUI"
@@ -146,15 +146,15 @@ run_native_asset_naming() {  # <production true|false>
 }
 
 @test "Phase D removes the obsolete CDP GUI job and stages setup E2E" {
-    ! grep -q 'gui-cdp-windows' .github/workflows/ci.yml
+    ! grep -q 'gui-cdp-windows' ../.github/workflows/windows-ci.yml
     ! grep -q 'gui-cdp-windows' tests/ci-gate.sh
     grep -q 'SetupExe' tests/e2e/setup-wootc.ps1
     grep -q '/VERYSILENT' tests/e2e/setup-wootc.ps1
     grep -q 'wootc Native' tests/e2e/setup-wootc.ps1
     grep -q 'SetupAsset' tests/e2e/run-e2e.sh
-    grep -q 'WOOTC_E2E_SETUP_EXE' .github/workflows/e2e-hosted.yml
+    grep -q 'WOOTC_E2E_SETUP_EXE' ../.github/workflows/windows-e2e-hosted.yml
     grep -q 'wootc-Installer-Setup.exe' tests/e2e/setup-wootc.ps1
-    grep -q -- '-Mode release' .github/workflows/e2e-hosted.yml
+    grep -q -- '-Mode release' ../.github/workflows/windows-e2e-hosted.yml
 }
 
 # ── narrative release notes gate (#242) ─────────────────────────────────────
@@ -596,7 +596,7 @@ STUB
     # Pinned to an exact release tag, locked to its commit in actions.lock,
     # like every other action.
     grep -qE 'uses: azure/login@v[0-9]+\.[0-9]+\.[0-9]+$' "$RELEASE"
-    grep -qE "^    'azure/login@v[0-9]+\.[0-9]+\.[0-9]+':$" .github/workflows/actions.lock
+    grep -qE "^    'azure/login@v[0-9]+\.[0-9]+\.[0-9]+':$" ../.github/workflows/actions.lock
     grep -q 'client-id: ${{ vars.AZURE_CLIENT_ID }}' "$RELEASE"
     grep -q 'tenant-id: ${{ vars.AZURE_TENANT_ID }}' "$RELEASE"
     grep -q 'subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}' "$RELEASE"
@@ -623,7 +623,8 @@ STUB
 @test "release.yml passes actionlint and yamllint" {
     command -v actionlint >/dev/null || skip "actionlint not installed (the lint job in ci.yml runs it in CI)"
     command -v yamllint >/dev/null || skip "yamllint not installed (the lint job in ci.yml runs it in CI)"
-    SHELLCHECK_OPTS=--severity=warning run actionlint "$RELEASE"
+    # From the repository root, so actionlint finds the root .github/actionlint.yaml.
+    SHELLCHECK_OPTS=--severity=warning run bash -c 'cd .. && actionlint .github/workflows/windows-release.yml'
     [ "$status" -eq 0 ] || { echo "$output"; false; }
     run yamllint -d '{extends: relaxed, rules: {line-length: disable}}' "$RELEASE"
     [ "$status" -eq 0 ] || { echo "$output"; false; }

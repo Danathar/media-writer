@@ -14,7 +14,7 @@
 
 BRANDS=packaging/brands.sh
 RENDER=packaging/winget/render-brand.sh
-RELEASE=.github/workflows/release.yml
+RELEASE=../.github/workflows/windows-release.yml
 
 setup() {
     FIXTURE="$BATS_TEST_TMPDIR/branding"
@@ -96,7 +96,7 @@ json.dump(d, open(path, "w"), indent=2)
 }
 
 @test "the native release workflow selects brands through the gate, not a bare glob" {
-    local workflow=.github/workflows/winui-preview.yml
+    local workflow=../.github/workflows/windows-winui-preview.yml
     run bash -c "grep -A28 'Select brands and name the native release assets' $workflow"
     [ "$status" -eq 0 ]
     [[ "$output" == *"packaging/brands.sh list"* ]]
@@ -169,11 +169,11 @@ json.dump(d, open(path, "w"), indent=2)
     # winget-publish.yml is the only thing that submits, and it submits the
     # generic package only. A branded identifier reaching it would be a
     # submission into someone else's namespace on our own authority.
-    run bash -c "grep -c 'Bazzite.Installer\|Aurora.Installer\|Bluefin.Installer' .github/workflows/winget-publish.yml"
+    run bash -c "grep -c 'Bazzite.Installer\|Aurora.Installer\|Bluefin.Installer' ../.github/workflows/windows-winget-publish.yml"
     [ "$output" = "0" ]
-    grep -q 'TunaOS.wootc' .github/workflows/winget-publish.yml
+    grep -q 'TunaOS.wootc' ../.github/workflows/windows-winget-publish.yml
     # The brand templates are rendered on demand, never wired into a workflow.
-    run bash -c "grep -rl 'render-brand.sh' .github/workflows/ 2>/dev/null | wc -l"
+    run bash -c "grep -l 'render-brand.sh' ../.github/workflows/windows-*.yml 2>/dev/null | wc -l"
     [ "$output" = "0" ]
 }
 

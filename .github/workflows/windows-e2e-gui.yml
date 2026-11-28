@@ -1,0 +1,256 @@
+name: E2E GUI-driven (publish timelapse)
+
+# The GUI-driven three-phase run: Phase 1 is armed by the shipped native WinUI
+# shell in the default path (the one-release Wails compatibility build remains
+# an explicit option), then deploy → Phase 2 → Phase 3. On a GREEN run this
+# publishes the walkthrough timelapse to the README/Pages hero — so the
+# timelapse shown there is always a GUI-driven pass, never a headless or red
+# run.
+
+on:
+  workflow_dispatch:
+    inputs:
+      image:
+        description: 'bootc image to install'
+        type: string
+        default: 'ghcr.io/projectbluefin/bluefin:stable'
+      require_podman_major:
+        description: '#71 triage: only run if the runner drew this podman major (e.g. 5). Empty = any.'
+        type: string
+        default: ''
+      phase3:
+        description: 'Graduate to a native disk (Phase 3). Off = the run ends back in Windows, so the timelapse closes on the untouched-Windows demo — the right cut for showcase videos.'
+        type: boolean
+        default: true
+      flake_retry:
+        description: 'Internal: set by the auto-retry job on its single re-dispatch of a flake-classified failure. Leave empty when dispatching by hand.'
+        type: string
+        default: ''
+      uninstall_check:
+        description: 'After the run returns to Windows: run the documented uninstaller and verify every cleanup claim (adds a Windows reboot; not for showcase cuts).'
+        type: boolean
+        default: false
+      gui_frontend:
+        description: 'Which GUI drives Phase 1: native (the shipped WinUI shell, the only option).'
+        type: choice
+        options: [native]
+        default: native
+  schedule:
+    # Nightly, offset from the headless canary so they do not contend for
+    # the hosted runner pool.
+    - cron: '0 7 * * *'
+
+permissions:
+  contents: read
+  packages: read
+  actions: read                  # e2e-hosted's native jobs list this run's artifacts
+
+concurrency:
+  group: e2e-gui-publish
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: windows
+
+jobs:
+  run:
+    uses: $/.github/workflows/windows-e2e-hosted.yml
+    with:
+      image: ${{ inputs.image || 'ghcr.io/projectbluefin/bluefin:stable' }}
+      gui_install: true
+      # Scheduled nightlies always graduate; a dispatch may turn Phase 3 off
+      # for showcase cuts (the run then ends back in Windows on camera).
+      # Comparing a boolean input to '' is a coercion trap (false == '' is
+      # TRUE in GH expressions), so branch on the event instead.
+      phase3: ${{ github.event_name == 'schedule' && true || inputs.phase3 }}
+      use_base_image: true
+      require_podman_major: ${{ inputs.require_podman_major || '' }}
+      # Same coercion-trap guard as phase3: scheduled runs never uninstall.
+      uninstall_check: ${{ github.event_name != 'schedule' && inputs.uninstall_check || false }}
+      # Scheduled runs drive the shipped installer.
+      gui_frontend: ${{ inputs.gui_frontend || 'native' }}
+    # No secrets: block — e2e-hosted.yml only uses secrets.GITHUB_TOKEN, which
+    # every job gets automatically. `secrets: inherit` exposed every repo
+    # secret to this job for no reason; the other three callers of this
+    # reusable workflow (e2e-matrix.yml, e2e-nightly.yml, release.yml) already
+    # call it with no secrets: block at all. See #153.
+
+  # Phase 3 intentionally ends in Linux. This independent full-cycle lane
+  # proves the native shell's confirmation, assessed boot summary and actual
+  # Windows return without replacing the existing graduation journey.
+  native-proof:
+    if: ${{ (inputs.gui_frontend || 'native') == 'native' }}
+    uses: $/.github/workflows/windows-e2e-hosted.yml
+    with:
+      image: ${{ inputs.image || 'ghcr.io/projectbluefin/bluefin:stable' }}
+      case_name: native-proof
+      gui_install: true
+      gui_frontend: native
+      native_proof: true
+      phase3: false
+      use_base_image: true
+      require_podman_major: ${{ inputs.require_podman_major || '' }}
+
+  # ── flake auto-retry ──────────────────────────────────────────────────────
+  # A failure the harness ITSELF classified as infrastructure losing the
+  # evidence channel (flake-verdict.txt: qga-channel-lost, serial-feed-lost)
+  # gets exactly ONE automated re-dispatch of the same inputs. Everything
+  # about this is deliberately narrow:
+  #   - a retry is a fresh, full run that must go green on its own — no gate
+  #     is ever weakened and a red is never re-labeled;
+  #   - an UNCLASSIFIED failure is never retried: the day this landed, two
+  #     real bugs (#263's cert ordering, #264's boot-order leak) wore
+  #     flake-shaped symptoms until a human read the serial;
+  #   - the re-dispatch carries flake_retry=1 and this job skips when it is
+  #     already set, so one flake costs at most one extra run — a retry that
+  #     flakes again waits for a human (or the next nightly);
+  #   - the concurrency group holds the new run PENDING until this one ends,
+  #     and a single pending run is never cancelled by it.
+  flake-retry:
+    permissions:
+      actions: write     # re-dispatch this workflow once
+    needs: run
+    if: ${{ always() && needs.run.result == 'failure' && needs.run.outputs.flake_verdict != '' && (github.event_name == 'schedule' || inputs.flake_retry == '') }}
+    runs-on: ubuntu-latest
+    # No checkout here, so windows/ does not exist.
+    defaults:
+      run:
+        working-directory: ${{ github.workspace }}
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      IMAGE: ${{ inputs.image || 'ghcr.io/projectbluefin/bluefin:stable' }}
+      PHASE3: ${{ github.event_name == 'schedule' && 'true' || (inputs.phase3 && 'true' || 'false') }}
+      UNCHK: ${{ github.event_name != 'schedule' && inputs.uninstall_check && 'true' || 'false' }}
+      FRONTEND: ${{ inputs.gui_frontend || 'native' }}
+      VERDICT: ${{ needs.run.outputs.flake_verdict }}
+    steps:
+      - run: |
+          echo "Re-dispatching once: harness classified the failure as '$VERDICT'"
+          gh workflow run windows-e2e-gui.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" \
+            -f image="$IMAGE" -f phase3="$PHASE3" -f uninstall_check="$UNCHK" -f gui_frontend="$FRONTEND" -f flake_retry=1
+
+  publish:
+    permissions:
+      contents: write    # publish media and dispatch the Pages refresh
+    needs: [run, native-proof]
+    # Belt: only a passing run reaches here. Braces: the .passed gate below
+    # is the real proof, so a run that "succeeded" without the marker still
+    # cannot publish.
+    # The hero shows the installer users download today. Native is the
+    # primary release surface; Wails remains an explicit compatibility run.
+    if: ${{ needs.run.result == 'success' && needs.native-proof.result == 'success' && (inputs.gui_frontend || 'native') == 'native' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1 # zizmor: ignore[artipacked] a later step force-pushes the pages-assets branch with these credentials
+
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          # Must track e2e-hosted.yml's per-case upload name. This job passes no
+          # case_name, so the reusable workflow uploads "e2e-run-<run_id>";
+          # asking for the stale "e2e-nightly-" name failed a GREEN run's publish.
+          name: e2e-run-${{ github.run_id }}
+          path: /tmp/evidence
+
+      - name: Publish the GUI-driven timelapse (green runs only)
+        env:
+          WOOTC_TARGET_IMAGE: ${{ inputs.image || 'ghcr.io/projectbluefin/bluefin:stable' }}
+        run: |
+          set -euo pipefail
+          # run-e2e.sh writes .passed into the video dir ONLY on ALL TESTS
+          # PASSED. No marker → nothing to publish (fail-safe, not fail-loud).
+          vd=$(find /tmp/evidence -type f -name .passed -printf '%h\n' 2>/dev/null | head -1)
+          if [ -z "$vd" ] || [ ! -f "$vd/preview.webp" ]; then
+            # We only get here when the e2e job SUCCEEDED, i.e. run-e2e.sh printed
+            # ALL TESTS PASSED and therefore stamped .passed. A missing marker or
+            # preview is a broken evidence path, not a benign "nothing to do" —
+            # exiting 0 here would report green while the hero silently went stale.
+            echo "::error::e2e passed but no .passed + preview.webp found under /tmp/evidence — evidence path is broken." >&2
+            find /tmp/evidence -maxdepth 3 -type d >&2 || true
+            exit 1
+          fi
+          # One walkthrough PER DISTRIBUTION, plus "latest" for the README
+          # hero. Slug from the image that actually ran: bazzite:stable →
+          # bazzite, yellowfin:gnome → yellowfin-gnome (a stable/latest tag adds
+          # nothing; any other tag disambiguates).
+          image="$WOOTC_TARGET_IMAGE"
+          name=$(basename "${image%:*}")
+          tag="${image##*:}"
+          [ "$tag" = "$image" ] && tag=""
+          slug="$name"
+          case "$tag" in ''|stable|latest) ;; *) slug="$name-$tag" ;; esac
+          echo "Publishing GUI-driven timelapse from $vd (slug: $slug)"
+
+          # Carry every previously published cut forward: the assets branch
+          # is force-pushed as a fresh orphan each run, so without restoring
+          # its tree first, publishing bazzite would erase bluefin's video
+          # and vice versa. Only 'latest' and this run's slug are replaced.
+          if git fetch --depth 1 origin pages-assets 2>/dev/null; then
+            git checkout FETCH_HEAD -- pages/e2e 2>/dev/null || true
+            git reset -q HEAD -- pages/e2e 2>/dev/null || true
+          fi
+
+          for dest in pages/e2e/latest "pages/e2e/$slug"; do
+            mkdir -p "$dest"
+            cp "$vd/preview.webp" "$dest/preview.webp"
+            [ -f "$vd/e2e.webm" ] && cp "$vd/e2e.webm" "$dest/e2e.webm" || echo "(poster only; no e2e.webm)"
+            cp "$vd/.passed" "$dest/.passed" 2>/dev/null || true
+            # Ship the player with every cut: slug dirs exist only on the
+            # assets branch, so they cannot rely on a committed page.
+            cp pages/e2e/latest/index.html "$dest/index.html" 2>/dev/null || true
+          done
+
+          # Rebuild the gallery from whatever cuts now exist.
+          {
+            printf '%s\n' '<!doctype html>' '<html lang="en">' '<meta charset="utf-8">' \
+              '<meta name="viewport" content="width=device-width, initial-scale=1">' \
+              '<title>wootc — walkthrough gallery</title>' \
+              '<style>:root{color-scheme:dark}body{max-width:960px;margin:2rem auto;padding:0 1rem;background:#0d1117;color:#e6edf3;font:16px/1.6 system-ui,sans-serif}h1{font-size:1.5rem}a.card{display:inline-block;width:288px;margin:.5rem;text-decoration:none;color:#e6edf3}a.card img{width:100%;border-radius:8px;background:#000}a.card span{display:block;margin-top:.3rem;text-align:center;color:#7dd3fc}</style>' \
+              '<h1>wootc — end-to-end walkthroughs</h1>' \
+              '<p>Every video is a real, green acceptance run: Windows 11 → installer GUI → native Linux from <code>root.disk</code>. The selected stages determine whether it ends in Windows or graduated native Linux. Only passing runs are ever published.</p>'
+            for d in pages/e2e/*/; do
+              s=$(basename "$d")
+              [ -f "$d/preview.webp" ] || continue
+              printf '<a class="card" href="%s/"><img src="%s/preview.webp" alt="%s walkthrough"><span>%s</span></a>\n' "$s" "$s" "$s" "$s"
+            done
+            printf '%s\n' '</html>'
+          } > pages/e2e/index.html
+
+          if [ -z "$(git status --porcelain pages/e2e)" ]; then
+            echo "Timelapse unchanged — nothing to commit."
+            exit 0
+          fi
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          # wootc#87: never append binary media to main's history (each green
+          # run previously added ~4.4 MB -- e2e.webm + preview.webp -- that no
+          # future commit could reclaim: 26 MB across 7 runs before this fix).
+          # Publish the timelapse to a dedicated pages-assets branch instead;
+          # pages.yml fetches the latest media from there at deploy time. The
+          # branch is force-pushed as a fresh orphan root every run, so it
+          # never accumulates history either -- only the latest media exists
+          # on it at any time. README.md's hero now points at the live Pages
+          # URL (not a relative git path), so it keeps rendering with no
+          # commit to main required.
+          git checkout --orphan pages-assets
+          git rm -rf --cached :/ >/dev/null
+          # The whole gallery, not just latest: every brand's current cut plus
+          # the index ride the assets branch (still a single orphan commit —
+          # history never accumulates, wootc#87 holds). -f is LOAD-BEARING:
+          # .gitignore excludes pages/e2e/latest media to keep it off MAIN,
+          # and a plain `git add` silently honored that on the assets branch
+          # too — every publish shipped the gallery with a media-less
+          # latest/ (the README hero 404'd while the per-slug cuts worked).
+          git add -f pages/e2e
+          git commit -m "e2e visual: refresh walkthrough media, slug=$slug (${{ github.run_id }})"
+          git push -f origin HEAD:pages-assets
+
+          # Ask pages.yml to redeploy with the refreshed media -- it only
+          # triggers on push to main touching pages/** or workflow_dispatch
+          # otherwise, neither of which happens here anymore.
+          curl -sS -f -X POST \
+            -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/dispatches" \
+            -d '{"event_type":"e2e-visual-refresh"}'

@@ -227,7 +227,7 @@ SH
     # nightly runs. The publish step must fetch the prior branch, overlay
     # pages/e2e, and commit the whole gallery; pages.yml must deploy the
     # whole gallery, not just latest.
-    local wf=".github/workflows/e2e-gui.yml"
+    local wf="../.github/workflows/windows-e2e-gui.yml"
     grep -q 'git fetch --depth 1 origin pages-assets' "$wf"
     grep -q 'git checkout FETCH_HEAD -- pages/e2e' "$wf"
     # -f is load-bearing: .gitignore excludes latest/ media to keep it off
@@ -238,7 +238,7 @@ SH
     # Slug derivation exists and latest keeps being refreshed for the README.
     grep -q 'slug="\$name' "$wf" || grep -q 'slug=' "$wf"
     grep -q 'pages/e2e/latest "pages/e2e/\$slug"' "$wf"
-    grep -q 'git checkout FETCH_HEAD -- pages/e2e$' ".github/workflows/pages.yml"
+    grep -q 'git checkout FETCH_HEAD -- pages/e2e$' "../.github/workflows/windows-pages.yml"
     # The green-only gate still stands in front of all of it.
     grep -q 'name .passed' tests/e2e/publish-visual.sh
     grep -q '\.passed' "$wf"
@@ -271,5 +271,5 @@ SH
     [ "$status" -ne 0 ]
     # Runtime mirror redirection is rejected by executable Go tests. The
     # harness supplies a signature matching its compiled fixture key.
-    grep -q -- '--manifest-public-key' "$REPO_ROOT/.github/workflows/e2e-hosted.yml"
+    grep -q -- '--manifest-public-key' "$REPO_ROOT/../.github/workflows/windows-e2e-hosted.yml"
 }
