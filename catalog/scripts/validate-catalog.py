@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Validate catalog/catalog.json: schema shape plus the cross-field safety rules.
+
+This is the conformance gate both apps run. It generalises bootsahi's
+scripts/validate-catalog.sh (verified => clean harness pass, signer trusted) and
+wootc's `status: green` gate (green => evidence), so neither app can offer an
+image the other platform's rules would refuse.
+
+Usage: validate-catalog.py [catalog.json]   (default: catalog/catalog.json)
+Exit 0 = valid, 1 = invalid, 2 = unreadable input.
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+from jsonschema import Draft202012Validator
+
+ROOT = Path(__file__).resolve().parent.parent
+SCHEMA = ROOT / "schema" / "catalog.schema.json"
+DEFAULT_CATALOG = ROOT / "catalog" / "catalog.json"
+
+PASS_RATE = re.compile(r"^(\d+)/(\d+)$")
+
+
+def schema_errors(doc: dict, schema: dict) -> list[str]:
+    validator = Draft202012Validator(schema)
+    return [
+        f"schema: {'/'.join(str(p) for p in e.absolute_path) or '<root>'}: {e.message}"
+        for e in sorted(validator.iter_errors(doc), key=lambda e: list(e.absolute_path))
+    ]
+
+
+def rule_errors(doc: dict) -> list[str]:
+    errors: list[str] = []
+    signers = {(s["identity"], s["issuer"]) for s in doc["trustedSigners"]}
+    seen_ids: set[str] = set()
+    seen_refs: dict[tuple[str, str], str] = {}
+
+    for entry in doc["entries"]:
+        eid = entry["id"]
+        if eid in seen_ids:
+            errors.append(f"{eid}: duplicate id")
+        seen_ids.add(eid)
+
+        for platform, offer in entry["platforms"].items():
+            where = f"{eid}/{platform}"
+            ref = offer["imageRef"]
+
+            # One ref must not map to two entries on the same platform: the app
+            # would show two rows that install the same thing with different gates.
+            prior = seen_refs.setdefault((platform, ref), eid)
+            if prior != eid:
+                errors.append(f"{where}: imageRef {ref} already offered by {prior}")
+
+            if ref.endswith(":latest"):
+                errors.append(f"{where}: imageRef must not use :latest")
+
+            evidence = offer.get("evidence")
+            rate = evidence.get("passRate") if evidence else None
+            if rate is not None:
+                m = PASS_RATE.match(rate)
+                passed, total = (int(m[1]), int(m[2])) if m else (0, 0)
+                if total == 0 or passed != total:
+                    errors.append(f"{where}: evidence passRate {rate!r} is not a clean pass")
+
+            if platform == "macos-arm64":
+                signer = (offer["cosign"]["identity"], offer["cosign"]["issuer"])
+                if signer not in signers:
+                    errors.append(
+                        f"{where}: cosign signer {signer[0]!r} is not in trustedSigners; "
+                        "the bootstrap agent would refuse it at first boot, after repartitioning"
+                    )
+    return errors
+
+
+def validate(doc: dict, schema: dict) -> list[str]:
+    errors = schema_errors(doc, schema)
+    if errors:
+        # Rule checks index into fields the schema guarantees; skip on shape errors.
+        return errors
+    return rule_errors(doc)
+
+
+def main(argv: list[str]) -> int:
+    path = Path(argv[1]) if len(argv) > 1 else DEFAULT_CATALOG
+    try:
+        doc = json.loads(path.read_text())
+        schema = json.loads(SCHEMA.read_text())
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+    errors = validate(doc, schema)
+    for e in errors:
+        print(f"FAIL: {e}")
+    if errors:
+        return 1
+    print(f"ok: {path} ({len(doc['entries'])} entries)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
