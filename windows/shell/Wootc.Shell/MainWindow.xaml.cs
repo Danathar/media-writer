@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Wootc.Shell.Engine;
 using Wootc.Shell.Core;
+using Wootc.Shell.Core.MediaWriter;
 using Wootc.Shell.Native;
 
 namespace Wootc.Shell;
@@ -44,6 +45,8 @@ public sealed partial class MainWindow : Window, IE2EDriveView
     private bool driveTicking, driveConnectRequested, driveConfigurationRequested;
     // Refreshes the plan check's elapsed time once a second while it runs.
     private DispatcherQueueTimer? checkTimer;
+    // The "Write a USB installer" mode; its helper runs only once the mode is shown.
+    private readonly MediaWriterFlow writer;
 
     public MainWindow()
     {
@@ -66,6 +69,16 @@ public sealed partial class MainWindow : Window, IE2EDriveView
         ProductName.Text = brand.ProductName;
         DistributionName.Text = brand.Name;
         ApplyBrand(brand, BrandTheme.From(brand));
+        writer = CreateWriter();
+        MigrateModeChoice.Content = MediaWriterText.MigrateMode(brand.Name);
+        WriteModeChoice.Content = MediaWriterText.WriteMode;
+        // A tunaos-media-writer:// link (the setup registers the scheme and
+        // passes the link as the only argument) or --target opens the writer.
+        var launch = LaunchLink.FromArguments(Environment.GetCommandLineArgs().Skip(1).ToArray());
+        ModeChoice.SelectedIndex = launch is null ? 0 : 1;
+        ModeChoice.SelectionChanged += (_, _) => ShowMode();
+        if (launch is not null) writer.OpenLink(launch);
+        ShowMode();
 #if NATIVE_GALLERY
         // Screen gallery build: recorded engine answers, no engine process.
         connector = Wootc.Shell.Gallery.GalleryConnector.FromEnvironment(AppContext.BaseDirectory);
@@ -81,8 +94,26 @@ public sealed partial class MainWindow : Window, IE2EDriveView
 #endif
         // Closing the window disconnects both sessions; the engine treats that
         // as a cancellation request for any running install.
-        Closed += async (_, _) => { closing=true; driveTimer?.Stop(); checkTimer?.Stop(); InvalidateConfigurationRead(); if (installGate is not null) await installGate.DisposeAsync(); if (maintenanceGate is not null) await maintenanceGate.DisposeAsync(); if (vmGate is not null) await vmGate.DisposeAsync(); await controller.DisposeAsync(); };
+        Closed += async (_, _) => { closing=true; writer.Cancel(); driveTimer?.Stop(); checkTimer?.Stop(); InvalidateConfigurationRead(); if (installGate is not null) await installGate.DisposeAsync(); if (maintenanceGate is not null) await maintenanceGate.DisposeAsync(); if (vmGate is not null) await vmGate.DisposeAsync(); await controller.DisposeAsync(); };
     }
+
+    // The helper and its write-medium engine sit beside the shell; staged
+    // images and the helper's event files go to the user's cache.
+    private static MediaWriterFlow CreateWriter()
+    {
+        string cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TunaOS Media Writer");
+        var helper = new MediaHelperClient(Path.Combine(AppContext.BaseDirectory, MediaHelperClient.HelperFileName), new SystemHelperProcessLauncher(), Path.Combine(cache, "runs"));
+        return new MediaWriterFlow(helper, cache, MediaWriterFlow.HostPlatform());
+    }
+
+    private void ShowMode()
+    {
+        bool write = ModeChoice.SelectedIndex == 1;
+        MigratePanel.Visibility = write ? Visibility.Collapsed : Visibility.Visible;
+        WriterView.Visibility = write ? Visibility.Visible : Visibility.Collapsed;
+        if (write) WriterView.Start(writer);
+    }
+
     // Local, validated brand assets render before any elevation request and
     // stay visible after a refusal. High contrast keeps the system palette.
     private void ApplyBrand(Branding brand, BrandTheme theme)

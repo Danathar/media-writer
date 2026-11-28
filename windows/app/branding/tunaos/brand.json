@@ -1,6 +1,6 @@
 {
   "name": "TunaOS",
-  "productName": "TunaOS Installer",
+  "productName": "TunaOS Media Writer",
   "exeName": "TunaOS-Installer",
   "tagline": "Your friendly Linux desktop — your Windows files come along.",
   "logoEmoji": "🐟",
@@ -11,5 +11,5 @@
   "hideCustomImage": true,
   "preloadImage": true,
   "publisher": "TunaOS",
-  "fileDescription": "TunaOS Installer"
+  "fileDescription": "TunaOS Media Writer"
 }

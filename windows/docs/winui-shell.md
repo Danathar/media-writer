@@ -170,6 +170,43 @@ The Linux GTK tools own first-login import, target verification, and sign-in gui
 The Windows shell does not infer successful migration from a completed Linux install.
 Expose details progressively; keep the default journey short for a casual user.
 
+## Write a USB installer
+
+The first screen offers two modes: "Move this PC to <distribution>" (the
+migration flow above, selected at start) and "Write a USB installer". Every
+brand has both; the TunaOS build is named "TunaOS Media Writer".
+
+The writer never writes anything itself. It runs `tunaos-media-helper.exe`
+from beside `Wootc.Shell.exe` as [`helper/PROTOCOL.md`](../../helper/PROTOCOL.md) specifies, always
+with `--events PATH --cancel-file PATH` in
+`%LOCALAPPDATA%\TunaOS Media Writer\runs`:
+
+1. `catalog`, then `drives --exclude <cache>` (unelevated).
+2. The person picks an image and a USB stick and confirms the erase.
+3. `medium --cell REF --out <cache>\staged.img` for a linked cell (the
+   manifest must equal the link's `digest`), otherwise
+   `build --target ID --out <cache>\staged.iso` (unelevated).
+4. `write --iso <staged> --device ID`, elevated with ShellExecute `runas`.
+
+A run succeeds only with a `done` event and exit code 0; `write` must also
+report `"verified":true`. Exit 130 is a cancellation; an `error` event's
+message is shown as the failure. Cancel creates the cancel file.
+
+`tunaos-media-writer://build?target=…[&cell=…&digest=…]` and `--target ID`
+select the writer mode and its image under the protocol's refusal rules.
+The production setup (`shell/packaging/setup.iss`) registers the scheme under
+`HKLM\Software\Classes\tunaos-media-writer` and removes it on uninstall while
+it still names that package's shell. The setup refuses to compile unless the
+package directory holds `tunaos-media-helper.exe` and the image engine it runs
+from beside itself, `tunaos-media-engine.exe` (ISO builds). The cell fetcher
+`tunaos-media-write-medium.exe` has no pinned build source until
+tuna-os/tacklebox#512 merges. The package ships it only when it is present.
+Without it, a cell link fails with the helper's own error.
+
+Testable logic lives in `Wootc.Shell.Core/MediaWriter`, with tests in
+`Wootc.Shell.Tests` (`MediaHelperClientTests`, `MediaWriterFlowTests`,
+`LaunchLinkTests`); the screens are `Wootc.Shell/MediaWriter/MediaWriterView`.
+
 ## Native distro identity
 
 The same brand config must reach the shell, engine, setup package, and Apps entry.

@@ -70,6 +70,20 @@ The 2 GiB helper reached its readiness marker in 396 seconds and powered off.
 These nested-server timings do not measure performance on older PCs.
 A helper result does not prove Phase 1.
 
+## Installer-medium payload spike — blocked, 2026-11-28
+
+The plan is to write the CI-qualified installer medium (tunaOS ADR 0018) into
+`root.disk` with `tunaos-media-helper medium`, instead of the deployer's
+`bootc install`. The spike has no code yet, because it has no input:
+
+- tunaOS publishes no installer OCI image yet. `image-installer.yml` keeps the
+  publish step off until the owner confirms the media types.
+- The pass check is a `run-e2e.sh` run on the KVM rig. That run must boot the
+  live session of the medium from `root.disk` under Secure Boot.
+
+Start the spike when one installer image for `bonito:gnome` is on ghcr.io.
+Until then, the deployer and fisherman stay the only payload.
+
 ## Historical native-cycle evidence (KVM E2E rig: Windows 11 + TPM 2.0 + Secure Boot)
 
 These runs armed native installation from Windows. Earlier reports called that
@@ -236,7 +250,7 @@ root-caused for v0.2.0-alpha. `marlin`/`flounder` fail in
 `bootc install` with *"bootupd is required for ostree-based installs"*: they are
 ostree images that ship no `bootupd`.
 
-On 2026-11-20 `dakota` went back to `experimental` in `app/data/catalog-policy.json`.
+On 2026-11-20 `dakota` went back to `experimental` in the catalog (now the `windows-x86_64` block in `../catalog/catalog.json`).
 The `dakota:stable` re-run 44702635033 deployed and booted Phase 2.
 Then user data, the first-boot record and the return to Windows all failed ([#752](https://github.com/tuna-os/wootc/issues/752)).
 It returns to green when a run passes.
