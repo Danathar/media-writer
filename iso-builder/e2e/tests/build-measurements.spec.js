@@ -1131,7 +1131,8 @@ test.describe("diagnostic wiring boundaries", () => {
     const validator = await fs.readFile(path.join(root, "scripts/validate-qualification-evidence.py"), "utf8");
     const validationGlobs = [...validator.matchAll(/glob\.glob\(f"([^"]+)"\)/g)]
       .map(match => match[1].replaceAll("{slug}", "synthetic"));
-    const uploadGlobs = [...workflow.matchAll(/^\s+path: (e2e\/test-results\/qual-evidence-.+\.json)\s*$/gm)]
+    // The workflow runs at the monorepo root, so its artifact paths carry iso-builder/.
+    const uploadGlobs = [...workflow.matchAll(/^\s+path: iso-builder\/(e2e\/test-results\/qual-evidence-.+\.json)\s*$/gm)]
       .map(match => match[1].replaceAll("${{ matrix.edition.slug }}", "synthetic").replace(/^e2e\//, ""));
     expect(validationGlobs.length).toBeGreaterThan(0);
     expect(uploadGlobs.length).toBeGreaterThan(0);
@@ -1141,7 +1142,7 @@ test.describe("diagnostic wiring boundaries", () => {
     }
     const diagnosticsUpload = workflow.match(/- name: upload diagnostics\n([\s\S]*?)if-no-files-found:/);
     expect(diagnosticsUpload).not.toBeNull();
-    expect(diagnosticsUpload[1]).toMatch(/^\s+e2e\/test-results\/\s*$/m);
+    expect(diagnosticsUpload[1]).toMatch(/^\s+iso-builder\/e2e\/test-results\/\s*$/m);
   });
 
   test("full-build wiring observes before navigation and measures both files before cleanup", async () => {
