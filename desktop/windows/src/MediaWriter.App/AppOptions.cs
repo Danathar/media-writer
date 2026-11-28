@@ -4,7 +4,7 @@ using TunaOS.MediaWriter.Core.Helper;
 namespace TunaOS.MediaWriter.App;
 
 /// <summary>
-/// Command line. A normal launch has none. Links from iso.tunaos.org (desktop/PROTOCOL.md):
+/// Command line. A normal launch has none. Links from iso.tunaos.org (helper/PROTOCOL.md):
 /// <list type="bullet">
 /// <item><c>--target ID</c>: open on that catalog target (step 2, waiting for the user).</item>
 /// <item><c>tunaos-media-writer://build?target=ID</c>: the same; the MSI's URL protocol passes the link as the argument.</item>

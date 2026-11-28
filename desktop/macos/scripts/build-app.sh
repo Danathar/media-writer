@@ -47,7 +47,7 @@ plutil -lint "$app/Contents/Info.plist"
 iconset="$out/AppIcon.iconset"
 rm -rf "$iconset"
 mkdir -p "$iconset"
-mark="$here/../../app/public/mark-192.png"
+mark="$here/Resources/mark-192.png"
 for size in 16 32 128 256 512; do
   sips -z "$size" "$size" "$mark" --out "$iconset/icon_${size}x${size}.png" >/dev/null
   double=$((size * 2))

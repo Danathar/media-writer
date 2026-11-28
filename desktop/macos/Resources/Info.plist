@@ -31,7 +31,7 @@
 	<false/>
 	<key>NSHumanReadableCopyright</key>
 	<string>TunaOS contributors. Apache-2.0.</string>
-	<!-- tunaos-media-writer://build?target=ID links from iso.tunaos.org (desktop/PROTOCOL.md). -->
+	<!-- tunaos-media-writer://build?target=ID links from iso.tunaos.org (helper/PROTOCOL.md). -->
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

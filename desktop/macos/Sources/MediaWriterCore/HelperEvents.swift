@@ -1,6 +1,6 @@
 import Foundation
 
-/// Protocol version this app speaks (desktop/PROTOCOL.md). `version` must
+/// Protocol version this app speaks (helper/PROTOCOL.md). `version` must
 /// report the same number or the app refuses to continue.
 public let supportedHelperProtocol = 1
 

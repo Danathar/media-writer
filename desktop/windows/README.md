@@ -1,7 +1,7 @@
 # TunaOS Media Writer — Windows
 
 WinUI 3 (Windows App SDK 2.x, .NET 10, C#) app that walks a non-technical user
-through the four steps of the shared flow (`../PROTOCOL.md`, contract in the PR):
+through the four steps of the shared flow (`../../helper/PROTOCOL.md`, contract in the PR):
 **Choose** a desktop + base → **Destination** (a USB stick, or "Save ISO file only…")
 → **Progress** → **Done**. It drives the bundled Go helper
 `tunaos-media-helper.exe` (plus its sibling engine `tunaos-media-engine.exe`) over
@@ -44,19 +44,19 @@ Release asset: `TunaOS-Media-Writer-Windows-x64.msi` (Windows 10 1809+ / 11, x64
 
 ## Build
 
-Needs Windows, the .NET 10 SDK and Go (version from `../helper/go.mod`).
+Needs Windows, the .NET 10 SDK and Go (version from `../../helper/go.mod`).
 
 ```powershell
 cd desktop/windows
 dotnet test tests/MediaWriter.Core.Tests            # also runs on Linux/macOS (pwsh needed for the process tests)
 
-# helper + engine (see ../helper)
+# helper + engine (see ../../helper)
 mkdir build/helper
-pushd ../helper
+pushd ../../helper
 $env:CGO_ENABLED='0'; $env:GOOS='windows'; $env:GOARCH='amd64'
-go build -trimpath -o ../windows/build/helper/tunaos-media-helper.exe ./cmd/tunaos-media-helper
+go build -trimpath -o ../desktop/windows/build/helper/tunaos-media-helper.exe ./cmd/tunaos-media-helper
 Remove-Item env:GOOS, env:GOARCH
-go run ./cmd/build-engine -goos windows -goarch amd64 -o ../windows/build/helper/tunaos-media-engine.exe
+go run ./cmd/build-engine -goos windows -goarch amd64 -o ../desktop/windows/build/helper/tunaos-media-engine.exe
 popd
 
 dotnet publish src/MediaWriter.App -c Release -r win-x64 -p:Platform=x64 -p:HelperDir=$pwd/build/helper -o build/app
@@ -66,7 +66,7 @@ dotnet build installer/MediaWriter.Installer.wixproj -c Release -p:AppDir=$pwd/b
 ## Links from iso.tunaos.org
 
 `tunaos-media-writer://build?target=ID` and `--target ID` open the app on that catalog
-target and wait on the USB-stick step ([`../PROTOCOL.md`](../PROTOCOL.md#opening-the-app-on-a-target)).
+target and wait on the USB-stick step ([`../../helper/PROTOCOL.md`](../../helper/PROTOCOL.md#opening-the-app-on-a-target)).
 The MSI registers the URL protocol (`HKCR\tunaos-media-writer`, command
 `"…\TunaOSMediaWriter.exe" "%1"`); the link arrives as the only argument. The app has no
 single-instance mode, so each link opens its own window. Parsing: `MediaWriter.Core/LaunchLink.cs`;
@@ -86,7 +86,7 @@ These exist for CI and development.
   `launch` (used against the installed MSI) only loads the catalog and lists drives;
   `link` is started with a `tunaos-media-writer://` argument (`run-ui-smoke.ps1` adds it).
 
-CI: `.github/workflows/media-writer-windows.yml` on `windows-latest` runs the tests,
+CI: `.github/workflows/desktop-media-writer-windows.yml` on `windows-latest` runs the tests,
 builds helper + engine + app + MSI, runs the `write`, `save`, `link` and `error` smoke
 scenarios against the publish folder, installs the MSI (`msiexec /i … /qn`), checks the
 shortcut and the URL protocol command, runs `launch` (real helper), `write` and `link`
@@ -99,11 +99,11 @@ release workflow (input `version`, optional secrets below).
 Authenticode only when the repository secrets `WINDOWS_CERT_PFX` (base64 .pfx) and
 `WINDOWS_CERT_PASSWORD` exist: app, helper, engine and MSI are signed with an RFC 3161
 timestamp. Without them the job summary says **unsigned**, and SmartScreen warns on first
-run ("More info" → "Run anyway") — see `native/package/README.md` for why no certificate
+run ("More info" → "Run anyway") — see [iso-builder `native/package/README.md`](https://github.com/tuna-os/iso-builder/blob/main/native/package/README.md) for why no certificate
 exists yet.
 
 Every run (including `workflow_call` from the release) uploads the artifact
 `signing-windows-x64` holding `signing-windows-x64.json`: `{"windows-x64":"authenticode"}`
 only when `Get-AuthenticodeSignature` reports the built MSI as `Valid`, otherwise
-`{"windows-x64":"unsigned"}` (`../PROTOCOL.md`, "Release assets"). With the secrets present,
+`{"windows-x64":"unsigned"}` (`../../helper/PROTOCOL.md`, "Release assets"). With the secrets present,
 a signature that does not verify fails the job instead.

@@ -1,5 +1,5 @@
 # Fake tunaos-media-helper for the unit tests and the UI smoke (`--fake-helper`).
-# Speaks desktop/PROTOCOL.md v1 with canned data and never opens a disk: `write`
+# Speaks helper/PROTOCOL.md v1 with canned data and never opens a disk: `write`
 # only sleeps and reports progress. Runs under Windows PowerShell 5.1 and pwsh 7.
 #
 # Environment knobs (not inherited through a real UAC prompt, so the UI smoke only

@@ -39,7 +39,7 @@
 
   <!--
     The Go helper (tunaos-media-helper.exe) and the engine it runs as a sibling
-    (tunaos-media-engine.exe) are built by CI from desktop/helper and dropped next to
+    (tunaos-media-engine.exe) are built by CI from helper/ and dropped next to
     the app: pass -p:HelperDir=<dir containing both .exe files>.
   -->
   <ItemGroup Condition="'$(HelperDir)' != ''">

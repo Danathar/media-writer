@@ -42,7 +42,7 @@
     </ComponentGroup>
 
     <!--
-      tunaos-media-writer://build?target=ID links from iso.tunaos.org (desktop/PROTOCOL.md).
+      tunaos-media-writer://build?target=ID links from iso.tunaos.org (helper/PROTOCOL.md).
       Per-machine, so HKCR here is HKLM\Software\Classes; removed on uninstall.
     -->
     <Component Id="UrlProtocol" Directory="INSTALLFOLDER" Guid="6352f3b6-33e9-4a50-a691-cbec3735a12a">

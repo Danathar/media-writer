@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds tunaos-media-helper and its sibling engine (tacklebox cmd/purebuild,
-# at the module version pinned by desktop/helper/go.mod, built by the helper's
+# at the module version pinned by helper/go.mod, built by the helper's
 # cmd/build-engine) for darwin arm64 and amd64 and lipo's each into a
 # universal binary.
 #
@@ -11,7 +11,7 @@ here="$(cd "$(dirname "$0")/.." && pwd)"
 out="${1:-$here/build/helper}"
 mkdir -p "$out"
 out="$(cd "$out" && pwd)"
-helper_src="$here/../helper"
+helper_src="$here/../../helper"
 scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
 

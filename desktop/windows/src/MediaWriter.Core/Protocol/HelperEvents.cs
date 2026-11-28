@@ -1,6 +1,6 @@
 namespace TunaOS.MediaWriter.Core.Protocol;
 
-/// <summary>One parsed line of the helper's JSON Lines output (desktop/PROTOCOL.md).</summary>
+/// <summary>One parsed line of the helper's JSON Lines output (helper/PROTOCOL.md).</summary>
 public abstract record HelperEvent;
 
 /// <summary><c>{"event":"progress",...}</c>. <see cref="Total"/> is 0 when the helper cannot know it.</summary>

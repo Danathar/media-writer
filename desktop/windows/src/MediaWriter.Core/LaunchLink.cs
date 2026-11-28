@@ -20,7 +20,7 @@ public sealed class LaunchLinkException(LinkFailure failure, string value)
 }
 
 /// <summary>
-/// Links from iso.tunaos.org that open the app on a catalog target (desktop/PROTOCOL.md,
+/// Links from iso.tunaos.org that open the app on a catalog target (helper/PROTOCOL.md,
 /// "Opening the app on a target"):
 /// <c>TunaOSMediaWriter.exe --target yellowfin:gnome:linux/amd64</c> and
 /// <c>tunaos-media-writer://build?target=yellowfin%3Agnome%3Alinux%2Famd64</c>, which the

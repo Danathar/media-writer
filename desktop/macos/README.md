@@ -3,7 +3,7 @@
 SwiftUI app (macOS 13+, universal arm64 + x86_64, bundle id
 `org.tunaos.MediaWriter`) that walks a user through **Choose → USB stick →
 Create → Done**. All building and writing is done by the bundled
-`tunaos-media-helper` (see [`../PROTOCOL.md`](../PROTOCOL.md)); the app only
+`tunaos-media-helper` (see [`../../helper/PROTOCOL.md`](../../helper/PROTOCOL.md)); the app only
 spawns it and reads its JSON Lines events.
 
 ## Layout
@@ -16,6 +16,7 @@ spawns it and reads its JSON Lines events.
 | `Tests/MediaWriterCoreTests/` | XCTest: parser, helper client, state machine, end-to-end flow against the fake helper |
 | `Fixtures/fake-helper.sh` | Protocol-1 stand-in used by tests and the UI smoke; never touches a disk |
 | `Resources/Info.plist` | Bundle metadata (version filled in by `build-app.sh`); registers the `tunaos-media-writer://` URL scheme |
+| `Resources/mark-192.png` | The website's fish mark (from iso-builder `app/public`); `build-app.sh` makes the app icon from it |
 | `scripts/` | `build-helper.sh` (helper + engine, both arches, `lipo`), `build-app.sh` (bundle, icon, signing), `make-dmg.sh`, `ui-smoke.sh` |
 
 ## Build
@@ -37,7 +38,7 @@ The helper runs tacklebox's `cmd/purebuild` as a sibling binary
 Links from iso.tunaos.org: `tunaos-media-writer://build?target=ID` (through
 `onOpenURL`, also while the app runs) and `--target ID` open the app on that
 catalog target and wait on the USB-stick step; see
-[`../PROTOCOL.md`](../PROTOCOL.md#opening-the-app-on-a-target). Parsing lives
+[`../../helper/PROTOCOL.md`](../../helper/PROTOCOL.md#opening-the-app-on-a-target). Parsing lives
 in `MediaWriterCore/LaunchLink.swift`, the selection in `FlowState`
 (`.openTarget`).
 
@@ -68,7 +69,7 @@ string; a dismissed password prompt (`-128`) returns the user to the USB step.
 needs a Developer ID–signed app with a matching designated requirement
 (launchd refuses to bless an ad-hoc signed daemon), a launchd plist, an XPC
 protocol, and an approval step in System Settings — none of which can work
-while the project ships unsigned builds (`native/package/README.md`). Revisit
+while the project ships unsigned builds ([iso-builder `native/package/README.md`](https://github.com/tuna-os/iso-builder/blob/main/native/package/README.md)). Revisit
 once Developer ID signing exists.
 
 **Drive hotplug by polling.** `helper drives` runs every 2 s while the USB
@@ -89,7 +90,7 @@ file only…* builds straight to the chosen path.
 
 ## Signing
 
-`media-writer-macos.yml` signs with a Developer ID and notarizes only when
+`desktop-media-writer-macos.yml` signs with a Developer ID and notarizes only when
 the repository secrets `MACOS_CERT_P12` (base64 .p12), `MACOS_CERT_PASSWORD`
 (+ optional `MACOS_SIGN_IDENTITY`) and `AC_API_KEY` (base64 .p8),
 `AC_API_KEY_ID`, `AC_API_ISSUER_ID` exist. Otherwise everything is ad-hoc
@@ -100,4 +101,4 @@ Every run (including `workflow_call`) also uploads the artifact
 `signing-macos` with `signing-macos.json`: `{"macos":"developer-id-notarized"}`
 only when the notarize step (Developer ID signature, notarization, staple,
 validation) actually succeeded, otherwise `{"macos":"adhoc"}`.
-`media-writer-release.yml` turns it into the release's `signing.json`.
+`release.yml` turns it into the release's `signing.json`.

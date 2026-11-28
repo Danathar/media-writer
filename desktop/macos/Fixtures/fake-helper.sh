@@ -1,5 +1,5 @@
 #!/bin/sh
-# Fake tunaos-media-helper speaking protocol 1 (desktop/PROTOCOL.md), for the
+# Fake tunaos-media-helper speaking protocol 1 (helper/PROTOCOL.md), for the
 # macOS app's unit tests and the CI UI smoke (`--fake-helper`). It never
 # touches a disk: `build` writes a few bytes to --out, `write` only reports
 # progress.
