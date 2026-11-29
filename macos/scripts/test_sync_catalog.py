@@ -38,6 +38,11 @@ class SyncCatalog(unittest.TestCase):
         self.assertNotIn("ghcr.io/projectbluefin/bluefin:stable", refs)
         self.assertNotIn("ghcr.io/tuna-os/bonito:gnome", refs)
 
+    def test_entries_carry_the_shared_id(self):
+        # Managed preferences (AllowedImages, DefaultImage) name images by this ID.
+        catalog, _ = sc.project(self.doc)
+        self.assertEqual([e["id"] for e in catalog["entries"]], ["bonito-gnome", "grouper-gnome"])
+
     def test_macos_description_overrides_the_entry_description(self):
         catalog, _ = sc.project(self.doc)
         bonito = next(e for e in catalog["entries"] if e["variant"] == "bonito")

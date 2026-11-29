@@ -5,7 +5,7 @@ import SwiftUI
 @main
 struct BootsahiApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @StateObject private var flow = InstallFlowViewModel()
+    @StateObject private var flow: InstallFlowViewModel
     @StateObject private var app: AppModeModel
     @StateObject private var writer: FlowController
     private let options: LaunchOptions
@@ -13,8 +13,12 @@ struct BootsahiApp: App {
     init() {
         let options = LaunchOptions.parse(CommandLine.arguments)
         self.options = options
+        // The organization's managed preferences (configuration profile).
+        let policy = ManagedPolicy.read()
+        _flow = StateObject(wrappedValue: InstallFlowViewModel(policy: policy))
         // Drive mode (E2EDrive) scripts the Mac install, so it starts there.
-        _app = StateObject(wrappedValue: AppModeModel(screen: E2EDrive.isEnabled ? .install : .welcome))
+        _app = StateObject(wrappedValue: AppModeModel(screen: E2EDrive.isEnabled ? .install : .welcome,
+                                                      policy: policy))
         _writer = StateObject(wrappedValue: options.makeWriter())
     }
 
@@ -65,6 +69,7 @@ struct AppRootView: View {
             case .chooser: ModeChooserView()
             case .install: ContentView()
             case .write: WriteRootView()
+            case .turnedOff: TurnedOffView()
             }
         }
         .animation(.easeInOut(duration: 0.18), value: app.screen)

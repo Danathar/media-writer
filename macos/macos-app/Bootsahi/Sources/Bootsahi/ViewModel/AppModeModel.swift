@@ -14,15 +14,50 @@ final class AppModeModel: ObservableObject {
         case chooser
         case install
         case write
+        /// The organization's policy turns off both modes.
+        case turnedOff
+    }
+
+    /// Whether a mode on the chooser can be picked.
+    enum Choice: Equatable {
+        case available
+        /// The organization's policy turns the mode off.
+        case turnedOff
+        /// The hardware gate refuses this Mac (install only).
+        case unsupportedHardware
     }
 
     @Published private(set) var screen: Screen
     /// A link the app refused before it reached the writer. Shown as an
     /// alert on any screen; the writer shows its own refusals.
     @Published var linkRefusal: String?
+    /// The organization's managed preferences, read once at launch.
+    let policy: ManagedPolicy
 
-    init(screen: Screen = .welcome) {
-        self.screen = screen
+    /// A start screen the policy turns off falls back to the chooser; with
+    /// both modes off, the app shows only the turned-off screen.
+    init(screen: Screen = .welcome, policy: ManagedPolicy = ManagedPolicy()) {
+        self.policy = policy
+        switch screen {
+        case _ where policy.turnsOffApp:
+            self.screen = .turnedOff
+        case .install where policy.disableMigrate, .write where policy.disableWriteMedia:
+            self.screen = .chooser
+        default:
+            self.screen = screen
+        }
+    }
+
+    /// The install choice. The policy wins over the hardware gate, so a Mac
+    /// both refuse shows the organization's text.
+    func installChoice(hardware: HardwareGate.Status) -> Choice {
+        if policy.disableMigrate { return .turnedOff }
+        if case .supported = hardware { return .available }
+        return .unsupportedHardware
+    }
+
+    var writeChoice: Choice {
+        policy.disableWriteMedia ? .turnedOff : .available
     }
 
     func continueFromWelcome() {
@@ -40,16 +75,18 @@ final class AppModeModel: ObservableObject {
     /// acknowledged. Returns whether the install flow is now showing.
     @discardableResult
     func chooseInstall(gate: HardwareGate.Status, acknowledged: Bool) -> Bool {
-        guard screen == .chooser, HardwareGate.canContinue(gate, acknowledged: acknowledged) else {
+        guard screen == .chooser, installChoice(hardware: gate) == .available,
+              HardwareGate.canContinue(gate, acknowledged: acknowledged) else {
             return false
         }
         screen = .install
         return true
     }
 
-    /// The writer needs no gate: it runs on any Mac this app runs on.
+    /// The writer needs no hardware gate: it runs on any Mac this app runs
+    /// on. Only the organization's policy can turn it off.
     func chooseWrite() {
-        guard screen == .chooser else { return }
+        guard screen == .chooser, writeChoice == .available else { return }
         screen = .write
     }
 
@@ -77,6 +114,7 @@ final class AppModeModel: ObservableObject {
     /// A malformed link changes nothing, and neither does any link while the
     /// Mac install is busy.
     func open(link url: URL, writer: FlowController, installStep: InstallFlowViewModel.Step) {
+        if refusedByPolicy() { return }
         guard let link = try? LaunchLink.parse(url) else {
             linkRefusal = Strings.linkInvalid
             return
@@ -86,11 +124,20 @@ final class AppModeModel: ObservableObject {
 
     /// The `--target ID` launch argument, handled exactly like a link.
     func open(targetArgument value: String, writer: FlowController, installStep: InstallFlowViewModel.Step) {
+        if refusedByPolicy() { return }
         guard let id = try? LaunchLink.targetID(value) else {
             linkRefusal = Strings.linkInvalid
             return
         }
         route(LaunchLink.Link(target: id), writer: writer, installStep: installStep)
+    }
+
+    /// Links open the writer, so DisableWriteMedia refuses every link, even
+    /// a malformed one, with the organization's text.
+    private func refusedByPolicy() -> Bool {
+        guard policy.disableWriteMedia else { return false }
+        linkRefusal = ManagedPolicy.turnedOffText
+        return true
     }
 
     private func route(_ link: LaunchLink.Link, writer: FlowController, installStep: InstallFlowViewModel.Step) {

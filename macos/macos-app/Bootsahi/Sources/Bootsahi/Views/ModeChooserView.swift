@@ -6,7 +6,8 @@ import SwiftUI
 /// The install choice carries the hardware gate that used to sit on the
 /// welcome screen, unchanged: an unlisted model gets the gate's refusal text
 /// and cannot choose it; a listed model must acknowledge its caution first.
-/// The writer is always available.
+/// The organization's policy (ManagedPolicy) can turn off either choice; its
+/// text then replaces the gate's.
 struct ModeChooserView: View {
     @EnvironmentObject var app: AppModeModel
     @EnvironmentObject var flow: InstallFlowViewModel
@@ -27,15 +28,14 @@ struct ModeChooserView: View {
         self.hardware = hardware
     }
 
-    private var installListed: Bool {
-        if case .supported = hardware { return true }
-        return false
-    }
+    private var installChoice: AppModeModel.Choice { app.installChoice(hardware: hardware) }
 
     private var canContinue: Bool {
         switch choice {
-        case .install?: return HardwareGate.canContinue(hardware, acknowledged: cautionAcknowledged)
-        case .write?: return true
+        case .install?:
+            return installChoice == .available
+                && HardwareGate.canContinue(hardware, acknowledged: cautionAcknowledged)
+        case .write?: return app.writeChoice == .available
         case nil: return false
         }
     }
@@ -56,9 +56,13 @@ struct ModeChooserView: View {
                     selected: choice == .install,
                     action: { choice = .install }
                 )
-                .disabled(!installListed)
+                .disabled(installChoice != .available)
 
-                hardwareNotice
+                if installChoice == .turnedOff {
+                    TurnedOffNotice()
+                } else {
+                    hardwareNotice
+                }
 
                 ModeCard(
                     symbol: "externaldrive",
@@ -68,6 +72,15 @@ struct ModeChooserView: View {
                     selected: choice == .write,
                     action: { choice = .write }
                 )
+                .disabled(app.writeChoice != .available)
+
+                if app.writeChoice == .turnedOff {
+                    TurnedOffNotice()
+                }
+
+                if app.policy.isManaged {
+                    ManagedNote()
+                }
             }
             .frame(maxWidth: 560, alignment: .leading)
         } actions: {
@@ -125,6 +138,22 @@ struct ModeChooserView: View {
         case nil:
             break
         }
+    }
+}
+
+/// The organization's text under a mode its policy turns off.
+private struct TurnedOffNotice: View {
+    var body: some View {
+        Label {
+            Text(ManagedPolicy.turnedOffText)
+        } icon: {
+            Image(systemName: "lock.fill")
+                .foregroundStyle(.secondary)
+        }
+        .font(.callout)
+        .foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
     }
 }
 

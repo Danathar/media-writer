@@ -88,6 +88,8 @@ def project(core: dict) -> tuple[dict, dict]:
             })
 
         entries.append({
+            # The shared ID: managed preferences (AllowedImages, DefaultImage) name images by it.
+            "id": src["id"],
             "variant": variant, "desktop": desktop, "stream": stream, "imgref": imgref,
             "cosignIdentity": signer[0], "cosignIssuer": signer[1],
             "description": mac.get("description", src["description"]),

@@ -113,6 +113,10 @@ password prompt); `--catalog-base-url URL` is passed to `helper catalog`.
 - `Models/AppResources.swift` — finds `catalog.json` and
   `supported-models.json` in `Contents/Resources` in the .app, and in
   SwiftPM's resource bundle only under `swift run`/`swift test`.
+- `Models/ManagedPolicy.swift` — the organization's policy from managed
+  preferences (forced keys only): it turns off either mode, limits and
+  preselects install images, and refuses links when the writer is off.
+  Administrators: [`docs/managed-preferences.md`](../../docs/managed-preferences.md).
 - `Sources/MediaWriterCore/` — the writer without UI, a separate library
   target: helper event models and the JSON Lines parser
   (`HelperEvents.swift`, `JSONLines.swift`), helper launching incl. the

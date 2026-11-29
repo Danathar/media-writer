@@ -4,11 +4,15 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 default:
     @just --list
 
-check: lint catalog selftest backend-contract agent
+check: lint catalog profile selftest backend-contract agent
 
 catalog:
     ./scripts/validate-catalog.sh
     python3 scripts/test_sync_catalog.py
+
+# Sample managed-preferences profile (docs/managed-preferences.md).
+profile:
+    python3 scripts/test_make_mobileconfig.py
 
 lint:
     shellcheck -S warning scripts/*.sh components/*/*.sh
