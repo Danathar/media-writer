@@ -47,6 +47,10 @@ public sealed partial class MainWindow : Window, IE2EDriveView
     private DispatcherQueueTimer? checkTimer;
     // The "Write a USB installer" mode; its helper runs only once the mode is shown.
     private readonly MediaWriterFlow writer;
+    // Machine policy, read once at start. The shell only presents it; the
+    // engine reads and enforces the same policy on its own.
+    private readonly OrganizationPolicy policy;
+    private readonly ModeDecision modes;
 
     public MainWindow()
     {
@@ -60,7 +64,8 @@ public sealed partial class MainWindow : Window, IE2EDriveView
         }
         // Local branding is available before any elevation or engine connection.
         string path = Path.Combine(AppContext.BaseDirectory, "Branding", "brand.json");
-        brand = JsonSerializer.Deserialize<Branding>(File.ReadAllText(path))
+        string brandJson = File.ReadAllText(path);
+        brand = JsonSerializer.Deserialize<Branding>(brandJson)
             ?? throw new InvalidDataException("Preview branding is missing");
         if (string.IsNullOrWhiteSpace(brand.ProductName) || string.IsNullOrWhiteSpace(brand.Name))
             throw new InvalidDataException("Preview branding has no product or distribution identity");
@@ -70,14 +75,15 @@ public sealed partial class MainWindow : Window, IE2EDriveView
         DistributionName.Text = brand.Name;
         ApplyBrand(brand, BrandTheme.From(brand));
         writer = CreateWriter();
-        MigrateModeChoice.Content = MediaWriterText.MigrateMode(brand.Name);
-        WriteModeChoice.Content = MediaWriterText.WriteMode;
+        policy = RegistryPolicySource.ReadMachinePolicy(OrganizationPolicy.PolicyKey(brandJson));
         // A tunaos-media-writer:// link (the setup registers the scheme and
-        // passes the link as the only argument) or --target opens the writer.
-        var launch = LaunchLink.FromArguments(Environment.GetCommandLineArgs().Skip(1).ToArray());
-        ModeChoice.SelectedIndex = launch is null ? 0 : 1;
+        // passes the link as the only argument) or --target opens the writer,
+        // unless policy turns that mode off.
+        modes = ModeDecision.Decide(policy, LaunchLink.FromArguments(Environment.GetCommandLineArgs().Skip(1).ToArray()));
+        ShowPolicy();
+        ModeChoice.SelectedIndex = modes.Initial == ShellMode.Write ? 1 : 0;
         ModeChoice.SelectionChanged += (_, _) => ShowMode();
-        if (launch is not null) writer.OpenLink(launch);
+        if (modes.Launch is { } launch) writer.OpenLink(launch);
         ShowMode();
 #if NATIVE_GALLERY
         // Screen gallery build: recorded engine answers, no engine process.
@@ -108,10 +114,38 @@ public sealed partial class MainWindow : Window, IE2EDriveView
 
     private void ShowMode()
     {
-        bool write = ModeChoice.SelectedIndex == 1;
-        MigratePanel.Visibility = write ? Visibility.Collapsed : Visibility.Visible;
+        bool turnedOff = modes.Initial == ShellMode.TurnedOff;
+        bool write = !turnedOff && ModeChoice.SelectedIndex == 1;
+        MigratePanel.Visibility = turnedOff || write ? Visibility.Collapsed : Visibility.Visible;
         WriterView.Visibility = write ? Visibility.Visible : Visibility.Collapsed;
         if (write) WriterView.Start(writer);
+    }
+
+    // A mode that policy turns off stays on screen, disabled, with the reason.
+    // With both off, the window says the organization turned off the app.
+    private void ShowPolicy()
+    {
+        ShowModeChoice(MigrateModeChoice, MediaWriterText.MigrateMode(brand.Name), modes.MigrateAvailable);
+        ShowModeChoice(WriteModeChoice, MediaWriterText.WriteMode, modes.WriteAvailable);
+        PolicyNotice.Text = PolicyText.Managed;
+        PolicyNotice.Visibility = policy.IsManaged ? Visibility.Visible : Visibility.Collapsed;
+        PolicyLinkRefusal.Text = modes.LinkRefusal;
+        PolicyLinkRefusal.Visibility = modes.LinkRefusal.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        bool turnedOff = modes.Initial == ShellMode.TurnedOff;
+        PolicyTurnedOff.Text = turnedOff ? PolicyText.AppTurnedOff(brand.ProductName) : "";
+        PolicyTurnedOff.Visibility = turnedOff ? Visibility.Visible : Visibility.Collapsed;
+        ModeChoice.Visibility = turnedOff ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private static void ShowModeChoice(RadioButton choice, string label, bool available)
+    {
+        choice.IsEnabled = available;
+        if (available) { choice.Content = label; return; }
+        var content = new StackPanel { Spacing = 2 };
+        content.Children.Add(new TextBlock { Text = label });
+        content.Children.Add(new TextBlock { Text = PolicyText.TurnedOff, TextWrapping = TextWrapping.Wrap });
+        choice.Content = content;
+        AutomationProperties.SetName(choice, $"{label}. {PolicyText.TurnedOff}");
     }
 
     // Local, validated brand assets render before any elevation request and
@@ -170,7 +204,7 @@ public sealed partial class MainWindow : Window, IE2EDriveView
             BrandRoot.Background = Brush(background);
             BrandCard.Background = Brush(theme.Card!.Value);
             var text = Brush(theme.Text!.Value);
-            foreach (var block in new[] { ProductName, DistributionName, PreviewHeading, PreviewIntro, PreviewStatus, ConnectionStatus, StartupRouteText, StartupObservations, InstallRecoveryText })
+            foreach (var block in new[] { ProductName, DistributionName, PolicyNotice, PolicyTurnedOff, PolicyLinkRefusal, PreviewHeading, PreviewIntro, PreviewStatus, ConnectionStatus, StartupRouteText, StartupObservations, InstallRecoveryText })
                 block.Foreground = text;
         }
         if (theme.Accent is { } accent)
@@ -240,11 +274,19 @@ public sealed partial class MainWindow : Window, IE2EDriveView
             configurationBrandId = snapshot.BrandId;
             configurationSteps = snapshot.Steps.ToArray();
             observed.ApplyCatalogue(ConfigurationProjection.ToCatalogue(snapshot));
+            observed.ApplyOrganizationPolicy(policy);
             updatingConfiguration = true;
             configuration = observed;
             ImageChoice.ItemsSource = observed.Images;
+            // The engine's snapshot offers only the images policy allows; a
+            // DefaultImage it offers starts selected.
+            ImageChoice.SelectedItem = observed.SelectedImage;
             StorageChoice.ItemsSource = snapshot.Storage;
             LinuxDiskSize.Value = observed.DiskSizeGb;
+            // A size the organization fixed replaces the size control.
+            LinuxDiskSize.Visibility = observed.FixedDiskSizeGb is null ? Visibility.Visible : Visibility.Collapsed;
+            FixedDiskSizeText.Text = observed.FixedDiskSizeGb is int fixedGb ? PolicyText.FixedDiskSize(fixedGb) : "";
+            FixedDiskSizeText.Visibility = observed.FixedDiskSizeGb is null ? Visibility.Collapsed : Visibility.Visible;
             LinuxEncryption.SelectedItem = LinuxEncryption.Items.OfType<Microsoft.UI.Xaml.Controls.ComboBoxItem>().Single(item => (string)item.Tag == observed.Encryption);
             LinuxWindowsLook.IsChecked = observed.WindowsLook;
             RenderApps(observed);
