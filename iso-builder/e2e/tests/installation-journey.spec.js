@@ -6,14 +6,12 @@ test.beforeEach(async({page})=>{
  await page.route('**/tbox.wasm',r=>r.abort());
  await page.route('https://**/*',r=>r.abort());
 });
-test('maintained starting point is honest and browsing preserves a single catalog',async({page})=>{
+test('the picker opens on the questions with no recommendation and browsing preserves a single catalog',async({page})=>{
  await page.goto('/?customize=1');
  await expect(page.locator('#experience')).toHaveValue('tunaos');
- await expect(page.locator('#guided-start')).toBeVisible();
- await expect(page.locator('#guided-picker')).toContainText('Browser build verified');
- await expect(page.locator('.guided-question')).toHaveCount(0);
- await page.getByRole('button',{name:'Help me choose / browse all setups'}).click();
- await expect(page.locator('#guided-question')).toBeFocused();
+ await expect(page.locator('#guided-start')).toHaveCount(0);
+ await expect(page.locator('#guided-picker')).not.toContainText(/recommend|starting point/i);
+ await expect(page.locator('.guided-question')).toHaveCount(1);
  await page.getByRole('radio',{name:/KDE/}).check();
  await page.locator('.guided-paths button').nth(1).click();
  await expect(page.locator('.guided-chips')).toContainText('KDE');
@@ -27,7 +25,6 @@ test('review is reversible and does not start an engine',async({page})=>{
  await page.locator('#build').click();
  await expect(page.getByRole('dialog')).toBeVisible();
  await expect(page.locator('#review-back')).toBeFocused();
- await expect(page.locator('#review-apps')).toContainText('not applied');
  await expect(page.locator('#review-target')).toContainText(before);
  await page.keyboard.press('Escape');
  await expect(page.getByRole('dialog')).toBeHidden();
