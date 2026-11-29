@@ -7,7 +7,7 @@ keeps its own license files; this table is the index.
 |---|---|---|
 | `windows/` | GPL-2.0 (installer components derived from WubiUEFI) and MIT (deployer initramfs, GRUB configuration) | `windows/LICENSE-GPL-2.0`, `windows/LICENSE-MIT` |
 | `macos/` | GPL-3.0 | `macos/LICENSE` |
-| `desktop/`, `helper/`, `linux/` | Apache-2.0 | `desktop/LICENSE` |
+| `helper/`, `linux/` | Apache-2.0 | `helper/LICENSE`, `linux/LICENSE` |
 | `catalog/` | Apache-2.0 | `catalog/LICENSE` |
 | `iso-builder/` | Apache-2.0 | `iso-builder/LICENSE` |
 | `bootc-migrate/` | MIT OR Apache-2.0 | `bootc-migrate/LICENSE-MIT`, `bootc-migrate/LICENSE-APACHE` |

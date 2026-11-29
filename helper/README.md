@@ -13,10 +13,7 @@ the same tacklebox engine iso.tunaos.org uses (`build`).
 | [`cmd/build-engine`](cmd/build-engine) | Builds the pinned tacklebox engine beside it |
 
 The GUIs are [`../linux/`](../linux/) (GTK4/libadwaita, Flatpak),
-[`../macos/`](../macos/) and [`../windows/`](../windows/). The former
-iso-builder macOS and Windows apps in [`../desktop/`](../desktop/) remain the
-released ones until the macOS and Windows runners build the other two (see
-the root README).
+[`../macos/`](../macos/) and [`../windows/`](../windows/).
 
 ## The two binaries every app ships
 

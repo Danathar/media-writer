@@ -5,7 +5,7 @@ name: media-writer-release
 # exactly the stable asset names the website links
 # (releases/latest/download/<name>), writes SHA256SUMS and creates the GitHub
 # Release. Signing happens inside each platform workflow when its secrets
-# exist (secrets: inherit); unsigned artifacts say so in their job summary.
+# exist (passed explicitly below); unsigned artifacts say so in their job summary.
 #
 # workflow_dispatch with dry_run=true (the default) runs everything except
 # the release: the assets and SHA256SUMS are uploaded as one artifact.
@@ -79,11 +79,20 @@ jobs:
       AC_API_KEY_ID: ${{ secrets.AC_API_KEY_ID }}
       AC_API_ISSUER_ID: ${{ secrets.AC_API_ISSUER_ID }}
 
+  # The MSI of the tunaos brand of windows/ (the WinUI shell and its engine).
   windows:
     needs: version
-    uses: $/.github/workflows/desktop-media-writer-windows.yml
+    # The called workflow also holds publish-preview, which asks for these
+    # scopes. GitHub refuses to start a call whose nested jobs ask for more
+    # than the caller grants, even a job the call skips. The package job
+    # itself runs with contents: read.
+    permissions:
+      contents: write
+      actions: write
+    uses: $/.github/workflows/windows-winui-preview.yml
     with:
       version: ${{ needs.version.outputs.version }}
+      brand: tunaos
     secrets:
       WINDOWS_CERT_PFX: ${{ secrets.WINDOWS_CERT_PFX }}
       WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
