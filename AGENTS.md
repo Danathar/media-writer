@@ -12,9 +12,9 @@ wins over this file for that tree.
 
 ## Keep docs and the website up to date
 
-A change to what an app does, to a screen, to a step, to a supported system or to
-an availability is not done until the docs say so. Update them in the same PR. Or open
-a linked PR at once and name it in the first PR.
+Some changes need a docs update. Examples are what an app does, a screen, a step,
+a supported system and an availability. Update the docs in the same PR. Or open a
+linked PR at once and name it in the first PR.
 
 | Fact | Where |
 |---|---|
