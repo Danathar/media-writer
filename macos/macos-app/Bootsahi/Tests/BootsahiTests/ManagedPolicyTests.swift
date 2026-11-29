@@ -127,7 +127,7 @@ final class ManagedPolicyTests: XCTestCase {
 
     func testEveryBundledCatalogEntryHasAnId() throws {
         let url = repoRoot.appendingPathComponent("macos-app/Bootsahi/Sources/Bootsahi/Resources/catalog.json")
-        let catalog = try JSONDecoder().decode(Catalog.self, from: Data(contentsOf: url))
+        let catalog = try JSONDecoder().decode(Bootsahi.Catalog.self, from: Data(contentsOf: url))
         XCTAssertFalse(catalog.entries.isEmpty)
         for e in catalog.entries {
             XCTAssertNotNil(e.catalogId, "\(e.imgref) has no id; AllowedImages and DefaultImage name images by it")
@@ -138,7 +138,7 @@ final class ManagedPolicyTests: XCTestCase {
 
     func testTheInstallFlowOffersOnlyAllowedEntries() {
         let flow = InstallFlowViewModel.fixture(
-            step: .catalog, catalog: Catalog(generatedAt: "t", entries: [bonito, grouper]),
+            step: .catalog, catalog: Bootsahi.Catalog(generatedAt: "t", entries: [bonito, grouper]),
             policy: ManagedPolicy(allowedImages: ["grouper-gnome"]))
         XCTAssertEqual(flow.offeredEntries, [grouper])
         flow.apply(.selectCatalogEntry(imgref: bonito.imgref))
@@ -156,7 +156,7 @@ final class ManagedPolicyTests: XCTestCase {
 
     func testLoadingTheCatalogPreselectsTheDefaultImage() throws {
         let url = try Fixture.temporaryDirectory().appendingPathComponent("catalog.json")
-        try JSONEncoder().encode(Catalog(generatedAt: "t", entries: [bonito, grouper])).write(to: url)
+        try JSONEncoder().encode(Bootsahi.Catalog(generatedAt: "t", entries: [bonito, grouper])).write(to: url)
         let flow = InstallFlowViewModel(policy: ManagedPolicy(defaultImage: "grouper-gnome"))
         flow.loadCatalog(from: url)
         XCTAssertEqual(flow.selectedEntry, grouper)
