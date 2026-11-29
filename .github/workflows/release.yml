@@ -67,9 +67,10 @@ jobs:
 
   macos:
     needs: version
-    uses: $/.github/workflows/desktop-media-writer-macos.yml
+    uses: $/.github/workflows/macos-bootsahi-app-build.yml
     with:
       version: ${{ needs.version.outputs.version }}
+      package_only: true
     secrets:
       MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
       MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}

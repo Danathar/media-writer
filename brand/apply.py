@@ -62,8 +62,7 @@ SURFACE: list[tuple[tuple[str, ...], frozenset[str]]] = [
     (("windows/app/catalog_sync.py", "windows/app/catalog_sync_test.py"), frozenset({"repository"})),
     (("catalog/schema/catalog.schema.json",), frozenset({"productName"})),
     ((".github/workflows/release.yml", ".github/workflows/linux.yml", ".github/workflows/helper.yml",
-      ".github/workflows/desktop-media-writer-macos.yml", ".github/workflows/desktop-media-writer-windows.yml",
-      ".github/workflows/macos-bootsahi-app-build.yml"), ALL),
+      ".github/workflows/desktop-media-writer-windows.yml", ".github/workflows/macos-bootsahi-app-build.yml"), ALL),
     # Only the link scheme here: the TunaOS-Installer names are wootc's brand.
     ((".github/workflows/windows-winui-preview.yml",), frozenset({"urlScheme"})),
     (("README.md",), ALL),
