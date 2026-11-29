@@ -4,7 +4,7 @@
   "rootBinding": "",
   "rootScope": "none",
   "catalogueSource": "embedded",
-  "catalogueMetadataSha256": "0bc0607f4ce2fb085985a3cabf4264fbbedfc0bd3d0451d5a21244a8c80f496a",
+  "catalogueMetadataSha256": "9c55c0223354781e47b684b3f37aa77a427f7d66bf00f76a03976fc21af22310",
   "policySource": "default",
   "policy": {
     "channel": "alpha",
@@ -26,6 +26,7 @@
     "installVerb": "Install",
     "productName": "wootc",
     "exeName": "wootc",
+    "policyKey": "wootc",
     "publisher": "TunaOS",
     "copyright": "",
     "fileDescription": "wootc",
@@ -64,17 +65,17 @@
     },
     {
       "image": {
-        "id": "dakota",
-        "name": "Dakota",
-        "emoji": "🐬",
-        "base": "Universal Blue (Fedora, composefs)",
+        "id": "yellowfin-gnome",
+        "name": "Yellowfin",
+        "emoji": "🐠",
+        "base": "AlmaLinux Kitten 10",
         "desktop": "gnome",
         "desktopName": "GNOME",
-        "imageRef": "ghcr.io/projectbluefin/dakota:stable",
-        "description": "Bluefin's next-generation composefs desktop. Newly proven end-to-end.",
-        "bootloader": "systemd-boot",
-        "composeFs": true,
-        "family": "fedora",
+        "imageRef": "ghcr.io/tuna-os/yellowfin:gnome",
+        "description": "Modern GNOME desktop on Enterprise Linux. Stable and reliable.",
+        "bootloader": "grub2",
+        "composeFs": false,
+        "family": "el10",
         "status": "green"
       },
       "admitted": true,
@@ -84,14 +85,14 @@
     },
     {
       "image": {
-        "id": "yellowfin-gnome",
+        "id": "yellowfin-kde",
         "name": "Yellowfin",
         "emoji": "🐠",
         "base": "AlmaLinux Kitten 10",
-        "desktop": "gnome",
-        "desktopName": "GNOME",
-        "imageRef": "ghcr.io/tuna-os/yellowfin:gnome",
-        "description": "Modern GNOME desktop on Enterprise Linux. Stable and reliable.",
+        "desktop": "kde",
+        "desktopName": "KDE Plasma",
+        "imageRef": "ghcr.io/tuna-os/yellowfin:kde",
+        "description": "KDE Plasma desktop on Enterprise Linux.",
         "bootloader": "grub2",
         "composeFs": false,
         "family": "el10",
@@ -115,6 +116,106 @@
         "bootloader": "grub2",
         "composeFs": false,
         "family": "fedora",
+        "status": "green"
+      },
+      "admitted": true,
+      "admissionBlockedReason": "",
+      "requiresMokEnrollment": false,
+      "contentVerified": false
+    },
+    {
+      "image": {
+        "id": "bonito-kde",
+        "name": "Bonito",
+        "emoji": "🎣",
+        "base": "Fedora 44",
+        "desktop": "kde",
+        "desktopName": "KDE Plasma",
+        "imageRef": "ghcr.io/tuna-os/bonito:kde",
+        "description": "KDE Plasma on Fedora. Rolling updates, familiar interface.",
+        "bootloader": "grub2",
+        "composeFs": false,
+        "family": "fedora",
+        "status": "green"
+      },
+      "admitted": true,
+      "admissionBlockedReason": "",
+      "requiresMokEnrollment": false,
+      "contentVerified": false
+    },
+    {
+      "image": {
+        "id": "yellowfin-xfce",
+        "name": "Yellowfin",
+        "emoji": "🐠",
+        "base": "AlmaLinux Kitten 10",
+        "desktop": "xfce",
+        "desktopName": "XFCE",
+        "imageRef": "ghcr.io/tuna-os/yellowfin:xfce",
+        "description": "Lightweight, classic XFCE desktop on Enterprise Linux. Great on older PCs.",
+        "bootloader": "grub2",
+        "composeFs": false,
+        "family": "el10",
+        "status": "green"
+      },
+      "admitted": true,
+      "admissionBlockedReason": "",
+      "requiresMokEnrollment": false,
+      "contentVerified": false
+    },
+    {
+      "image": {
+        "id": "bonito-niri",
+        "name": "Bonito",
+        "emoji": "🎣",
+        "base": "Fedora 44",
+        "desktop": "niri",
+        "desktopName": "Niri",
+        "imageRef": "ghcr.io/tuna-os/bonito:niri",
+        "description": "Modern scrollable-tiling Wayland compositor on Fedora. For keyboard-driven workflows.",
+        "bootloader": "grub2",
+        "composeFs": false,
+        "family": "fedora",
+        "status": "green"
+      },
+      "admitted": true,
+      "admissionBlockedReason": "",
+      "requiresMokEnrollment": false,
+      "contentVerified": false
+    },
+    {
+      "image": {
+        "id": "skipjack-gnome",
+        "name": "Skipjack",
+        "emoji": "🍣",
+        "base": "CentOS Stream 10",
+        "desktop": "gnome",
+        "desktopName": "GNOME",
+        "imageRef": "ghcr.io/tuna-os/skipjack:gnome",
+        "description": "GNOME on CentOS Stream 10, the upstream of the next RHEL.",
+        "bootloader": "grub2",
+        "composeFs": false,
+        "family": "el10",
+        "status": "green"
+      },
+      "admitted": true,
+      "admissionBlockedReason": "",
+      "requiresMokEnrollment": false,
+      "contentVerified": false
+    },
+    {
+      "image": {
+        "id": "albacore-gnome",
+        "name": "Albacore",
+        "emoji": "🐟",
+        "base": "AlmaLinux 10",
+        "desktop": "gnome",
+        "desktopName": "GNOME",
+        "imageRef": "ghcr.io/tuna-os/albacore:gnome",
+        "description": "GNOME on AlmaLinux 10. Enterprise Linux with long-term stability.",
+        "bootloader": "grub2",
+        "composeFs": false,
+        "family": "el10",
         "status": "green"
       },
       "admitted": true,
@@ -162,6 +263,46 @@
       "admitted": true,
       "admissionBlockedReason": "",
       "requiresMokEnrollment": true,
+      "contentVerified": false
+    },
+    {
+      "image": {
+        "id": "grouper-gnome",
+        "name": "Grouper",
+        "emoji": "🐠",
+        "base": "Ubuntu 26.04 LTS",
+        "desktop": "gnome",
+        "desktopName": "GNOME",
+        "imageRef": "ghcr.io/tuna-os/grouper:gnome",
+        "description": "GNOME on Ubuntu 26.04 LTS with composefs.",
+        "bootloader": "systemd-boot",
+        "composeFs": true,
+        "family": "debian",
+        "status": "green"
+      },
+      "admitted": true,
+      "admissionBlockedReason": "",
+      "requiresMokEnrollment": false,
+      "contentVerified": false
+    },
+    {
+      "image": {
+        "id": "flounder-gnome-sid",
+        "name": "Flounder (sid)",
+        "emoji": "🐡",
+        "base": "Debian sid",
+        "desktop": "gnome",
+        "desktopName": "GNOME",
+        "imageRef": "ghcr.io/tuna-os/flounder:gnome-sid",
+        "description": "GNOME on Debian unstable (sid) with composefs.",
+        "bootloader": "systemd-boot",
+        "composeFs": true,
+        "family": "debian",
+        "status": "green"
+      },
+      "admitted": true,
+      "admissionBlockedReason": "",
+      "requiresMokEnrollment": false,
       "contentVerified": false
     }
   ],
@@ -295,5 +436,23 @@
     }
   ],
   "originalUserCaptured": false,
-  "installAuthorized": false
+  "installAuthorized": false,
+  "managedPolicy": {
+    "source": "HKLM\\SOFTWARE\\Policies\\wootc",
+    "present": false,
+    "disableMigrate": false,
+    "disableWriteMedia": false,
+    "allowedImages": [],
+    "defaultImage": "",
+    "diskSizeGB": 0,
+    "managedInstall": {
+      "enabled": false,
+      "image": "",
+      "username": "",
+      "hostname": "",
+      "passwordFile": "",
+      "rebootPolicy": "defer"
+    },
+    "invalid": []
+  }
 }

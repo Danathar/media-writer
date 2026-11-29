@@ -354,7 +354,7 @@ type Branding struct {
 	ProductName string `json:"productName"`
 	// ExeName names the release asset ("Bazzite-Installer" → .exe). Consumed
 	// by the release workflow, carried here so one file defines a brand.
-	ExeName         string `json:"exeName"`
+	ExeName string `json:"exeName"`
 	// PolicyKey names this brand's Group Policy key below
 	// HKLM\SOFTWARE\Policies (docs/group-policy.md). Only the compiled brand
 	// sets it: a runtime brand.json overlay cannot move where policy is read.

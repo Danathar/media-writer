@@ -46,11 +46,6 @@ workflows:
         - 'actions/checkout@v7.0.1'
     '.github/workflows/catalog.yml':
         - 'actions/checkout@v7.0.1'
-    '.github/workflows/desktop-media-writer-windows.yml':
-        - 'actions/checkout@v7.0.1'
-        - 'actions/setup-dotnet@v6.1.0'
-        - 'actions/setup-go@v7.1.0'
-        - 'actions/upload-artifact@v7.0.2'
     '.github/workflows/drop-bot-review-requests.yml': []
     '.github/workflows/helper.yml':
         - 'actions/checkout@v7.0.1'
