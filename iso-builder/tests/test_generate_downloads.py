@@ -18,11 +18,37 @@ def test_no_prebuilt_iso_is_ever_linked(tmp_path, monkeypatch):
     assert doc["schemaVersion"] == 1 and doc["prebuilt"] == {}
 
 
-def release(tag, assets, draft=False, prerelease=False):
+def release(tag, assets, draft=False, prerelease=False, repo="media-writer"):
     return {"tag_name": tag, "draft": draft, "prerelease": prerelease, "assets": [
         {"name": name, "size": 1, "state": "uploaded",
-         "browser_download_url": f"https://github.com/tuna-os/media-writer/releases/download/{tag}/{name}"}
+         "browser_download_url": f"https://github.com/tuna-os/{repo}/releases/download/{tag}/{name}"}
         for name in assets]}
+
+
+def run_main(tmp_path, monkeypatch, lists):
+    out = tmp_path / "downloads.json"
+    monkeypatch.setattr(gen, "fetch_json", lambda url, token=None: lists[url])
+    monkeypatch.setattr(gen.sys, "argv", ["generate-downloads.py", "--out", str(out)])
+    assert gen.main() == 0
+    return gen.json.loads(out.read_text())
+
+
+def test_legacy_iso_builder_release_is_used_until_the_monorepo_publishes(tmp_path, monkeypatch):
+    (new_url, _), (old_url, _) = gen.RELEASE_SOURCES
+    old = [release("media-writer-v0.2.0", ["TunaOS-Media-Writer-macOS.dmg"], repo="iso-builder")]
+    doc = run_main(tmp_path, monkeypatch, {new_url: [], old_url: old})
+    assert doc["mediaWriter"]["version"] == "0.2.0" and doc["sources"]["mediaWriter"] == old_url
+    assert doc["mediaWriter"]["assets"]["macos"]["url"].startswith("https://github.com/tuna-os/iso-builder/")
+    new = [release("media-writer-v0.3.0", ["TunaOS-Media-Writer-macOS.dmg"])]
+    doc = run_main(tmp_path, monkeypatch, {new_url: new, old_url: old})
+    assert doc["mediaWriter"]["version"] == "0.3.0" and doc["sources"]["mediaWriter"] == new_url
+
+
+def test_an_asset_must_be_hosted_by_the_release_list_it_came_from():
+    (_, new_host), (_, old_host) = gen.RELEASE_SOURCES
+    old = [release("media-writer-v0.2.0", ["TunaOS-Media-Writer-macOS.dmg"], repo="iso-builder")]
+    assert gen.media_writer_from_releases(old, host=new_host) is None
+    assert gen.media_writer_from_releases(old, host=old_host)["version"] == "0.2.0"
 
 
 def test_media_writer_uses_newest_published_release_with_known_assets():

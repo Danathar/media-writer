@@ -4,8 +4,10 @@
 Read at deploy time so the page never carries a hand-copied list. `prebuilt`
 stays in the schema and is always empty: R2 holds no ISOs, and the page builds
 each one from its GHCR image or hands it to Media Writer.
-  - TunaOS Media Writer: the newest non-draft, non-prerelease GitHub release of
-    tuna-os/media-writer tagged media-writer-v*, keyed by platform.
+  - TunaOS Media Writer: the newest non-draft, non-prerelease GitHub release
+    tagged media-writer-v*, keyed by platform. tuna-os/media-writer is asked
+    first; until it has published one, the releases tuna-os/iso-builder made
+    before the move are used, so the page never loses its app route.
 
 A release list that cannot be read leaves the app out and prints a GitHub
 Actions warning: the page then offers fewer routes, never a dead link.
@@ -21,6 +23,12 @@ import urllib.request
 
 RELEASES_URL = "https://api.github.com/repos/tuna-os/media-writer/releases?per_page=30"
 RELEASE_HOST = "https://github.com/tuna-os/media-writer/releases/download/"
+# Searched in order; the first source with a usable release wins.
+RELEASE_SOURCES = (
+    (RELEASES_URL, RELEASE_HOST),
+    ("https://api.github.com/repos/tuna-os/iso-builder/releases?per_page=30",
+     "https://github.com/tuna-os/iso-builder/releases/download/"),
+)
 MEDIA_WRITER_ASSETS = {
     "TunaOS-Media-Writer-macOS.dmg": "macos",
     "TunaOS-Media-Writer-Windows-x64.msi": "windows-x64",
@@ -43,7 +51,7 @@ def fetch_json(url: str, token: str | None = None):
         return json.load(response)
 
 
-def media_writer_from_releases(releases: list, fetch=fetch_json) -> dict | None:
+def media_writer_from_releases(releases: list, fetch=fetch_json, host: str = RELEASE_HOST) -> dict | None:
     for release in releases:
         tag = str(release.get("tag_name", ""))
         if release.get("draft") or release.get("prerelease") or not tag.startswith("media-writer-v"):
@@ -51,7 +59,7 @@ def media_writer_from_releases(releases: list, fetch=fetch_json) -> dict | None:
         assets, signing_url = {}, None
         for asset in release.get("assets", []):
             url = asset.get("browser_download_url")
-            if not (isinstance(url, str) and url.startswith(RELEASE_HOST) and asset.get("state", "uploaded") == "uploaded"):
+            if not (isinstance(url, str) and url.startswith(host) and asset.get("state", "uploaded") == "uploaded"):
                 continue
             if asset.get("name") == SIGNING_ASSET:
                 signing_url = url
@@ -74,20 +82,28 @@ def media_writer_from_releases(releases: list, fetch=fetch_json) -> dict | None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", default="app/public/downloads.json")
-    parser.add_argument("--releases-url", default=RELEASES_URL)
+    parser.add_argument("--releases-url", help="read only this release list (its download host must be RELEASE_HOST)")
     args = parser.parse_args()
+    sources = ((args.releases_url, RELEASE_HOST),) if args.releases_url else RELEASE_SOURCES
 
     doc = {
         "schemaVersion": 1,
         "generatedAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "sources": {"mediaWriter": args.releases_url},
+        "sources": {"mediaWriter": None},
         "prebuilt": {},
         "mediaWriter": None,
     }
-    try:
-        doc["mediaWriter"] = media_writer_from_releases(fetch_json(args.releases_url, os.environ.get("GITHUB_TOKEN")))
-    except Exception as error:  # noqa: BLE001
-        print(f"::warning::release list unavailable ({error}); the download page offers no Media Writer app")
+    for url, host in sources:
+        try:
+            writer = media_writer_from_releases(fetch_json(url, os.environ.get("GITHUB_TOKEN")), host=host)
+        except Exception as error:  # noqa: BLE001
+            print(f"::warning::release list {url} unavailable ({error})")
+            continue
+        if writer:
+            doc["mediaWriter"], doc["sources"]["mediaWriter"] = writer, url
+            break
+    if doc["mediaWriter"] is None:
+        print("::warning::no Media Writer release found; the download page offers no Media Writer app")
     with open(args.out, "w", encoding="utf-8") as handle:
         json.dump(doc, handle, indent=1, sort_keys=True)
         handle.write("\n")
