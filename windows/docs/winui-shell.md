@@ -207,6 +207,30 @@ Testable logic lives in `Wootc.Shell.Core/MediaWriter`, with tests in
 `Wootc.Shell.Tests` (`MediaHelperClientTests`, `MediaWriterFlowTests`,
 `LaunchLinkTests`); the screens are `Wootc.Shell/MediaWriter/MediaWriterView`.
 
+## Organization policy
+
+The shell reads machine policy from `HKLM\SOFTWARE\Policies\<policyKey>`.
+The `policyKey` field of the bundled `Branding/brand.json` names the key.
+A brand without it uses `wootc`. The shell never reads HKCU.
+The engine reads and enforces the same policy on its own. The shell only
+changes what the window offers.
+
+- `DisableMigrate` or `DisableWriteMedia` (any nonzero DWORD) disables that
+  mode with the text "Turned off by your organization."
+- With both set, the window shows only a page that says the organization
+  turned off the app.
+- With `DisableWriteMedia` set, the window refuses a `tunaos-media-writer://`
+  link or `--target` with the same text and selects nothing.
+- The engine's configuration snapshot holds only the images that match
+  `AllowedImages`. The shell shows that list and selects `DefaultImage` when
+  the list holds it.
+- `DiskSizeGB` replaces the size control with a line that states the size.
+- Any policy shows the notice "Managed by your organization."
+
+`Wootc.Shell.Core/OrganizationPolicy.cs` holds the parser and the mode
+decision, with tests in `OrganizationPolicyTests`. The registry reader is
+`Wootc.Shell/RegistryPolicySource.cs`.
+
 ## Native distro identity
 
 The same brand config must reach the shell, engine, setup package, and Apps entry.
@@ -525,7 +549,7 @@ every method:
 | Session | Allowed surface |
 |---|---|
 | Legacy stdio `serve` | Legacy methods below; native configuration, grants, maintenance, `InspectBoot` and native VM methods are unavailable |
-| Native assessment | `GetStatus`, `GetLastRun`, `GetRecoveryVerdict`, `GetInstallRecovery`; a configuration-capable session additionally permits `GetNativeConfiguration`, `GetNativeInstallSpace` and the three E2E drive methods |
+| Native assessment | `GetStatus`, `GetLastRun`, `GetRecoveryVerdict`, `GetInstallRecovery`; a configuration-capable session additionally permits `GetNativeConfiguration`, `GetNativeInstallSpace`, `GetManagedPolicy` and the three E2E drive methods |
 | Native install-purpose | `GetStatus`, `CancelInstall`, `Shutdown`, grants/confirmations for install, maintenance and VM, plus `GetUninstallInfo`, `InspectBoot`, `GetNativeVMStatus`; `Reboot` only after this session's own successful completed install |
 
 The trusted transport selects these capabilities. A field in JSON cannot
@@ -545,6 +569,7 @@ consumer automation API.
 | `GetInstallSteps` | — | `[]StepDefinition` |
 | `GetNativeConfiguration` | — | `NativeConfigurationSnapshot` |
 | `GetNativeInstallSpace` | image and drive of the last configuration read | `InstallSpace` (configuration session only; the space the image needs beside its disk) |
+| `GetManagedPolicy` | — | `ManagedPolicy` (the effective Group Policy, no secrets; see `docs/group-policy.md`) |
 | `GetSessionCandidates` | — | `[]SessionCandidate` (detection/consent choices, no token material) |
 | `StartInstall` | `InstallConfig` | `null` or error |
 | `PrepareNativeInstall` | `InstallConfig` | `NativeInstallGrant` (install session only; one plan for each session) |

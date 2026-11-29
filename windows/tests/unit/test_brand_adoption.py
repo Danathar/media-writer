@@ -79,6 +79,7 @@ class BrandAdoption(unittest.TestCase):
         config = brand.validate(self.root, 'acme')
         self.assertEqual(config['publisher'], 'Acme')
         self.assertEqual(config['catalog'], ['acme'])
+        self.assertEqual(config['policyKey'], 'AcmeLinux\\Installer')
         images = brand.read(self.root / 'app/branding/acme/images.json')
         self.assertEqual(images[0]['status'], 'experimental')
         self.assertIn('acme', brand.ownership(self.root)['selfOwnedBrands'])
@@ -103,11 +104,18 @@ class BrandAdoption(unittest.TestCase):
         good = brand.read(path)
         for field, value in [('exeName', '../evil'), ('exeName', 'CON'), ('exeName', 'wootc'),
                              ('supportURL', 'file:///etc/passwd'), ('defaultImage', 'absent'),
-                             ('catalog', ['absent']), ('accent', 'red'), ('unknownOption', True)]:
+                             ('catalog', ['absent']), ('accent', 'red'), ('unknownOption', True),
+                             ('policyKey', ''), ('policyKey', '..\\Evil Key'), ('policyKey', 'tunaos\\mediawriter')]:
             with self.subTest(field=field, value=value):
                 brand.write(path, {**good, field: value})
                 with self.assertRaises(ValueError):
                     brand.validate(self.root, 'acme')
+        brand.write(path, good)
+        del good['policyKey']
+        brand.write(path, good)
+        with self.assertRaises(ValueError, msg='policyKey is required'):
+            brand.validate(self.root, 'acme')
+        good = brand.read(path) | {'policyKey': 'AcmeLinux\\Installer'}
         brand.write(path, good)
         record_path = path.with_name('blessing.json')
         record = brand.read(record_path)

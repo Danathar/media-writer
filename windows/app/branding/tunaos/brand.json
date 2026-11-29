@@ -2,6 +2,7 @@
   "name": "TunaOS",
   "productName": "TunaOS Media Writer",
   "exeName": "TunaOS-Installer",
+  "policyKey": "TunaOS\\MediaWriter",
   "tagline": "Your friendly Linux desktop — your Windows files come along.",
   "logoEmoji": "🐟",
   "accent": "#2f9e8f",

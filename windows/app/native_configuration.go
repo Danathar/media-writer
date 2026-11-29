@@ -54,6 +54,9 @@ type NativeConfigurationSnapshot struct {
 	DetectedApps         []DetectedApp `json:"detectedApps"`
 	OriginalUserCaptured bool          `json:"originalUserCaptured"`
 	InstallAuthorized    bool          `json:"installAuthorized"`
+	// ManagedPolicy is the organization's effective Group Policy. Images
+	// it does not allow are already left out of Images.
+	ManagedPolicy ManagedPolicy `json:"managedPolicy"`
 }
 
 type NativeConfigurationImage struct {
@@ -172,6 +175,16 @@ func readNativeConfigurationTimed(ctx context.Context, roots []string, selectedR
 		return snapshot, fmt.Errorf("unsupported configuration channel")
 	}
 	policy := supportPolicyFor(channel, brand, os.Getenv("WOOTC_E2E_DRIVE") == "1")
+	managed, err := managedPolicyReader()
+	if err != nil {
+		return snapshot, err
+	}
+	// The compiled brand alone names the policy key (managed_policy.go).
+	brand.PolicyKey = policyKey()
+	policy = managed.applySupport(policy)
+	if managed.restrictsImages() {
+		brand.HideCustomImage = true
+	}
 	catalogue, err := resolveImageCatalogue(brandFS, brandID, brand, policy, nil)
 	if err != nil {
 		return snapshot, err
@@ -188,7 +201,7 @@ func readNativeConfigurationTimed(ctx context.Context, roots []string, selectedR
 		return snapshot, fmt.Errorf("configuration catalogue unavailable")
 	}
 	ids, refs := map[string]bool{}, map[string]bool{}
-	var images []NativeConfigurationImage
+	images := []NativeConfigurationImage{}
 	for _, image := range catalogue {
 		if image.ID == "" || image.Name == "" || image.ImageRef == "" || ids[image.ID] || refs[image.ImageRef] || len(image.MokEnroll) > 32 {
 			return snapshot, fmt.Errorf("ambiguous configuration image")
@@ -200,8 +213,25 @@ func readNativeConfigurationTimed(ctx context.Context, roots []string, selectedR
 			return snapshot, fmt.Errorf("unsupported catalogue status")
 		}
 		ids[image.ID], refs[image.ImageRef] = true, true
+		// AllowedImages: an image the organization does not allow is not
+		// offered at all. The bundle check below still sees every ref.
+		if !managed.allowsImage(image) {
+			continue
+		}
 		admitted, reason := nativeImageAdmission(image, brand, policy)
 		images = append(images, NativeConfigurationImage{Image: image, Admitted: admitted, AdmissionBlockedReason: reason, RequiresMokEnrollment: image.MokEnroll != ""})
+	}
+	defaults := NativeConfigurationDefaults{DiskSizeGB: defaultHeadlessDiskSizeGB, Encryption: "none", Bootloader: "auto"}
+	if managed.DiskSizeGB != 0 {
+		defaults.DiskSizeGB = managed.DiskSizeGB
+	}
+	if managed.DefaultImage != "" {
+		for _, offered := range images {
+			if offered.Image.ID == managed.DefaultImage || offered.Image.ImageRef == managed.DefaultImage {
+				brand.DefaultImage = offered.Image.ID
+				break
+			}
+		}
 	}
 	bundle := NativeConfigurationBundle{State: "absent"}
 	if data, ok := files["bundle/bundle.json"]; ok {
@@ -275,8 +305,9 @@ func readNativeConfigurationTimed(ctx context.Context, roots []string, selectedR
 	}
 	return NativeConfigurationSnapshot{SchemaVersion: 1, BrandID: brandID, RootBinding: binding, RootScope: scope,
 		CatalogueSource: catalogueSource, CatalogueMetadataSHA256: hex.EncodeToString(sum[:]), PolicySource: policySource,
-		Policy: policy, Branding: brand, Images: images, Defaults: NativeConfigurationDefaults{DiskSizeGB: 40, Encryption: "none", Bootloader: "auto"},
-		Steps: InstallerSteps(), Bundle: bundle, StorageStatus: "not-observed", Storage: []NativeConfigurationStorage{}, DetectedApps: []DetectedApp{}}, nil
+		Policy: policy, Branding: brand, Images: images, Defaults: defaults,
+		Steps: InstallerSteps(), Bundle: bundle, StorageStatus: "not-observed", Storage: []NativeConfigurationStorage{}, DetectedApps: []DetectedApp{},
+		ManagedPolicy: managed}, nil
 }
 
 func decodeNativeImageCatalogue(data []byte) ([]Image, error) {

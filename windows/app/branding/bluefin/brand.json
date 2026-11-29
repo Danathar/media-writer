@@ -2,6 +2,7 @@
   "name": "Bluefin",
   "productName": "Bluefin Installer",
   "exeName": "Bluefin-Installer",
+  "policyKey": "Bluefin\\Installer",
   "tagline": "The next generation Linux workstation — your Windows files come along.",
   "logoEmoji": "",
   "fontFamily": "Inter",

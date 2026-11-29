@@ -21,6 +21,8 @@ var DTOStructs = []string{
 	"NativeConfigurationDefaults",
 	"NativeConfigurationBundle",
 	"NativeConfigurationStorage",
+	"ManagedPolicy",
+	"ManagedInstallPolicy",
 	"DetectedApp",
 	"InstallSpace",
 	"SupportPolicy",

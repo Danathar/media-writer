@@ -23,7 +23,7 @@ and plans are context, not current operating instructions.
 | Contributor | [Contributing](../CONTRIBUTING.md), then [AGENTS.md](../AGENTS.md) | [Agent lessons](agent-lessons.md) before harness/deployer changes; [native shell contract](winui-shell.md#current-stdio-protocol-reference) for Go/WinUI integration |
 | Maintainer/reviewer | [Verification status](status.md) | [Release instructions](RELEASING.md), [truth-pass record](docs-truth-pass.md), [roadmap](../ROADMAP.md) |
 | Distro packager | [Distro adoption](distro-adoption.md) | [Brand distribution](branding-and-distribution.md), [upstream blessings](upstream-blessings.md), [backend contract](backend-contract.md) |
-| IT evaluator | [IT-admin quick start](it-admin-quick-start.md) | [Manual testing](manual-testing.md), [destructive paths](destructive-paths.md); this is not a fleet-management product |
+| IT evaluator | [IT-admin quick start](it-admin-quick-start.md) | [Group Policy](group-policy.md), [manual testing](manual-testing.md), [destructive paths](destructive-paths.md); pilot first |
 
 ## Product and architecture
 
@@ -34,6 +34,7 @@ and plans are context, not current operating instructions.
 - [GUI and Phase 1 architecture](gui-phase1-architecture.md) — Windows installer flow.
 - [GUI walkthrough](gui-walkthrough.md) — screen-by-screen product flow.
 - [Native Windows shell](winui-shell.md) — WinUI 3 status, transport, and cutover plan.
+- [MSI package](msi.md) — silent install, upgrades, and deployment with Intune or Configuration Manager.
 - [Plugin architecture](plugin-architecture.md) — program-migrator plugin design.
 - [Session migration](session-migration.md) — copy, relink, and sign-in boundaries.
 - [Managed VM](managed-vm.md) — Windows VM lifecycle and ownership.
@@ -64,6 +65,7 @@ and plans are context, not current operating instructions.
 - [First-boot evidence](firstboot-evidence.md) — observed guest identity and completion records.
 - [WSL migration](wsl-migration.md) — manual transfer boundaries; no automatic WSL distro or account import.
 - [IT-admin quick start](it-admin-quick-start.md) — bounded single-machine evaluation, not fleet rollout.
+- [Group Policy and unattended migration](group-policy.md) — policy keys, templates, `assess` and `install --managed`.
 - [Adoption outreach](adoption-outreach.md) — approval-gated invitations and scenario briefs, not claimed success stories.
 - [E2E migration coverage](e2e-coverage.md) — each migrated item, its code, and its hosted E2E check.
 - [Native GUI soak](soak.md) — shell stability ledger for long runs.

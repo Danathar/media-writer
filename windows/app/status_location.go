@@ -9,14 +9,15 @@ import (
 	"time"
 )
 
-// Status must not create a state directory or rewrite its permissions. Other
-// entrypoints retain the installation boundary; status audits before reading.
+// Status and assess must not create a state directory or rewrite its
+// permissions: both are read-only. Other entrypoints retain the installation
+// boundary; status audits before reading.
 func initializeStateTrustForInvocation(args []string) error {
 	return initializeStateTrustForInvocationWith(args, initializeStateTrust)
 }
 
 func initializeStateTrustForInvocationWith(args []string, initialize func() error) error {
-	if len(args) > 1 && args[1] == "status" {
+	if len(args) > 1 && (args[1] == "status" || args[1] == "assess") {
 		return nil
 	}
 	return initialize()

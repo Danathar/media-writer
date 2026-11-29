@@ -18,6 +18,10 @@ type installPolicy struct {
 	// detectedApps is the engine's own app detection. A plan may name only
 	// Flatpaks it found on this computer; nil means none were detected.
 	detectedApps func() []DetectedApp
+	// managed is the organization's Group Policy (managed_policy.go); nil
+	// means none. policyCatalog maps the policy's catalog ids to refs.
+	managed       func() (ManagedPolicy, error)
+	policyCatalog func() ([]Image, error)
 }
 
 // normalizeBootloader validates the requested boot chain and fills in the
@@ -115,6 +119,12 @@ func (p installPolicy) gateScenario(cfg InstallConfig) error {
 }
 
 func (p installPolicy) validate(ctx context.Context, cfg InstallConfig) (InstallConfig, error) {
+	// Organization policy first: a refused migration does not reach a
+	// single probe of this computer.
+	cfg, err := p.gatePolicy(cfg)
+	if err != nil {
+		return InstallConfig{}, err
+	}
 	// Green-gate (docs/RELEASING.md): refuse scenarios the active channel has
 	// not proven, so an alpha user can never be walked into a known-red path.
 	// The frontend gates the UI too; this is the authoritative backstop.
@@ -172,4 +182,25 @@ func (p installPolicy) validate(ctx context.Context, cfg InstallConfig) (Install
 		}
 	}
 	return cfg, nil
+}
+
+// gatePolicy applies DisableMigrate, AllowedImages and DiskSizeGB. A policy
+// that exists but cannot be read refuses: an organization's restriction must
+// not lapse because of a read error.
+func (p installPolicy) gatePolicy(cfg InstallConfig) (InstallConfig, error) {
+	if p.managed == nil {
+		return cfg, nil
+	}
+	m, err := p.managed()
+	if err != nil {
+		return cfg, &policyRefusal{Code: reasonPolicyUnreadable,
+			Message: "Your organization's policy for this installer could not be read: " + err.Error()}
+	}
+	var catalog []Image
+	if m.restrictsImages() && p.policyCatalog != nil {
+		if catalog, err = p.policyCatalog(); err != nil {
+			return cfg, fmt.Errorf("read image catalogue: %w", err)
+		}
+	}
+	return m.gateInstall(cfg, catalog)
 }

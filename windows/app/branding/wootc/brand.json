@@ -2,6 +2,7 @@
   "name": "TunaOS",
   "productName": "wootc",
   "exeName": "wootc",
+  "policyKey": "wootc",
   "tagline": "Bring Windows to Linux — keep everything.",
   "logoEmoji": "🐠",
   "installVerb": "Install",

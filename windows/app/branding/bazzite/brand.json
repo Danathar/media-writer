@@ -2,6 +2,7 @@
   "name": "Bazzite",
   "productName": "Bazzite Installer",
   "exeName": "Bazzite-Installer",
+  "policyKey": "Bazzite\\Installer",
   "tagline": "The next generation of Linux gaming — your Windows files come along.",
   "logoEmoji": "",
   "fontFamily": "DM Sans",

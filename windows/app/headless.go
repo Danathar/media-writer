@@ -4,6 +4,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"strings"
@@ -14,7 +15,8 @@ import (
 // exact production pipeline without a display, so E2E can drive Phase 1
 // over QGA and enterprises get unattended installs. `wootc.exe status`
 // prints the lifecycle state for test assertions; "healthy" only once the
-// first-boot evidence matches this install (firstboot_evidence.go). No
+// first-boot evidence matches this install (firstboot_evidence.go). `assess`
+// and `install --managed` serve managed fleets (headless_managed.go). No
 // subcommand → GUI.
 
 func isHeadlessInvocation(args []string) bool {
@@ -22,7 +24,7 @@ func isHeadlessInvocation(args []string) bool {
 		return false
 	}
 	switch args[1] {
-	case "install", "status", "uninstall", "recover", "serve":
+	case "install", "status", "uninstall", "recover", "serve", "assess":
 		return true
 	}
 	return false
@@ -41,6 +43,8 @@ func runHeadless(args []string) int {
 		return runServe()
 	case "install":
 		return headlessInstall(args[2:])
+	case "assess":
+		return headlessAssess(args[2:])
 	case "status":
 		return headlessStatus()
 	case "uninstall":
@@ -89,11 +93,17 @@ func parseFlatpakFlag(value string) []string {
 	return ids
 }
 
+func newHeadlessFlagSet(name string, output io.Writer) *flag.FlagSet {
+	fs := flag.NewFlagSet(name, flag.ContinueOnError)
+	fs.SetOutput(output)
+	return fs
+}
+
 func headlessInstall(args []string) int {
-	fs := flag.NewFlagSet("install", flag.ContinueOnError)
+	fs := newHeadlessFlagSet("install", os.Stderr)
 	var cfg InstallConfig
 	fs.StringVar(&cfg.ImageRef, "image", "", "bootc image reference (required)")
-	fs.IntVar(&cfg.DiskSizeGB, "disk-size", 40, "root disk virtual size in GB")
+	fs.IntVar(&cfg.DiskSizeGB, "disk-size", defaultHeadlessDiskSizeGB, "root disk virtual size in GB (the DiskSizeGB policy fixes it)")
 	fs.StringVar(&cfg.Username, "username", "", "initial user name (required)")
 	fs.StringVar(&cfg.Password, "password", "", "initial user password (required; hashed before persisting)")
 	fs.StringVar(&cfg.Hostname, "hostname", "tunaos", "target hostname")
@@ -101,7 +111,25 @@ func headlessInstall(args []string) int {
 	fs.StringVar(&cfg.FaultInject, "fault-inject", "", "inject simulated fault at boundary (root-disk|image-pull|efi-staging|bcd-arming|pre-reboot)")
 	noReboot := fs.Bool("no-reboot", true, "do not reboot after arming (default true; pass -no-reboot=false to reboot)")
 	flatpaks := fs.String("flatpaks", "", "comma-separated Flathub IDs of detected Windows apps to pre-install (default none)")
+	managed := fs.Bool("managed", false, "take every choice from the ManagedInstall Group Policy (docs/group-policy.md)")
+	passwordStdin := fs.Bool("password-stdin", false, "with -managed: read the password from one line of standard input")
+	asJSON := fs.Bool("json", false, "with -managed: print one JSON result object")
 	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if *managed {
+		flags := managedInstallFlags{passwordStdin: *passwordStdin, json: *asJSON}
+		fs.Visit(func(f *flag.Flag) {
+			switch f.Name {
+			case "managed", "password-stdin", "json":
+			default:
+				flags.explicit = append(flags.explicit, f.Name)
+			}
+		})
+		return runManagedInstall(headlessManagedDeps(), flags, os.Stdout, os.Stderr)
+	}
+	if *passwordStdin || *asJSON {
+		fmt.Fprintln(os.Stderr, "install: -password-stdin and -json need -managed")
 		return 2
 	}
 	if cfg.ImageRef == "" || cfg.Username == "" || cfg.Password == "" {
@@ -109,6 +137,13 @@ func headlessInstall(args []string) int {
 		fs.Usage()
 		return 2
 	}
+	diskSizeSet := false
+	fs.Visit(func(f *flag.Flag) { diskSizeSet = diskSizeSet || f.Name == "disk-size" })
+	gated, code := headlessPolicyGate(cfg, diskSizeSet, managedPolicyReader, func() ([]Image, error) { return policyCatalogAt(wootcDir()) })
+	if code != 0 {
+		return code
+	}
+	cfg = gated
 	// headless bypasses StartInstall, so validate the chain here too rather
 	// than letting a typo'd -bootloader fall through to the auto path.
 	bootloader, err := normalizeBootloader(cfg.Bootloader)
@@ -155,6 +190,33 @@ func headlessInstall(args []string) int {
 		}
 	}
 	return 0
+}
+
+// headlessPolicyGate applies DisableMigrate, AllowedImages and DiskSizeGB
+// to a plain `install`, as installPolicy does for the shell. Without an
+// explicit -disk-size the policy size applies. Exit 10 is a policy refusal.
+func headlessPolicyGate(cfg InstallConfig, diskSizeSet bool, policy func() (ManagedPolicy, error), catalog func() ([]Image, error)) (InstallConfig, int) {
+	m, err := policy()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "install: %v\n", err)
+		return cfg, 1
+	}
+	var images []Image
+	if m.restrictsImages() {
+		if images, err = catalog(); err != nil {
+			fmt.Fprintf(os.Stderr, "install: %v\n", err)
+			return cfg, 1
+		}
+	}
+	if !diskSizeSet && m.DiskSizeGB != 0 {
+		cfg.DiskSizeGB = 0
+	}
+	gated, err := m.gateInstall(cfg, images)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "install: %v (%s)\n", err, policyReasonCode(err))
+		return cfg, exitManagedPolicy
+	}
+	return gated, 0
 }
 
 func headlessStatus() int {

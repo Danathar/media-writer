@@ -241,7 +241,7 @@ func (session *nativeInstallSession) dispatch(method string, params json.RawMess
 			if err != nil {
 				message = err.Error()
 			}
-			return nil, &jsonrpcError{Code: errCodeInternal, Message: message}
+			return nil, &jsonrpcError{Code: errCodeInternal, Message: message, Data: policyErrorData(err)}
 		}
 		if grant.IntentID != authority.intentID() || !lowerHexLength(grant.IntentID, 32) {
 			return nil, &jsonrpcError{Code: errCodeInternal, Message: "native install preparation refused"}
@@ -259,7 +259,7 @@ func (session *nativeInstallSession) dispatch(method string, params json.RawMess
 			return nil, &jsonrpcError{Code: errCodeInternal, Message: "no install intent is available in this session"}
 		}
 		if err := authority.confirmIntent(params, start); err != nil {
-			return nil, &jsonrpcError{Code: errCodeInternal, Message: err.Error()}
+			return nil, &jsonrpcError{Code: errCodeInternal, Message: err.Error(), Data: policyErrorData(err)}
 		}
 		session.mu.Lock()
 		session.started = true
