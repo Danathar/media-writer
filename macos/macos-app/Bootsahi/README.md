@@ -65,7 +65,7 @@ universal app bundle with them in `Contents/MacOS`
 
 ## Screenshots
 
-<img src="https://raw.githubusercontent.com/tuna-os/media-writer/screenshots/macos/walkthrough.gif" width="480" alt="A walkthrough of the install screens">
+<img src="https://raw.githubusercontent.com/tuna-os/media-writer/refs/heads/screenshots/macos/walkthrough.gif" width="480" alt="A walkthrough of the install screens">
 
 CI renders each screen from fixtures. The
 [screenshots branch](https://github.com/tuna-os/media-writer/tree/screenshots#macos-app-swiftui)

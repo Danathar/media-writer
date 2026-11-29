@@ -20,9 +20,12 @@ on:
 permissions:
   contents: read
 
+# Queue, never cancel: a pull-request run of a source workflow also starts this
+# workflow (its job is then skipped), and cancelling would kill a running
+# publish. GitHub keeps at most one pending run, which collects the newest state.
 concurrency:
   group: screenshots
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   publish:

@@ -21,7 +21,7 @@ Never post account credentials or API keys in issues or pull requests.
 
 ## Screenshots
 
-<img src="https://raw.githubusercontent.com/tuna-os/media-writer/screenshots/website/01-home.png" width="480" alt="The download page of iso.tunaos.org">
+<img src="https://raw.githubusercontent.com/tuna-os/media-writer/refs/heads/screenshots/website/01-home.png" width="480" alt="The download page of iso.tunaos.org">
 
 The Playwright tests take a screenshot of each page. The
 [screenshots branch](https://github.com/tuna-os/media-writer/tree/screenshots#website-browser-iso-builder)

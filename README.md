@@ -36,9 +36,9 @@ which shows every screen of every app.
 
 | Linux | macOS |
 |---|---|
-| <img src="https://raw.githubusercontent.com/tuna-os/media-writer/screenshots/linux/7-start.png" width="380" alt="Linux app: the start page"> | <img src="https://raw.githubusercontent.com/tuna-os/media-writer/screenshots/macos/01-welcome.png" width="380" alt="macOS app: the welcome page"> |
+| <img src="https://raw.githubusercontent.com/tuna-os/media-writer/refs/heads/screenshots/linux/7-start.png" width="380" alt="Linux app: the start page"> | <img src="https://raw.githubusercontent.com/tuna-os/media-writer/refs/heads/screenshots/macos/01-welcome.png" width="380" alt="macOS app: the welcome page"> |
 | **Windows** | **Website** |
-| <img src="https://raw.githubusercontent.com/tuna-os/media-writer/screenshots/windows/startup.png" width="380" alt="Windows app: the start page"> | <img src="https://raw.githubusercontent.com/tuna-os/media-writer/screenshots/website/01-home.png" width="380" alt="iso.tunaos.org: the download page"> |
+| <img src="https://raw.githubusercontent.com/tuna-os/media-writer/refs/heads/screenshots/windows/startup.png" width="380" alt="Windows app: the start page"> | <img src="https://raw.githubusercontent.com/tuna-os/media-writer/refs/heads/screenshots/website/01-home.png" width="380" alt="iso.tunaos.org: the download page"> |
 
 ## Make your own
 

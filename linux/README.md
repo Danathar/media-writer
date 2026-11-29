@@ -13,7 +13,7 @@ Its start page offers two modes:
 
 ## Screenshots
 
-<img src="https://raw.githubusercontent.com/tuna-os/media-writer/screenshots/linux/7-start.png" width="320" alt="The start page"> <img src="https://raw.githubusercontent.com/tuna-os/media-writer/screenshots/linux/1-choose.png" width="320" alt="Choose your desktop">
+<img src="https://raw.githubusercontent.com/tuna-os/media-writer/refs/heads/screenshots/linux/7-start.png" width="320" alt="The start page"> <img src="https://raw.githubusercontent.com/tuna-os/media-writer/refs/heads/screenshots/linux/1-choose.png" width="320" alt="Choose your desktop">
 
 The UI smoke test takes a screenshot of every step of both modes. The
 [screenshots branch](https://github.com/tuna-os/media-writer/tree/screenshots#linux-app-gtk)

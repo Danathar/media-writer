@@ -35,7 +35,7 @@ Wi-Fi networks, wallpaper, and taskbar choices. Results depend on the image and 
 
 ## Screenshots
 
-<img src="https://raw.githubusercontent.com/tuna-os/media-writer/screenshots/windows/startup.png" width="420" alt="The start page of the WinUI app">
+<img src="https://raw.githubusercontent.com/tuna-os/media-writer/refs/heads/screenshots/windows/startup.png" width="420" alt="The start page of the WinUI app">
 
 CI renders every screen from recorded fixtures. The
 [screenshots branch](https://github.com/tuna-os/media-writer/tree/screenshots#windows-app-winui)
