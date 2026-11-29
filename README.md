@@ -20,7 +20,6 @@ The apps have two modes:
 | [`helper/`](helper/) | `tunaos-media-helper`: catalog, drives, `medium`, `write` (JSON Lines, [`PROTOCOL.md`](helper/PROTOCOL.md)) | Apache-2.0 |
 | [`catalog/`](catalog/) | Shared Migrate catalog and its offer gate | Apache-2.0 |
 | [`brand/`](brand/) | Product name, app ID, link scheme, icons and links in one file, and the script that applies them | Apache-2.0 |
-| [`desktop/`](desktop/) | Former iso-builder Windows app; `release.yml` still ships it (see Status) | Apache-2.0 |
 
 Two engines stay in their own repositories, pinned by version:
 [tacklebox](https://github.com/tuna-os/tacklebox) (`write-medium` and the ISO
@@ -37,11 +36,10 @@ secrets that sign the apps.
 
 ## Status
 
-- All three apps have both modes. CI builds and tests the macOS app and the
-  Windows setups on their own runners.
-- `release.yml` ships the macOS app from `macos/`. It still ships the Windows
-  app from `desktop/windows`. The next step is to take it from `windows/` and
-  to delete `desktop/`.
+- All three apps have both modes. CI builds and tests the macOS app, the
+  Windows setups and the Windows MSI on their own runners.
+- `release.yml` ships the macOS app from `macos/` and the Windows MSI from
+  `windows/`.
 - "Move this computer" from Windows and macOS still installs with
   `bootc install`. A change to the installer image as the payload must wait
   until tunaOS publishes one (`windows/docs/status.md`, `macos/ROADMAP.md`).

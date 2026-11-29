@@ -40,6 +40,10 @@ on:
       - 'helper/**'
       # The shared catalog: native-build runs the app module's go test.
       - 'catalog/**'
+      # The MSI: its Group Policy templates and its release file name.
+      - 'windows/packaging/admx.py'
+      - 'windows/tests/unit/test_msi_ids.py'
+      - 'brand/brand.json'
   # A release published by a person triggers this directly. Releases cut by
   # release.yml use GITHUB_TOKEN, which never triggers other workflows, so
   # those are attached by dispatching this workflow at the release tag with
@@ -52,6 +56,27 @@ on:
         description: 'Attach the native preview installers to this existing release (dispatch at that tag). Empty = build and test only.'
         type: string
         default: ''
+  # release.yml takes its Windows asset from here: the MSI of one brand,
+  # named <assetPrefix>-Windows-x64.msi from brand/brand.json, and
+  # signing-windows-x64 (helper/PROTOCOL.md "Release assets"). A call runs
+  # only the package job for that brand, without the preview setup tests.
+  workflow_call:
+    inputs:
+      version:
+        description: 'MSI ProductVersion, X.Y.Z. Empty = 0.0.0.'
+        type: string
+        required: false
+        default: ''
+      brand:
+        description: 'The brand to package (app/branding/<brand>).'
+        type: string
+        required: true
+    secrets:
+      WINDOWS_CERT_PFX:
+        description: 'base64 Authenticode code-signing certificate and key (.pfx)'
+        required: false
+      WINDOWS_CERT_PASSWORD:
+        required: false
   # Nightly: the full branded-package matrix (a PR runs a rotating slice).
   schedule:
     - cron: '40 4 * * *'
@@ -71,7 +96,8 @@ jobs:
   # Branded packages are the same code with a different brand.json. A PR
   # packages WINUI_PREVIEW_BRANDS_PER_PR brands (repo variable, default 1),
   # rotated by run number, plus every brand whose app/branding/<brand>/ it
-  # changes. Schedule and dispatch package every brand.
+  # changes. Schedule and dispatch package every brand; a workflow_call
+  # packages its brand input only.
   plan:
     name: Select preview brands
     runs-on: ubuntu-latest
@@ -89,12 +115,16 @@ jobs:
           EVENT: ${{ github.event_name }}
           RUN_NUMBER: ${{ github.run_number }}
           PER_PR: ${{ vars.WINUI_PREVIEW_BRANDS_PER_PR || '1' }}
+          CALL_BRAND: ${{ inputs.brand }}
         run: |
           set -euo pipefail
           all=(wootc tunaos aurora bazzite bluefin)
           n=${#all[@]}
           declare -A want=()
-          if [ "$EVENT" != pull_request ]; then
+          if [ -n "$CALL_BRAND" ]; then
+            for b in "${all[@]}"; do [ "$b" != "$CALL_BRAND" ] || want[$b]=1; done
+            [ -n "${want[$CALL_BRAND]:-}" ] || { echo "::error::unknown brand '$CALL_BRAND'"; exit 1; }
+          elif [ "$EVENT" != pull_request ]; then
             for b in "${all[@]}"; do want[$b]=1; done
           else
             [[ "$PER_PR" =~ ^[0-9]+$ ]] && [ "$PER_PR" -ge 1 ] || { echo "::error::WINUI_PREVIEW_BRANDS_PER_PR must be a positive integer"; exit 1; }
@@ -168,6 +198,7 @@ jobs:
   # The Windows leg of the core contract runs inside native-build, which
   # already has .NET on a Windows runner: one runner instead of two.
   core:
+    if: ${{ !inputs.brand }}
     name: Core startup contract (${{ matrix.os }})
     strategy:
       matrix:
@@ -180,6 +211,8 @@ jobs:
       - uses: actions/setup-dotnet@v6.1.0
         with:
           global-json-file: windows/shell/global.json
+      - name: Check the per-brand MSI GUIDs
+        run: python3 -m unittest discover -s tests/unit -p test_msi_ids.py
       - name: Run startup, route and refusal counterexamples
         working-directory: windows/shell
         run: dotnet test Wootc.Shell.Tests --configuration Release --logger "trx;LogFileName=core.trx"
@@ -194,6 +227,7 @@ jobs:
   # observations, which used to take a Windows runner each for about a
   # minute of tests behind a minute of setup.
   native-build:
+    if: ${{ !inputs.brand }}
     name: Native preview XAML and packaging build
     runs-on: windows-latest
     steps:
@@ -317,7 +351,9 @@ jobs:
     name: Branded native package (${{ matrix.brand }})
     needs: [plan, release-context]
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
+    env:
+      HAS_SIGNING: ${{ secrets.WINDOWS_CERT_PFX != '' && secrets.WINDOWS_CERT_PASSWORD != '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -381,10 +417,19 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'Media image engine build refused' }
           } finally { Pop-Location }
       - name: Compile, install, observe and remove the preview package
+        if: ${{ !inputs.brand }}
         shell: pwsh
         env:
           BRAND: ${{ matrix.brand }}
         run: ./shell/packaging/test-installed-preview.ps1 -BrandId $env:BRAND -BuildId '${{ github.sha }}' -PackageDirectory out/branded-preview -OutputDirectory out/preview-installer
+      # A workflow_call skips the preview test above, which writes the
+      # manifest. The MSI needs the same manifest in the bundle.
+      - name: Write the native package manifest
+        if: ${{ inputs.brand }}
+        shell: pwsh
+        env:
+          BRAND: ${{ matrix.brand }}
+        run: ./shell/packaging/write-manifest.ps1 -PackageDirectory out/branded-preview -BuildId '${{ github.sha }}' -BrandId $env:BRAND
       - name: Compile the production setup asset for a release
         if: ${{ needs.release-context.outputs.production == 'true' }}
         shell: pwsh
@@ -431,6 +476,93 @@ jobs:
           if ($u.ExitCode -ne 0) { throw "Production uninstaller exited with $($u.ExitCode)" }
           if (Test-Path -LiteralPath (Join-Path $installRoot 'bundle')) { throw "Production uninstaller left the native bundle behind" }
           if (Test-Path -LiteralPath $urlKey) { throw "Production uninstaller left $urlKey behind" }
+      # The MSI packages the same bundle with the same layout as setup.iss
+      # (shell/packaging/msi, docs/msi.md). A workflow_call names it from
+      # brand/brand.json assetPrefix: that name is the website's download.
+      - name: Choose the MSI version and file name
+        id: msi
+        shell: pwsh
+        env:
+          BRAND: ${{ matrix.brand }}
+          CALL_BRAND: ${{ inputs.brand }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          $version = if ($env:INPUT_VERSION) { $env:INPUT_VERSION } else { '0.0.0' }
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "The MSI needs a numeric X.Y.Z version, not '$version'" }
+          $prefix = if ($env:CALL_BRAND) {
+            (Get-Content -LiteralPath ../brand/brand.json -Raw | ConvertFrom-Json).assetPrefix
+          } else {
+            (Get-Content -LiteralPath "app/branding/$env:BRAND/brand.json" -Raw | ConvertFrom-Json).exeName
+          }
+          if (-not $prefix) { throw 'No file name prefix for the MSI' }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "name=$prefix-Windows-x64.msi" >> $env:GITHUB_OUTPUT
+      - name: Build the MSI with its Group Policy templates
+        shell: pwsh
+        env:
+          BRAND: ${{ matrix.brand }}
+          MSI_VERSION: ${{ steps.msi.outputs.version }}
+          MSI_NAME: ${{ steps.msi.outputs.name }}
+        run: ./shell/packaging/msi/build-msi.ps1 -BrandId $env:BRAND -PackageDirectory out/branded-preview -OutputDirectory out/msi -Version $env:MSI_VERSION -FileName $env:MSI_NAME
+      # Authenticode only when both secrets exist. Without them the MSI stays
+      # unsigned and signing-windows-x64.json says so; never a fake signature.
+      - name: Authenticode-sign the MSI
+        if: env.HAS_SIGNING == 'true'
+        shell: pwsh
+        env:
+          WINDOWS_CERT_PFX: ${{ secrets.WINDOWS_CERT_PFX }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+          BRAND: ${{ matrix.brand }}
+          MSI_NAME: ${{ steps.msi.outputs.name }}
+        run: |
+          $msi = (Resolve-Path "out/msi/$env:MSI_NAME").Path
+          $product = (Get-Content -LiteralPath "app/branding/$env:BRAND/brand.json" -Raw | ConvertFrom-Json).productName
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $signtool) { throw 'signtool.exe is not on this runner' }
+          $pfx = Join-Path $env:RUNNER_TEMP 'msi-signing.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERT_PFX))
+          try {
+            & $signtool.FullName sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /d $product /f $pfx /p $env:WINDOWS_CERT_PASSWORD $msi
+            if ($LASTEXITCODE -ne 0) { throw 'signtool sign refused' }
+          } finally { Remove-Item -LiteralPath $pfx -Force }
+          & $signtool.FullName verify /pa $msi
+          if ($LASTEXITCODE -ne 0) { throw 'signtool verify refused' }
+      - name: Install, check and remove the MSI
+        shell: pwsh
+        env:
+          BRAND: ${{ matrix.brand }}
+          MSI_VERSION: ${{ steps.msi.outputs.version }}
+          MSI_NAME: ${{ steps.msi.outputs.name }}
+        run: ./shell/packaging/msi/test-msi.ps1 -BrandId $env:BRAND -Msi "out/msi/$env:MSI_NAME" -Version $env:MSI_VERSION -LogDirectory out/msi/logs
+      # Release contract (helper/PROTOCOL.md "Release assets"): what this job
+      # did, read from the MSI itself.
+      - name: Record the MSI signing state
+        shell: pwsh
+        env:
+          MSI_VERSION: ${{ steps.msi.outputs.version }}
+          MSI_NAME: ${{ steps.msi.outputs.name }}
+        run: |
+          $msi = "out/msi/$env:MSI_NAME"
+          $status = (Get-AuthenticodeSignature -LiteralPath $msi).Status
+          $state = if ($status -eq 'Valid') { 'authenticode' } else { 'unsigned' }
+          if ($env:HAS_SIGNING -eq 'true' -and $state -ne 'authenticode') { throw "Signing secrets exist, but the MSI signature is $status" }
+          New-Item -ItemType Directory -Force out/signing | Out-Null
+          [ordered]@{ 'windows-x64' = $state } | ConvertTo-Json -Compress | Set-Content -NoNewline -Encoding utf8NoBOM out/signing/signing-windows-x64.json
+          Get-Content out/signing/signing-windows-x64.json
+          $sha = (Get-FileHash -LiteralPath $msi -Algorithm SHA256).Hash.ToLowerInvariant()
+          "- ``$env:MSI_NAME`` $env:MSI_VERSION, signing: **$state**, sha256 ``$sha``" >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v7.0.2
+        if: ${{ inputs.brand }}
+        with:
+          name: ${{ steps.msi.outputs.name }}
+          path: windows/out/msi/${{ steps.msi.outputs.name }}
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7.0.2
+        if: ${{ inputs.brand }}
+        with:
+          name: signing-windows-x64
+          path: windows/out/signing/signing-windows-x64.json
+          if-no-files-found: error
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
@@ -438,6 +570,7 @@ jobs:
           path: |
             windows/out/preview-installer/
             windows/out/release-installer/
+            windows/out/msi/
             windows/out/branded-preview/native-package.json
             windows/shell/Wootc.Shell.UiTests/TestResults/*.trx
           if-no-files-found: error

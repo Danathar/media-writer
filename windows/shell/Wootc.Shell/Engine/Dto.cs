@@ -75,6 +75,13 @@ public class NativeConfigurationSnapshot
 
     [JsonPropertyName("installAuthorized")]
     public bool InstallAuthorized { get; set; }
+
+    /// <summary>
+    /// ManagedPolicy is the organization's effective Group Policy. Images
+    /// it does not allow are already left out of Images.
+    /// </summary>
+    [JsonPropertyName("managedPolicy")]
+    public ManagedPolicy ManagedPolicy { get; set; } = new();
 }
 
 public class NativeConfigurationImage
@@ -150,6 +157,92 @@ public class NativeConfigurationStorage
 
     [JsonPropertyName("maximumRootDiskSizeGB")]
     public int MaximumRootDiskSizeGB { get; set; }
+}
+
+/// <summary>
+/// ManagedPolicy is the effective machine policy. It never holds a password
+/// or any other secret.
+/// </summary>
+public class ManagedPolicy
+{
+    /// <summary>
+    /// Source is the registry key the engine read.
+    /// </summary>
+    [JsonPropertyName("source")]
+    public string Source { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Present is true when the policy key exists.
+    /// </summary>
+    [JsonPropertyName("present")]
+    public bool Present { get; set; }
+
+    [JsonPropertyName("disableMigrate")]
+    public bool DisableMigrate { get; set; }
+
+    [JsonPropertyName("disableWriteMedia")]
+    public bool DisableWriteMedia { get; set; }
+
+    /// <summary>
+    /// AllowedImages holds catalog ids and exact image refs. Empty means no
+    /// restriction. Never null on the wire.
+    /// </summary>
+    [JsonPropertyName("allowedImages")]
+    public List<string> AllowedImages { get; set; } = new();
+
+    /// <summary>
+    /// DefaultImage is the raw preselection; consumers ignore it when it is
+    /// not offered.
+    /// </summary>
+    [JsonPropertyName("defaultImage")]
+    public string DefaultImage { get; set; } = string.Empty;
+
+    /// <summary>
+    /// DiskSizeGB fixes the root-disk size. 0 means not fixed.
+    /// </summary>
+    [JsonPropertyName("diskSizeGB")]
+    public int DiskSizeGB { get; set; }
+
+    [JsonPropertyName("managedInstall")]
+    public ManagedInstallPolicy ManagedInstall { get; set; } = new();
+
+    /// <summary>
+    /// Invalid names the values the engine ignored because of a wrong type
+    /// or range, for example "DiskSizeGB" or `ManagedInstall\RebootPolicy`.
+    /// </summary>
+    [JsonPropertyName("invalid")]
+    public List<string> Invalid { get; set; } = new();
+}
+
+/// <summary>
+/// ManagedInstallPolicy is the unattended migration (`install --managed`).
+/// </summary>
+public class ManagedInstallPolicy
+{
+    [JsonPropertyName("enabled")]
+    public bool Enabled { get; set; }
+
+    [JsonPropertyName("image")]
+    public string Image { get; set; } = string.Empty;
+
+    [JsonPropertyName("username")]
+    public string Username { get; set; } = string.Empty;
+
+    [JsonPropertyName("hostname")]
+    public string Hostname { get; set; } = string.Empty;
+
+    /// <summary>
+    /// PasswordFile is the path of an administrator-only file that holds the
+    /// initial password. The engine reads the file only at install time.
+    /// </summary>
+    [JsonPropertyName("passwordFile")]
+    public string PasswordFile { get; set; } = string.Empty;
+
+    /// <summary>
+    /// RebootPolicy is "defer" (default) or "now".
+    /// </summary>
+    [JsonPropertyName("rebootPolicy")]
+    public string RebootPolicy { get; set; } = string.Empty;
 }
 
 /// <summary>
@@ -492,6 +585,14 @@ public class Branding
     /// </summary>
     [JsonPropertyName("exeName")]
     public string ExeName { get; set; } = string.Empty;
+
+    /// <summary>
+    /// PolicyKey names this brand's Group Policy key below
+    /// HKLM\SOFTWARE\Policies (docs/group-policy.md). Only the compiled brand
+    /// sets it: a runtime brand.json overlay cannot move where policy is read.
+    /// </summary>
+    [JsonPropertyName("policyKey")]
+    public string PolicyKey { get; set; } = string.Empty;
 
     [JsonPropertyName("publisher")]
     public string Publisher { get; set; } = string.Empty;

@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Windows Installer package for one brand, built by build-msi.ps1 from the
+  published bundle that setup.iss packages. The layout is the same as
+  setup.iss:
+
+    [ProgramFiles64Folder]wootc Native\<brand>\bundle\             shell, engine, helper
+    [ProgramFiles64Folder]wootc Native\<brand>\PolicyDefinitions\  ADMX/ADML for admins to copy
+
+  The package never runs the shell or the engine, and it has no property
+  that starts or changes a migration. Removal deletes only the files and
+  registry values listed here. Linux state in C:\wootc belongs to the
+  shell's own uninstall flow.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="$(var.ProductName)"
+           Manufacturer="$(var.Publisher)"
+           Version="$(var.ProductVersion)"
+           UpgradeCode="$(var.UpgradeCode)"
+           Language="1033"
+           Scope="perMachine">
+    <SummaryInformation Description="$(var.ProductName)" Manufacturer="$(var.Publisher)" />
+    <MajorUpgrade AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="ShellIcon.exe" SourceFile="$(var.BundleDir)\Wootc.Shell.exe" />
+    <Property Id="ARPPRODUCTICON" Value="ShellIcon.exe" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <!--
+      The engine runs elevated from the bundle, so the bundle must stay in
+      Program Files where only administrators can write. This action runs
+      before costing and replaces any INSTALLFOLDER given on the command line.
+    -->
+    <SetDirectory Id="INSTALLFOLDER" Value="[ProgramFiles64Folder]wootc Native\$(var.BrandId)\" Sequence="both" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="ProductFamilyFolder" Name="wootc Native">
+        <Directory Id="INSTALLFOLDER" Name="$(var.BrandId)">
+          <Directory Id="BundleFolder" Name="bundle" />
+          <Directory Id="PolicyFolder" Name="PolicyDefinitions" />
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="MenuFolder" Name="$(var.ProductName)" />
+    </StandardDirectory>
+
+    <Feature Id="Main" Title="$(var.ProductName)">
+      <ComponentGroupRef Id="BundleFiles" />
+      <ComponentGroupRef Id="PolicyFiles" />
+      <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="LinkScheme" />
+    </Feature>
+
+    <!-- Every file of the published bundle, native-package.json included. -->
+    <ComponentGroup Id="BundleFiles" Directory="BundleFolder">
+      <Files Include="$(var.BundleDir)\**" />
+    </ComponentGroup>
+
+    <!-- <Name>.admx and en-US\<Name>.adml from windows/packaging/admx.py. -->
+    <ComponentGroup Id="PolicyFiles" Directory="PolicyFolder">
+      <Files Include="$(var.PolicyDir)\**" />
+    </ComponentGroup>
+
+    <!-- setup.iss puts the shortcut in a Start menu folder named after the product. -->
+    <Component Id="StartMenuShortcut" Directory="MenuFolder" Guid="$(var.StartMenuComponent)">
+      <Shortcut Id="ShellShortcut"
+                Name="$(var.ProductName)"
+                Target="[BundleFolder]Wootc.Shell.exe"
+                WorkingDirectory="BundleFolder" />
+      <RemoveFolder Id="RemoveMenuFolder" On="uninstall" />
+      <RegistryValue Root="HKMU" Key="Software\wootc Native\$(var.BrandId)" Name="StartMenuShortcut"
+                     Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
+    <!--
+      tunaos-media-writer://build?target=... links open the shell with the link
+      as its argument (helper/PROTOCOL.md "Opening the app on a target").
+      Another brand's package may register the same scheme later. Like
+      setup.iss, removal deletes the key only while it still names this
+      package's shell. Windows Installer cannot make that check itself, so
+      the component is permanent and RemoveLinkScheme below deletes the key.
+    -->
+    <Component Id="LinkScheme" Directory="INSTALLFOLDER" Guid="$(var.LinkSchemeComponent)" Permanent="yes">
+      <RegistryKey Root="HKLM" Key="Software\Classes\tunaos-media-writer">
+        <RegistryValue Type="string" Value="URL:$(var.ProductName)" KeyPath="yes" />
+        <RegistryValue Name="URL Protocol" Type="string" Value="" />
+        <RegistryValue Key="DefaultIcon" Type="string" Value="&quot;[BundleFolder]Wootc.Shell.exe&quot;,0" />
+        <RegistryValue Key="shell\open\command" Type="string" Value="&quot;[BundleFolder]Wootc.Shell.exe&quot; &quot;%1&quot;" />
+      </RegistryKey>
+    </Component>
+
+    <Property Id="LINKSCHEMECOMMAND">
+      <RegistrySearch Id="FindLinkSchemeCommand" Root="HKLM" Key="Software\Classes\tunaos-media-writer\shell\open\command"
+                      Type="raw" Bitness="always64" />
+    </Property>
+    <SetProperty Id="OwnLinkSchemeCommand" Value="&quot;[BundleFolder]Wootc.Shell.exe&quot; &quot;%1&quot;"
+                 After="CostFinalize" Sequence="execute" />
+    <SetProperty Id="RemoveLinkScheme" Value="&quot;[System64Folder]reg.exe&quot; delete &quot;HKLM\Software\Classes\tunaos-media-writer&quot; /f"
+                 Before="RemoveLinkScheme" Sequence="execute" />
+    <CustomAction Id="RemoveLinkScheme" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec"
+                  Execute="deferred" Impersonate="no" Return="ignore" />
+    <InstallExecuteSequence>
+      <!-- A major upgrade removes the old version first; the new one keeps the key. -->
+      <Custom Action="RemoveLinkScheme" Before="RemoveRegistryValues"
+              Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND LINKSCHEMECOMMAND~=OwnLinkSchemeCommand" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>

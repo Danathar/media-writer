@@ -9,7 +9,8 @@ import sys
 from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
-FIELDS = set('$schema name tagline logoEmoji version accent accentText background card text installVerb productName exeName publisher copyright fileDescription websiteURL supportURL catalog defaultImage hideCustomImage preloadImage fontFamily logoDataUri fontDataUri themeCss'.split())
+FIELDS = set('$schema name tagline logoEmoji version accent accentText background card text installVerb productName exeName policyKey publisher copyright fileDescription websiteURL supportURL catalog defaultImage hideCustomImage preloadImage fontFamily logoDataUri fontDataUri themeCss'.split())
+POLICY_KEY = re.compile(r'[A-Za-z0-9]+(?:\\[A-Za-z0-9]+)*')
 QUESTIONS = ('mark', 'name', 'tagline', 'distributeExe')
 
 
@@ -83,7 +84,7 @@ def validate(root, brand):
     directory = root / 'app/branding' / brand
     config = read(directory / 'brand.json')
     require(not (config.keys() - FIELDS), f'{brand}: unknown fields {config.keys() - FIELDS}')
-    for field in ('name', 'productName', 'exeName', 'tagline'):
+    for field in ('name', 'productName', 'exeName', 'policyKey', 'tagline'):
         require(isinstance(config.get(field), str) and config[field].strip(), f'{brand}: missing {field}')
     for key, value in config.items():
         if key == 'catalog':
@@ -99,6 +100,11 @@ def validate(root, brand):
     for sibling in directory.parent.glob('*/brand.json'):
         if sibling.parent != directory:
             require(read(sibling).get('exeName', '').casefold() != exe.casefold(), 'duplicate executable name')
+    # Two brands on one policy key would obey each other's Group Policy.
+    require(bool(POLICY_KEY.fullmatch(config['policyKey'])), r'policyKey must look like Vendor\Product')
+    for sibling in directory.parent.glob('*/brand.json'):
+        if sibling.parent != directory:
+            require(read(sibling).get('policyKey', '').casefold() != config['policyKey'].casefold(), 'duplicate policyKey')
     for key in ('websiteURL', 'supportURL'):
         if config.get(key):
             https(config[key])
@@ -165,6 +171,7 @@ def create(root, args):
         if asset:
             require(Path(asset).is_file(), f'asset not found: {asset}')
     config = dict(name=args.name, productName=args.name + ' Installer', exeName=brand + '-Installer',
+                  policyKey=(re.sub(r'[^A-Za-z0-9]', '', args.name) or brand.replace('-', '')) + '\\Installer',
                   publisher=args.publisher, fileDescription=args.name + ' Installer',
                   copyright=f'Copyright {args.publisher}', websiteURL=args.website, supportURL=args.support,
                   tagline=f'Install {args.name} and keep Windows.', logoEmoji='🐧',

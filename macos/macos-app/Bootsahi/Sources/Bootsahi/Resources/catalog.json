@@ -2,6 +2,7 @@
   "generatedAt": "catalog/catalog.json",
   "entries": [
     {
+      "id": "bonito-gnome",
       "variant": "bonito",
       "desktop": "gnome",
       "stream": "stable",
@@ -12,6 +13,7 @@
       "verified": true
     },
     {
+      "id": "grouper-gnome",
       "variant": "grouper",
       "desktop": "gnome",
       "stream": "stable",

@@ -39,6 +39,7 @@ var ProtocolMethods = []string{
 	"GetInstallSteps",
 	"GetNativeConfiguration",
 	"GetNativeInstallSpace",
+	"GetManagedPolicy",
 	"GetSessionCandidates",
 	"StartInstall",
 	"PrepareNativeInstall",
@@ -340,7 +341,7 @@ func (s *Server) dispatch(ctx context.Context, req jsonrpcRequest) (any, *jsonrp
 	if s.assessmentOnly {
 		switch req.Method {
 		case "GetStatus", "GetLastRun", "GetRecoveryVerdict", "GetInstallRecovery":
-		case "GetNativeConfiguration", "GetNativeInstallSpace":
+		case "GetNativeConfiguration", "GetNativeInstallSpace", "GetManagedPolicy":
 			if s.configurationRead == nil {
 				return nil, &jsonrpcError{Code: errCodeMethodNotFound, Message: "method unavailable in assessment session"}
 			}
@@ -383,6 +384,17 @@ func (s *Server) dispatch(ctx context.Context, req jsonrpcRequest) (any, *jsonrp
 			return nil, &jsonrpcError{Code: errCodeMethodNotFound, Message: "method unavailable in this session"}
 		}
 		return s.installSpace(ctx, req.Params)
+	case "GetManagedPolicy":
+		// Read-only: the organization's effective Group Policy, so the
+		// shell can turn modes off before it reads the configuration.
+		if len(req.Params) != 0 && string(req.Params) != "null" {
+			return nil, &jsonrpcError{Code: errCodeInvalidParams, Message: "managed policy accepts no parameters"}
+		}
+		policy, err := managedPolicyReader()
+		if err != nil {
+			return nil, &jsonrpcError{Code: errCodeInternal, Message: err.Error(), Data: map[string]string{"reasonCode": reasonPolicyUnreadable}}
+		}
+		return policy, nil
 	case "GetSupportPolicy":
 		return s.app.GetSupportPolicy(), nil
 
@@ -424,7 +436,7 @@ func (s *Server) dispatch(ctx context.Context, req jsonrpcRequest) (any, *jsonrp
 			return nil, &jsonrpcError{Code: errCodeInvalidParams, Message: fmt.Sprintf("invalid StartInstall params: %v", err)}
 		}
 		if err := s.app.StartInstall(cfg); err != nil {
-			return nil, &jsonrpcError{Code: errCodeInternal, Message: err.Error()}
+			return nil, &jsonrpcError{Code: errCodeInternal, Message: err.Error(), Data: policyErrorData(err)}
 		}
 		return nil, nil
 

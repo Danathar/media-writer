@@ -2,10 +2,15 @@
 
 wootc is a consumer Windows-to-Linux installer, **not** a fleet deployment or
 endpoint-management system. This guide organizes a supervised pilot on one
-authorized, recoverable PC at a time. There is no implied unattended rollout,
-domain migration, enterprise support agreement or zero-data-loss guarantee.
-The [enterprise migration specification](specs/enterprise-migration.md) is a
-proposal, not shipped fleet functionality.
+authorized, recoverable PC at a time. There is no domain migration,
+enterprise support agreement or zero-data-loss guarantee.
+
+After a pilot passes, you can control the app with machine policy and move PCs
+without user input. [Group Policy and unattended migration](group-policy.md)
+gives the policy keys, the templates and the `assess` and `install --managed`
+commands. Use only that path for a managed rollout, and start with the pilot
+below. For the parts that exist now, see the
+[enterprise migration specification](specs/enterprise-migration.md).
 
 Use [current status](status.md) to select the release and supported journey.
 The [manual test guide](manual-testing.md) is for the legacy native path.
@@ -70,7 +75,8 @@ or enterprise SSO to a new Linux account.
 1. Pin the tag, Windows asset name/hash, image and approved storage plan in the
    local change record. Use the [download guide](getting-started.md) and the
    build's matching [user guide](user-guide.md). Do not invent silent-install
-   flags or deploy to a group policy collection.
+   flags. For a managed rollout after the pilot, use only the path in
+   [Group Policy and unattended migration](group-policy.md).
 2. Capture a pre-change baseline for your change record: boot entries, owned
    ESP files, partition layout, encryption and power settings. Keep sensitive
    machine/account information in your own approved storage.

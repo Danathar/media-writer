@@ -1,8 +1,23 @@
 # Enterprise migration — proposal
 
-Status: design proposal, 2026-09-26. The interfaces below do not yet exist.
+Status: design proposal, 2026-09-26. Most interfaces below do not exist yet.
 See the [status matrix](../status.md#buildtest-matrix) for current support.
 This spec does not change that support or the release gates.
+
+### What exists now (2026-11)
+
+A first part of P2 exists. [Group Policy and unattended migration](../group-policy.md) describes it.
+
+| Proposal | What exists |
+|---|---|
+| Policy for the endpoint (§2, §5) | Machine Group Policy in `HKLM\SOFTWARE\Policies\<policyKey>`, with ADMX and ADML templates. It has no signature and no plan ID. |
+| `assess` (§3, §4) | `assess --json` on the engine. It only reads, and gives exit code 0, 10, 20 or 30. |
+| Managed command (§4) | `install --managed` takes every choice from the `ManagedInstall` policy. It has no `plan`, `stage`, `arm` or `repair` steps and no operation ID. |
+| JSON result (§4) | `schemaVersion`, `state`, `reasonCode`, `retryable` and `nextAction`. |
+| MSI (§4) | A per-machine MSI installs the app and the templates. No MSI property can start or change a migration. |
+| SYSTEM execution (§2) | Not done. The engine runs only as the signed-in administrator. |
+
+The Windows service, the fleet controller, signed plans and the identity adapters do not exist.
 
 ## 1. Product priority
 

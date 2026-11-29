@@ -45,25 +45,29 @@ FIELDS = {
     "catalogSite": r"[A-Za-z0-9.-]+\.[A-Za-z]{2,}",
     # GitHub owner/repo of this repository: releases, issues, module path.
     "repository": r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+",
+    # Windows Group Policy key under HKLM\SOFTWARE\Policies (`Vendor\Product`).
+    # JSON files hold it with an escaped backslash; ESCAPED handles that form.
+    "policyKey": r"[A-Za-z0-9]+(?:\\[A-Za-z0-9]+)*",
 }
+ESCAPED = frozenset({"policyKey"})
 ALL = frozenset(FIELDS)
 
 # (path globs, fields replaced there). Globs match repository-relative paths.
 SURFACE: list[tuple[tuple[str, ...], frozenset[str]]] = [
     (("linux/*", "linux/**"), ALL),
     (("helper/*", "helper/**"), ALL - {"osName"}),
-    (("desktop/*", "desktop/**"), ALL),
     (("macos/macos-app/Bootsahi/*", "macos/macos-app/Bootsahi/**",
       "macos/scripts/build-app.sh", "macos/scripts/make-dmg.sh", "macos/scripts/build-media-helper.sh"), ALL),
     # The WinUI shell's display names come from wootc's own brands
     # (windows/app/branding/<id>/brand.json), so osName is not replaced here.
     (("windows/shell/*", "windows/shell/**"), ALL - {"osName"}),
-    (("windows/app/branding/tunaos/brand.json",), frozenset({"productName"})),
+    (("windows/app/branding/tunaos/brand.json",), frozenset({"productName", "policyKey"})),
     (("windows/app/catalog_sync.py", "windows/app/catalog_sync_test.py"), frozenset({"repository"})),
     (("catalog/schema/catalog.schema.json",), frozenset({"productName"})),
     ((".github/workflows/release.yml", ".github/workflows/linux.yml", ".github/workflows/helper.yml",
-      ".github/workflows/desktop-media-writer-windows.yml", ".github/workflows/macos-bootsahi-app-build.yml"), ALL),
-    # Only the link scheme here: the TunaOS-Installer names are wootc's brand.
+      ".github/workflows/macos-bootsahi-app-build.yml"), ALL),
+    # Only the link scheme here: the TunaOS-Installer names are wootc's brand,
+    # and the MSI's release file name is read from brand/brand.json at run time.
     ((".github/workflows/windows-winui-preview.yml",), frozenset({"urlScheme"})),
     (("README.md",), ALL),
     # The ISO-builder website names the writer, its downloads and its own site.
@@ -159,6 +163,9 @@ def apply(old: dict, new: dict, files: list[str]) -> list[str]:
     for rel in files:
         fields = surface_fields(rel)
         pairs = {old[f]: new[f] for f in fields if old[f] != new[f]}
+        for f in fields & ESCAPED:
+            if old[f] != new[f]:
+                pairs[json.dumps(old[f])[1:-1]] = json.dumps(new[f])[1:-1]
         if "urlScheme" in fields and old["urlScheme"] != new["urlScheme"]:
             # Link parsers are case-insensitive, and their tests say so in capitals.
             pairs[old["urlScheme"].upper()] = new["urlScheme"].upper()
@@ -195,7 +202,8 @@ def check(brand: dict, files: list[str]) -> list[str]:
             continue
         if fields:
             for f in fields:
-                if not found[f] and re.search(token(brand[f]), text):
+                forms = {brand[f], json.dumps(brand[f])[1:-1]} if f in ESCAPED else {brand[f]}
+                if not found[f] and any(re.search(token(v), text) for v in forms):
                     found[f] = True
         elif not rel.endswith(".md") and not matches(rel, EXCLUDE):
             for f, rx in guarded.items():

@@ -2,6 +2,7 @@
   "name": "Aurora",
   "productName": "Aurora Installer",
   "exeName": "Aurora-Installer",
+  "policyKey": "Aurora\\Installer",
   "tagline": "Simply delightful — a clean, reliable desktop, and your Windows files come along.",
   "logoEmoji": "",
   "fontFamily": "Geist",

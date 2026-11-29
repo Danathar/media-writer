@@ -10,7 +10,8 @@ struct CatalogView: View {
         /// outcome this project can produce (#41). An entry must also name a
         /// signer the app trusts at compile time; the bootstrap agent refuses
         /// any other at first boot, after the disk is repartitioned (#193).
-        let verified = (flow.catalog?.entries ?? []).filter { $0.isOfferable }
+        /// The organization's AllowedImages policy narrows the list further.
+        let verified = flow.offeredEntries
 
         return WizardPage(
             symbol: "shippingbox",
@@ -83,10 +84,14 @@ struct CatalogView: View {
 
     @ViewBuilder
     private var emptyState: some View {
-        let message = "No harness-verified images are available right now. "
-                    + "Every image offered here must pass the Asahi golden-manifest "
-                    + "harness (tuna-os/tunaOS#910) before it appears — an "
-                    + "unverified image can leave a Mac unbootable (#41)."
+        // Empty while verified images exist: the organization's policy removed them all.
+        let filteredByPolicy = (flow.catalog?.entries ?? []).contains { $0.isOfferable }
+        let message = filteredByPolicy
+            ? ManagedPolicy.noAllowedImages
+            : "No harness-verified images are available right now. "
+            + "Every image offered here must pass the Asahi golden-manifest "
+            + "harness (tuna-os/tunaOS#910) before it appears — an "
+            + "unverified image can leave a Mac unbootable (#41)."
         if #available(macOS 14.0, *) {
             ContentUnavailableView {
                 Label("No images available", systemImage: "shippingbox")

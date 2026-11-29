@@ -47,6 +47,7 @@ func effectiveBrandingAt(root string) Branding {
 	// embedded brand or a runtime overlay cannot report a version this
 	// binary is not.
 	b.Version = buildVersion()
+	b.PolicyKey = policyKey()
 	b.WebsiteURL = safeBrandURL(b.WebsiteURL)
 	b.SupportURL = safeBrandURL(b.SupportURL)
 	return b

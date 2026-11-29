@@ -7,6 +7,7 @@
     "name",
     "productName",
     "exeName",
+    "policyKey",
     "tagline"
   ],
   "properties": {
@@ -51,6 +52,11 @@
     "exeName": {
       "type": "string",
       "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+    },
+    "policyKey": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9]+(\\\\[A-Za-z0-9]+)*$",
+      "description": "Group Policy key below HKLM\\SOFTWARE\\Policies that this brand's engine reads (docs/group-policy.md). Unique across brands."
     },
     "publisher": {
       "type": "string",

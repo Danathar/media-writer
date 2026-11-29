@@ -135,7 +135,7 @@ tunaos-media-writer://build?target=yellowfin%3Agnome%3Alinux%2Famd64
 |---|---|---|
 | Linux | `MimeType=x-scheme-handler/tunaos-media-writer;` and `Exec=tunaos-media-writer %u` in the desktop file (Flatpak exports it) | `GApplication` is unique: the second launch forwards its command line to the running window and exits |
 | macOS | `CFBundleURLTypes` in `Info.plist`; SwiftUI `onOpenURL` | Launch Services delivers it to the running app's one window |
-| Windows | The MSI writes `HKCR\tunaos-media-writer` (`URL Protocol`, `shell\open\command` = `"…\TunaOSMediaWriter.exe" "%1"`), removed on uninstall | A new instance (the app has no single-instance mode) |
+| Windows | The MSI (and the setup) writes `HKLM\Software\Classes\tunaos-media-writer` (`URL Protocol`, `shell\open\command` = `"…\bundle\Wootc.Shell.exe" "%1"`); removal deletes the key while it still names that shell | A new instance (the app has no single-instance mode) |
 
 ## Release assets
 
@@ -159,7 +159,7 @@ The values record what the platform jobs actually did, never secret presence:
 `media-writer-macos.yml` uploads an artifact named `signing-macos` holding
 `signing-macos.json` = `{"macos":"developer-id-notarized"}` only after
 signing, notarization and stapling succeeded, else `{"macos":"adhoc"}`;
-`media-writer-windows.yml` uploads `signing-windows-x64` holding
+`windows-winui-preview.yml` (called with a brand) uploads `signing-windows-x64` holding
 `signing-windows-x64.json` = `{"windows-x64":"authenticode"}` only after the
 MSI's Authenticode signature verified, else `{"windows-x64":"unsigned"}`.
 The release fails if either is missing or holds another value. Flatpak

@@ -311,7 +311,14 @@ func (a *App) GetSupportPolicy() SupportPolicy {
 }
 
 func supportPolicyAt(root string) SupportPolicy {
-	return supportPolicyFor(supportChannelAt(root), effectiveBrandingAt(root), os.Getenv("WOOTC_E2E_DRIVE") == "1")
+	pol := supportPolicyFor(supportChannelAt(root), effectiveBrandingAt(root), os.Getenv("WOOTC_E2E_DRIVE") == "1")
+	m, err := managedPolicyReader()
+	if err != nil {
+		// An unreadable policy must not open the custom image entry.
+		pol.CustomImageAllowed = false
+		return pol
+	}
+	return m.applySupport(pol)
 }
 
 // ── System information ────────────────────────────────────────────────────────
@@ -347,7 +354,11 @@ type Branding struct {
 	ProductName string `json:"productName"`
 	// ExeName names the release asset ("Bazzite-Installer" → .exe). Consumed
 	// by the release workflow, carried here so one file defines a brand.
-	ExeName         string `json:"exeName"`
+	ExeName string `json:"exeName"`
+	// PolicyKey names this brand's Group Policy key below
+	// HKLM\SOFTWARE\Policies (docs/group-policy.md). Only the compiled brand
+	// sets it: a runtime brand.json overlay cannot move where policy is read.
+	PolicyKey       string `json:"policyKey"`
 	Publisher       string `json:"publisher"`
 	Copyright       string `json:"copyright"`
 	FileDescription string `json:"fileDescription"`
@@ -413,6 +424,8 @@ func (a *App) installPolicy(systemInfo func() SystemInfo) installPolicy {
 		support: a.GetSupportPolicy(), images: a.GetImages, systemInfo: systemInfo,
 		checkPlatform: validatePlatformConfig, checkSpace: checkInstallSpace,
 		profiles: resolveProfileAccounts, detectedApps: detectInstalledApps,
+		managed:       managedPolicyReader,
+		policyCatalog: func() ([]Image, error) { return policyCatalogAt(wootcDir()) },
 	}
 }
 

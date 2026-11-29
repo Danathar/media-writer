@@ -73,7 +73,11 @@ public sealed class ConsumerConfiguration
     public string Password { private get; set; } = "";
     public string PasswordConfirmation { private get; set; } = "";
     public string Hostname { get; set; } = "";
-    public int DiskSizeGb { get; set; }
+    // A disk size the organization fixed (DiskSizeGB policy) wins over any
+    // value the form or a directive sets; the engine refuses another size.
+    public int? FixedDiskSizeGb { get; private set; }
+    public int DiskSizeGb { get => FixedDiskSizeGb ?? diskSizeGb; set => diskSizeGb = value; }
+    private int diskSizeGb;
     public string Encryption { get; set; } = "";
     public string LuksPassphrase { private get; set; } = "";
     public bool WindowsLook { get; set; }
@@ -146,6 +150,16 @@ public sealed class ConsumerConfiguration
         ProfileWarnings = Array.Empty<string>();
     }
 
+    // Machine policy on the observed catalogue. The engine already drops
+    // images that AllowedImages does not match, so the shell only preselects
+    // DefaultImage when the observation offers it, and fixes the disk size.
+    public void ApplyOrganizationPolicy(OrganizationPolicy policy)
+    {
+        FixedDiskSizeGb = policy.DiskSizeGb;
+        if (policy.DefaultImage.Length != 0 && Images.Any(image => image.Id == policy.DefaultImage))
+            SelectImage(policy.DefaultImage);
+    }
+
     public bool SelectImage(string id)
     {
         selected = catalogue?.Images.SingleOrDefault(image => image.Id == id);
@@ -211,7 +225,7 @@ public sealed class ConsumerConfiguration
 
     private void FitDiskSize()
     {
-        if (MaximumDiskSizeGb is int largest && DiskSizeGb > largest && largest >= 20) DiskSizeGb = largest / 5 * 5;
+        if (FixedDiskSizeGb is null && MaximumDiskSizeGb is int largest && DiskSizeGb > largest && largest >= 20) DiskSizeGb = largest / 5 * 5;
     }
 
     public string FormProblem
@@ -241,8 +255,10 @@ public sealed class ConsumerConfiguration
             if (DiskSizeGb > storage.MaximumRootDiskSizeGb) return "The selected volume does not have enough available space.";
             if (MaximumDiskSizeGb is not int largest) return $"Checking how much working space {selected.Name} needs while it installs.";
             long freeGb = storage.FreeBytes / (1L << 30);
-            if (largest < 20)
-                return $"{storage.DriveLetter}: has {freeGb} GB free, and {KeptFreeReason()} has to stay free beside the Linux disk. Free up space first.";
+            if (largest < 20 || (FixedDiskSizeGb is int fixedSize && fixedSize > largest))
+                return FixedDiskSizeGb is int fixedGb
+                    ? PolicyText.FixedDiskSizeTooLarge(storage.DriveLetter, freeGb, KeptFreeReason(), fixedGb)
+                    : $"{storage.DriveLetter}: has {freeGb} GB free, and {KeptFreeReason()} has to stay free beside the Linux disk. Free up space first.";
             if (DiskSizeGb > largest)
                 return $"{storage.DriveLetter}: has {freeGb} GB free, and {KeptFreeReason()} has to stay free beside the Linux disk. Choose {largest} GB or less, or free up space first.";
             return "";

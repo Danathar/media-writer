@@ -1,0 +1,27 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <!--
+    Windows Installer package for one brand. build-msi.ps1 sets every
+    property below; run it instead of building this project directly.
+  -->
+  <PropertyGroup>
+    <Platform>x64</Platform>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <DefineConstants>BundleDir=$(BundleDir);PolicyDir=$(PolicyDir);BrandId=$(BrandId);ProductName=$(ProductName);Publisher=$(Publisher);ProductVersion=$(ProductVersion);UpgradeCode=$(UpgradeCode);LinkSchemeComponent=$(LinkSchemeComponent);StartMenuComponent=$(StartMenuComponent)</DefineConstants>
+    <!--
+      ../../Directory.Build.props turns warnings into errors for the C#
+      projects. The bundle is a self-contained WinUI publish folder, and its
+      third-party files raise validation warnings that this package cannot
+      fix, so warnings stay warnings here and remain in the build log.
+    -->
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <!--
+      ICE03: some Windows App SDK DLLs list more resource languages than the
+      File.Language column holds. ICE57: a per-machine Start menu shortcut
+      keeps its key path under HKMU, which ICE57 reports as mixed data.
+    -->
+    <SuppressIces>ICE03;ICE57</SuppressIces>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WixToolset.Util.wixext" Version="5.0.2" />
+  </ItemGroup>
+</Project>

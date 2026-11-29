@@ -93,6 +93,17 @@ struct CatalogEntry: Codable, Identifiable, Hashable {
     /// never complete the recoveryOS blessing flow with an image that has
     /// not been proven bootable on Apple hardware.
     var verified: Bool
+    /// The shared catalog's ID (`bonito-gnome`), key `id` in catalog.json.
+    /// Managed preferences name images by it (ManagedPolicy). Optional so
+    /// a catalog without IDs still decodes; such entries match only by
+    /// image reference.
+    var catalogId: String? = nil
+
+    enum CodingKeys: String, CodingKey {
+        case catalogId = "id"
+        case variant, desktop, stream, imgref, description
+        case cosignIdentity, cosignIssuer, verified
+    }
 }
 
 struct Catalog: Codable {

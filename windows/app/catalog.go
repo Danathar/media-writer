@@ -23,22 +23,43 @@ func imageNeedsMok(ref string) bool {
 	return false
 }
 
-// GetImages resolves enterprise overrides, offline bundles, branding, and the
-// active release-channel gate into the catalog exposed through Wails.
+// GetImages resolves enterprise overrides, offline bundles, branding, the
+// active release-channel gate and the AllowedImages policy into the catalog
+// exposed through Wails.
 func (a *App) GetImages() ([]Image, error) {
 	return imagesAt(wootcDir())
 }
 
 func imagesAt(root string) ([]Image, error) {
-	custom := filepath.Join(root, "images.json")
-	if data, err := os.ReadFile(custom); err == nil {
-		var override []Image
-		if json.Unmarshal(data, &override) == nil && len(override) > 0 {
-			return override, nil
-		}
+	images, err := channelImagesAt(root)
+	if err != nil {
+		return nil, err
 	}
+	m, err := managedPolicyReader()
+	if err != nil {
+		return nil, err
+	}
+	return m.filterImages(images), nil
+}
 
+func channelImagesAt(root string) ([]Image, error) {
+	if override, ok := overrideImagesAt(root); ok {
+		return override, nil
+	}
 	return resolveImageCatalogue(brandFS, brandID, effectiveBrandingAt(root), supportPolicyAt(root), readBundleInfoAt(filepath.Join(root, "bundle")))
+}
+
+// overrideImagesAt is the enterprise images.json override, when present.
+func overrideImagesAt(root string) ([]Image, bool) {
+	data, err := os.ReadFile(filepath.Join(root, "images.json"))
+	if err != nil {
+		return nil, false
+	}
+	var override []Image
+	if json.Unmarshal(data, &override) != nil || len(override) == 0 {
+		return nil, false
+	}
+	return override, true
 }
 
 // Resolve the existing catalogue with explicit metadata observations. Both

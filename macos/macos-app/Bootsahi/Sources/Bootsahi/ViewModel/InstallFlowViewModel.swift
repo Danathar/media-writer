@@ -39,6 +39,14 @@ final class InstallFlowViewModel: ObservableObject {
         targetImgref: "", rootPartition: nil, espPartition: nil,
         filesystem: "btrfs", hostname: "")
 
+    /// The organization's policy (ManagedPolicy): AllowedImages narrows the
+    /// entries on offer, and DefaultImage preselects one.
+    let policy: ManagedPolicy
+
+    init(policy: ManagedPolicy = ManagedPolicy()) {
+        self.policy = policy
+    }
+
     private var process: InstallerProcess?
     private var e2eTimer: Timer?
     private var logWriter: InstallLogWriter?
@@ -76,7 +84,7 @@ final class InstallFlowViewModel: ObservableObject {
         case .selectCatalogEntry(let imgref):
             // Same filter as CatalogView: drive mode must not reach an entry
             // a user could not click.
-            selectedEntry = catalog?.entries.first { $0.imgref == imgref && $0.isOfferable }
+            selectedEntry = offeredEntries.first { $0.imgref == imgref }
         case .setHostname(let value):
             config.hostname = value
         case .setUser(let username, let fullname, let password):
@@ -152,6 +160,14 @@ final class InstallFlowViewModel: ObservableObject {
     func loadCatalog(from url: URL) {
         guard let data = try? Data(contentsOf: url) else { return }
         catalog = try? JSONDecoder().decode(Catalog.self, from: data)
+        if let selected = selectedEntry, offeredEntries.contains(selected) { return }
+        selectedEntry = policy.preselection(in: offeredEntries)
+    }
+
+    /// The entries a user may pick: harness-verified, signed by a trusted
+    /// signer, and allowed by the organization's policy.
+    var offeredEntries: [CatalogEntry] {
+        (catalog?.entries ?? []).filter { $0.isOfferable && policy.allows($0) }
     }
 
     func advanceToCatalog() {
@@ -160,10 +176,11 @@ final class InstallFlowViewModel: ObservableObject {
     }
 
     func advanceToOptions() {
-        // CatalogView already hides entries that are not offerable; this guard
+        // CatalogView already hides entries that are not offered; this guard
         // keeps the config writer from ever naming a signer the compiled-in
-        // policy (and so the bootstrap agent) does not trust (#193).
-        guard step == .catalog, let entry = selectedEntry, entry.isOfferable else { return }
+        // policy (and so the bootstrap agent) does not trust (#193), or an
+        // image the organization does not allow.
+        guard step == .catalog, let entry = selectedEntry, entry.isOfferable, policy.allows(entry) else { return }
         config.targetImgref = entry.imgref
         config.cosignIdentity = entry.cosignIdentity
         config.cosignIssuer = entry.cosignIssuer
@@ -328,9 +345,10 @@ final class InstallFlowViewModel: ObservableObject {
         selectedEntry: CatalogEntry? = nil,
         config: InstallConfig? = nil,
         log: [BackendMessage] = [],
-        pendingAsk: BackendAsk? = nil
+        pendingAsk: BackendAsk? = nil,
+        policy: ManagedPolicy = ManagedPolicy()
     ) -> InstallFlowViewModel {
-        let vm = InstallFlowViewModel()
+        let vm = InstallFlowViewModel(policy: policy)
         vm.step = step
         vm.catalog = catalog
         vm.selectedEntry = selectedEntry

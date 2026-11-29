@@ -9,7 +9,7 @@ on:
   # catalog/catalog.json into the app's catalog; a catalog change must
   # re-validate that projection.
   pull_request:
-    paths: ["macos/**", ".github/workflows/macos-*.yml", "catalog/**"]
+    paths: ["macos/**", ".github/workflows/macos-*.yml", "catalog/**", "brand/brand.json"]
   workflow_dispatch:
     inputs:
       install_target_image:
@@ -18,7 +18,7 @@ on:
         type: string
   push:
     branches: [main]
-    paths: ["macos/**", ".github/workflows/macos-*.yml", "catalog/**"]
+    paths: ["macos/**", ".github/workflows/macos-*.yml", "catalog/**", "brand/brand.json"]
 
 permissions:
   contents: read
@@ -56,6 +56,8 @@ jobs:
         run: ./scripts/validate-catalog.sh
       - name: Test catalog sync
         run: python3 scripts/test_sync_catalog.py
+      - name: Test the managed-preferences profile generator
+        run: python3 scripts/test_make_mobileconfig.py
   selftest:
     runs-on: ubuntu-26.04
     steps:

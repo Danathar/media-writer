@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "derivation": "upgradeCode = uuid5(namespace, brand); linkSchemeComponent = uuid5(namespace, brand + '/link-scheme'); startMenuComponent = uuid5(namespace, brand + '/start-menu'). Never change a value after a release: a new UpgradeCode installs beside the old package instead of upgrading it.",
+  "namespace": "58fe2f57-6365-4b8c-973b-708ef78a76b2",
+  "brands": {
+    "aurora": {
+      "upgradeCode": "2f1d2378-d48b-51bb-9c4b-0c7a697e916c",
+      "linkSchemeComponent": "e9462dc1-3290-521e-9f4e-0b62f71176a6",
+      "startMenuComponent": "5e95b2a8-27ad-5f6d-997e-81fdd9d7fc0d"
+    },
+    "bazzite": {
+      "upgradeCode": "6ac3be50-e191-5edd-bcba-d408100c2c87",
+      "linkSchemeComponent": "c4bd1daa-b233-5061-9946-5d52cdd347da",
+      "startMenuComponent": "a3d07cd5-61c9-5d88-bfa2-4a3ff89d3ee0"
+    },
+    "bluefin": {
+      "upgradeCode": "618027fa-fa0d-5260-bdf8-fe173fcf7112",
+      "linkSchemeComponent": "fbaa12dd-0043-57a6-a904-60710e2848f2",
+      "startMenuComponent": "18026e39-24ac-5eb4-b5ef-96c12b049b98"
+    },
+    "tunaos": {
+      "upgradeCode": "ad540cb9-0083-5814-aff3-3b38d3eee444",
+      "linkSchemeComponent": "5867a14b-c69a-5620-b6d3-f7f919ed2760",
+      "startMenuComponent": "098eabeb-ee8e-510f-97aa-fa457b93f637"
+    },
+    "wootc": {
+      "upgradeCode": "3f82c107-5f26-5f22-8188-726cb1d171dc",
+      "linkSchemeComponent": "f14bb460-0dd5-5f4f-83ff-e36db4db76b4",
+      "startMenuComponent": "9e0dc04d-dee4-5dc5-a8fe-59ad906a19f2"
+    }
+  }
+}

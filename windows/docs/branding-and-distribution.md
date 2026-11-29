@@ -98,6 +98,7 @@ fields:
   "name": "Bazzite",
   "productName": "Bazzite Installer",
   "exeName": "Bazzite-Installer",
+  "policyKey": "Bazzite\\Installer",
   "tagline": "Play on Linux — keep your Windows files.",
   "logoEmoji": "🎮",
   "accent": "#7b5cff", "accentText": "#ffffff",
@@ -116,6 +117,9 @@ fields:
   `catalog_sync.py` generates its list with only the proven images (see
   [architecture-boundary.md](architecture-boundary.md)).
 - `defaultImage`: pre-selected card.
+- `policyKey`: the Group Policy key below `HKLM\SOFTWARE\Policies`. Each brand
+  needs its own key. A runtime `brand.json` cannot change it. See
+  [Group Policy](group-policy.md).
 - `hideCustomImage`: branded builds hide the custom-OCI field regardless of
   support policy.
 - `preloadImage`: brand wants the image fetched on Windows (§3) — on for

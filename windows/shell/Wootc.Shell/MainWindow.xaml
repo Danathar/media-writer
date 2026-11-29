@@ -11,13 +11,19 @@
         <TextBlock x:Name="DistributionName" AutomationProperties.AutomationId="DistributionName" />
       </StackPanel>
     </StackPanel>
+    <!-- Machine policy (HKLM\SOFTWARE\Policies\<policyKey>): a notice when any
+         policy is set, and the page shown when both modes are turned off. -->
+    <TextBlock x:Name="PolicyNotice" Visibility="Collapsed" TextWrapping="Wrap" AutomationProperties.AutomationId="PolicyNotice" />
+    <TextBlock x:Name="PolicyTurnedOff" Visibility="Collapsed" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.AutomationId="PolicyTurnedOff" />
     <!-- The mode chooser. Moving this PC is selected at start, so the
          migration flow, its UI tests and the E2E drive start unchanged;
-         a tunaos-media-writer:// link or the target argument opens the writer. -->
+         a tunaos-media-writer:// link or the target argument opens the writer.
+         Policy can turn either mode off, and then refuses links. -->
     <RadioButtons x:Name="ModeChoice" Header="What would you like to do?" MaxColumns="2" AutomationProperties.Name="What would you like to do?" AutomationProperties.AutomationId="ModeChoice">
       <RadioButton x:Name="MigrateModeChoice" AutomationProperties.AutomationId="MigrateMode" />
       <RadioButton x:Name="WriteModeChoice" AutomationProperties.AutomationId="WriteMode" />
     </RadioButtons>
+    <TextBlock x:Name="PolicyLinkRefusal" Visibility="Collapsed" TextWrapping="Wrap" AutomationProperties.AutomationId="PolicyLinkRefusal" />
     <writer:MediaWriterView x:Name="WriterView" Visibility="Collapsed" />
     <StackPanel x:Name="MigratePanel" Spacing="18" AutomationProperties.AutomationId="MigratePanel">
     <TextBlock x:Name="PreviewHeading" Text="Native installer preview" FontSize="20" FontWeight="SemiBold" />
@@ -57,6 +63,7 @@
       <PasswordBox x:Name="LinuxPasswordConfirmation" AutomationProperties.Name="Confirm Password" Header="Confirm Password" PasswordChanged="ConfigurationChanged" AutomationProperties.AutomationId="LinuxPasswordConfirmation" />
       <TextBox x:Name="LinuxHostname" AutomationProperties.Name="Computer name" Header="Computer name" TextChanged="ConfigurationChanged" AutomationProperties.AutomationId="LinuxHostname" />
       <NumberBox x:Name="LinuxDiskSize" AutomationProperties.Name="Linux disk size (GB)" Header="Linux disk size (GB)" Minimum="20" Maximum="2048" ValueChanged="ConfigurationChanged" AutomationProperties.AutomationId="LinuxDiskSize" />
+      <TextBlock x:Name="FixedDiskSizeText" Visibility="Collapsed" TextWrapping="Wrap" AutomationProperties.AutomationId="FixedDiskSize" />
       <ComboBox x:Name="LinuxEncryption" AutomationProperties.Name="Linux encryption" Header="Linux encryption" SelectionChanged="ConfigurationChanged" AutomationProperties.AutomationId="LinuxEncryption">
         <ComboBoxItem Content="Passphrase" Tag="luks-passphrase" /><ComboBoxItem Content="No encryption" Tag="none" />
       </ComboBox>
