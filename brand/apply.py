@@ -70,6 +70,8 @@ SURFACE: list[tuple[tuple[str, ...], frozenset[str]]] = [
     # and the MSI's release file name is read from brand/brand.json at run time.
     ((".github/workflows/windows-winui-preview.yml",), frozenset({"urlScheme"})),
     (("README.md",), ALL),
+    # Their screenshot sections link this repository's `screenshots` branch.
+    (("windows/README.md", "iso-builder/README.md"), frozenset({"repository"})),
     # The ISO-builder website names the writer, its downloads and its own site.
     # Its text about the distribution (TunaOS images, tunaos.org) is site content.
     (("iso-builder/app/*", "iso-builder/e2e/*", "iso-builder/tests/*", "iso-builder/scripts/generate-downloads.py",

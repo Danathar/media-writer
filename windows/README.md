@@ -33,6 +33,14 @@ TPM auto-unlock is not available yet; LUKS with a passphrase is an option.
 Advanced lets you change those choices. Supported migration helpers can carry files,
 Wi-Fi networks, wallpaper, and taskbar choices. Results depend on the image and helper.
 
+## Screenshots
+
+<img src="https://raw.githubusercontent.com/tuna-os/media-writer/screenshots/windows/startup.png" width="420" alt="The start page of the WinUI app">
+
+CI renders every screen from recorded fixtures. The
+[screenshots branch](https://github.com/tuna-os/media-writer/tree/screenshots#windows-app-winui)
+has the newest set from `main`.
+
 ## Get it
 
 **[⬇ Download TunaOS-Installer.exe](https://github.com/tuna-os/wootc/releases/latest/download/TunaOS-Installer.exe)**

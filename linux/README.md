@@ -11,6 +11,14 @@ Its start page offers two modes:
   TunaOS image with `bootc-rebase` from
   [`../bootc-migrate/`](../bootc-migrate/), run on the host.
 
+## Screenshots
+
+<img src="https://raw.githubusercontent.com/tuna-os/media-writer/screenshots/linux/7-start.png" width="320" alt="The start page"> <img src="https://raw.githubusercontent.com/tuna-os/media-writer/screenshots/linux/1-choose.png" width="320" alt="Choose your desktop">
+
+The UI smoke test takes a screenshot of every step of both modes. The
+[screenshots branch](https://github.com/tuna-os/media-writer/tree/screenshots#linux-app-gtk)
+has the newest set from `main`.
+
 ## Layout
 
 | Path | What |

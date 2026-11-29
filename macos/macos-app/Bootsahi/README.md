@@ -63,6 +63,14 @@ universal app bundle with them in `Contents/MacOS`
 (`scripts/make-dmg.sh`), plus `signing-macos.json` for the release.
 `release.yml` can call it with `package_only: true`.
 
+## Screenshots
+
+<img src="https://raw.githubusercontent.com/tuna-os/media-writer/screenshots/macos/walkthrough.gif" width="480" alt="A walkthrough of the install screens">
+
+CI renders each screen from fixtures. The
+[screenshots branch](https://github.com/tuna-os/media-writer/tree/screenshots#macos-app-swiftui)
+has the newest set from `main`.
+
 ## Build and package
 
 From `macos/`, with Xcode and Go:

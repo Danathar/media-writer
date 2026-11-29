@@ -1,0 +1,72 @@
+name: Screenshots
+
+# Keeps the `screenshots` branch equal to the newest screenshots that CI made
+# on main: the Linux UI smoke, the macOS capture, the WinUI gallery and the
+# website's Playwright run. .github/scripts/collect-screenshots.py downloads
+# them and writes a gallery README; this job force-pushes that tree as one
+# commit, so the branch never grows a history of old images. The docs on main
+# embed images from the branch.
+
+on:
+  # After a run of a workflow that uploads screenshots finishes on main.
+  workflow_run: # zizmor: ignore[dangerous-triggers] runs only for same-repo non-PR runs on main (see the job if); it copies image files from artifacts and never executes them
+    workflows: [media-writer-linux, bootsahi-app-build, WinUI preview, CI]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: "30 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: screenshots
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    if: >-
+      github.event_name != 'workflow_run' || (
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event != 'pull_request' &&
+        github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Collect the newest screenshots from main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/collect-screenshots.py "$RUNNER_TEMP/gallery"
+
+      - name: Publish to the screenshots branch when the sources changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: ${{ runner.temp }}/gallery
+        run: |
+          set -euo pipefail
+          # The manifest names the source runs; same runs means same images.
+          old="$(gh api "repos/$GITHUB_REPOSITORY/contents/manifest.json?ref=screenshots" \
+            -H 'Accept: application/vnd.github.raw' 2>/dev/null || true)"
+          if [ -n "$old" ] && [ "$(jq -S . <<<"$old")" = "$(jq -S . manifest.json)" ]; then
+            echo "Sources unchanged; nothing to publish."
+            exit 0
+          fi
+          git init -q -b screenshots
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Screenshots from the newest main runs"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -c http.extraheader="AUTHORIZATION: basic $auth" \
+            push --force "https://github.com/$GITHUB_REPOSITORY.git" screenshots
+          {
+            echo "### Screenshots published"
+            echo "https://github.com/$GITHUB_REPOSITORY/tree/screenshots#readme"
+          } >> "$GITHUB_STEP_SUMMARY"

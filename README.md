@@ -27,6 +27,19 @@ engine) and [fisherman](https://github.com/tuna-os/fisherman)
 (`windows/fisherman`, a submodule). Other projects, for example the CI of
 tunaOS, import them by module path.
 
+## Screenshots
+
+CI takes these on `main`. The [`Screenshots`](.github/workflows/screenshots.yml)
+workflow copies the newest ones to the
+[`screenshots` branch](https://github.com/tuna-os/media-writer/tree/screenshots#readme),
+which shows every screen of every app.
+
+| Linux | macOS |
+|---|---|
+| <img src="https://raw.githubusercontent.com/tuna-os/media-writer/screenshots/linux/7-start.png" width="380" alt="Linux app: the start page"> | <img src="https://raw.githubusercontent.com/tuna-os/media-writer/screenshots/macos/01-welcome.png" width="380" alt="macOS app: the welcome page"> |
+| **Windows** | **Website** |
+| <img src="https://raw.githubusercontent.com/tuna-os/media-writer/screenshots/windows/startup.png" width="380" alt="Windows app: the start page"> | <img src="https://raw.githubusercontent.com/tuna-os/media-writer/screenshots/website/01-home.png" width="380" alt="iso.tunaos.org: the download page"> |
+
 ## Make your own
 
 Fork this repository, edit `brand/brand.json`, and run
