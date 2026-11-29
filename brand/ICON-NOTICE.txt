@@ -1,0 +1,8 @@
+Application icon
+  brand/icon.svg, brand/icon-192.png, windows/app/build/appicon.svg,
+  windows/app/build/appicon.png and windows/app/build/windows/icon.ico are the
+  Noto Emoji fish, U+1F41F (https://github.com/googlefonts/noto-emoji,
+  2D/svg/emoji_u1f41f.svg), as published in https://github.com/tuna-os/branding
+  (app-icon/). Copyright Google LLC. Licensed under the Apache License,
+  Version 2.0: brand/LICENSE-noto-emoji-images-Apache-2.0.
+  windows/app/rsrc_windows_amd64.syso embeds the same icon.

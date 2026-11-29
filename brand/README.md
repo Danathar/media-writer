@@ -34,7 +34,9 @@ diff, then commit it.
 ## 3. Replace what a script cannot
 
 - **Icons.** `brand/icon.svg` is the Linux icon. `brand/icon-192.png` is the
-  source of the macOS app icon.
+  source of the macOS app icon. The default icon is the Noto Emoji fish (`brand/ICON-NOTICE.txt`).
+  The Windows icon is `windows/app/build/appicon.svg`: run `just build-icon`
+  in `windows/` after you replace it.
 - **Images to install.** `catalog/catalog.json` lists the images that "Move
   this computer" offers. Its `trustedSigners` must name your cosign signers,
   and each `green` or `verified` entry needs evidence (`catalog/README.md`).
