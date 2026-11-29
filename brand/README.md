@@ -16,6 +16,7 @@ in one file, and a script applies it.
 | `homepage` | `https://tunaos.org` | The About and help links (`<homepage>/docs`) |
 | `catalogSite` | `iso.tunaos.org` | The site that serves the USB-installer catalog (`catalog-snapshot.json`) |
 | `repository` | `tuna-os/media-writer` | Your GitHub `owner/repo`: the issue links, the release links and the helper's Go module path |
+| `policyKey` | `TunaOS\MediaWriter` | The Windows Group Policy key (`HKLM\SOFTWARE\Policies\<policyKey>`) and the name of the ADMX template |
 
 ## 2. Apply it
 

@@ -17,11 +17,12 @@ spec.loader.exec_module(apply)
 # The fixture's own brand, not brand.json: a fork's rebrand must not break this test.
 OLD = {"schemaVersion": 1, "osName": "TunaOS", "productName": "TunaOS Media Writer",
        "appId": "org.tunaos.MediaWriter", "urlScheme": "tunaos-media-writer", "assetPrefix": "TunaOS-Media-Writer",
-       "homepage": "https://tunaos.org", "catalogSite": "iso.tunaos.org", "repository": "tuna-os/media-writer"}
+       "homepage": "https://tunaos.org", "catalogSite": "iso.tunaos.org", "repository": "tuna-os/media-writer",
+       "policyKey": "TunaOS\\MediaWriter"}
 NEW = {"schemaVersion": 1, "osName": "AcmeOS", "productName": "Acme Disk Maker",
        "appId": "com.example.DiskMaker", "urlScheme": "acme-disk-maker", "assetPrefix": "Acme-Disk-Maker",
        "homepage": "https://acme.example", "catalogSite": "images.acme.example",
-       "repository": "acme-corp/disk-maker"}
+       "repository": "acme-corp/disk-maker", "policyKey": "Acme\\DiskMaker"}
 
 
 @pytest.fixture
@@ -40,6 +41,8 @@ def repo(tmp_path, monkeypatch):
     write("linux/bin/tunaos-media-writer", "#!/bin/sh\n")
     write("windows/shell/Page.cs", 'const string Os = "TunaOS"; const string S = "tunaos-media-writer";\n')
     write("windows/app/other.go", "// TunaOS stays wootc's brand here\n")
+    # JSON holds the policy key with an escaped backslash.
+    write("windows/app/branding/tunaos/brand.json", '{"productName": "TunaOS Media Writer", "policyKey": "TunaOS\\\\MediaWriter"}\n')
     write("brand/brand.json", json.dumps(OLD))
     subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
     subprocess.run(["git", "add", "-A"], cwd=tmp_path, check=True)
@@ -62,6 +65,8 @@ def test_rebrand_rewrites_values_and_renames_files(repo):
     # The WinUI shell takes its OS name from wootc's brands, not from here.
     assert (repo / "windows/shell/Page.cs").read_text() == 'const string Os = "TunaOS"; const string S = "acme-disk-maker";\n'
     assert (repo / "windows/app/other.go").read_text() == "// TunaOS stays wootc's brand here\n"
+    assert json.loads((repo / "windows/app/branding/tunaos/brand.json").read_text()) == {
+        "productName": "Acme Disk Maker", "policyKey": "Acme\\DiskMaker"}
     assert changed
     assert apply.apply(NEW, NEW, apply.tracked()) == []
 
@@ -83,7 +88,7 @@ def test_check_catches_a_hard_coded_value_outside_the_surface(repo):
 
 @pytest.mark.parametrize("field,value", [
     ("appId", "MediaWriter"), ("urlScheme", "Has Space"), ("homepage", "http://insecure.example"),
-    ("repository", "no-slash"), ("catalogSite", "localhost"),
+    ("repository", "no-slash"), ("catalogSite", "localhost"), ("policyKey", "Has Space\\Key"),
 ])
 def test_invalid_brand_values_are_refused(field, value):
     with pytest.raises(apply.BrandError):

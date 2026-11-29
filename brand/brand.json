@@ -7,5 +7,6 @@
   "assetPrefix": "TunaOS-Media-Writer",
   "homepage": "https://tunaos.org",
   "catalogSite": "iso.tunaos.org",
-  "repository": "tuna-os/media-writer"
+  "repository": "tuna-os/media-writer",
+  "policyKey": "TunaOS\\MediaWriter"
 }
