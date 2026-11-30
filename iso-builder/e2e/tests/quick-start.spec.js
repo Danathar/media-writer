@@ -351,8 +351,8 @@ test.describe("the USB path, in plain words", () => {
       await open(page, options);
       await settled(page);
       await expect(page.locator("#quick-usb")).toHaveText("You need a USB stick of 16 GB or larger; everything on it is erased.");
-      await expect(page.locator("#quick-erase")).toHaveText("Installing erases the computer’s drive. Want to keep Windows? Use wootc.");
-      await expect(page.locator("#quick-erase a")).toHaveAttribute("href", "https://tunaos.org/wootc");
+      await expect(page.locator("#quick-erase")).toHaveText("Installing erases the computer’s drive. Want to keep Windows? TunaOS Media Writer can install TunaOS next to it.");
+      await expect(page.locator("#quick-erase a")).toHaveAttribute("href", "https://github.com/tuna-os/media-writer/releases/latest/download/TunaOS-Media-Writer-Windows-x64.msi");
     }
   });
 
