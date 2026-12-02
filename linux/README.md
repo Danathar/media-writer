@@ -105,16 +105,23 @@ host's polkit agent asks for the administrator password.
 1. **Probe**: `bootc status --json`. bootc needs root on a booted bootc
    system, so a failure is retried as `pkexec bootc status --json`; a host
    without bootc fails both without a prompt, and a package host whose bootc
-   answers unprivileged with no `status.booted` gets no prompt either. A
-   non-zero exit or no `status.booted` shows "This computer runs a system
-   that cannot switch to TunaOS directly. Make a USB installer instead."
-   with a button to the write mode. A dismissed password prompt shows "Try
-   again" instead.
+   answers unprivileged with no `status.booted` gets no prompt either.
+   Without a booted deployment, the app asks the engine about the host:
+   `bootc-rebase rebase --target-image IMAGE --plan-json`, unprivileged and
+   offline. `"from": "package"` marks a package host (Fedora, Ubuntu,
+   Arch). It switches directly and keeps its old system as "Previous
+   system" ([`docs/migrators.md`](../docs/migrators.md), "Switch now,
+   keep"). Any other host shows "This computer runs a system that cannot
+   switch to TunaOS directly. Make a USB installer instead." with a button
+   to the write mode. A dismissed password prompt shows "Try again"
+   instead.
 2. **Choose**: every entry of `tunaos_media_writer/data/catalog.json` with a
    `linux` platform block, minus the one whose `imageRef` is the booted image.
    The best-proven entries come first: green on Windows, then verified on
    macOS, then the rest. The rest are in a separate "Experimental" group at
-   the end, and each one has an "Experimental" tag.
+   the end, and each one has an "Experimental" tag. A package host sees the
+   entries with `"backend": "ostree"` only: the engine has no direct route
+   from a package host to composefs.
 3. **Check**, unprivileged and side by side: `bootc-rebase scan IMAGE` and
    `bootc-rebase rebase --target-image IMAGE --plan`. The page shows the
    verdict as a plain sentence. When the move can go ahead, a "What will
@@ -124,12 +131,19 @@ host's polkit agent asks for the administrator password.
    The scan reasons and the plan text are under "Technical details". The
    verdict is read from the scan's table: `scan --json` (bootc-migrate
    9803b28) does not carry it. Continue is disabled unless the verdict is
-   YES and the plan's `Route:` is implemented.
+   YES and the plan's `Route:` is implemented. On a package host, the dry
+   run `rebase --target-image IMAGE --dry-run --accept-cross-base` takes
+   the place of the scan. Its `Package host decision:` line gives the
+   verdict, and its REFUSED or WARNING lines give the reasons. The "What
+   will happen" list then adds that programs from the package manager do
+   not move over.
 4. **Confirm**: the user types the system's name or `migrate`.
 5. **Migrate**: `pkexec bootc-rebase rebase --target-image IMAGE`, stdin
-   `/dev/null`. A progress bar shows four stages (check, download, install,
-   boot menu), which the app reads from the tool's output markers
-   (`Pulling`, `[phaseN]`, `[deploy]`, `Bootloader:`). stdout and stderr
+   `/dev/null`. A package host adds `--accept-cross-base`. No package moves
+   over on that route, so Ubuntu to Fedora loses nothing more. A progress
+   bar shows four stages (check, download, install, boot menu), which the
+   app reads from the tool's output markers (`Pulling`, `[phaseN]`,
+   `[deploy]`, `Bootloader:`, and `=== Step N/8` on a package host). stdout and stderr
    stream into a log under "Show details". Exit 0 offers "Restart now" and
    "Restart later" (`systemctl reboot` on the host, unprivileged through
    logind). The page also says that the current system stays in the boot

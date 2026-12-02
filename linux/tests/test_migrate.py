@@ -15,6 +15,7 @@ from tunaos_media_writer.host import Host
 from tunaos_media_writer.migrate import (
     RUN_STAGE_COUNT,
     Failure,
+    HostKind,
     InvalidTransition,
     MigrateFlow,
     MigrateStep,
@@ -25,6 +26,8 @@ from tunaos_media_writer.migrate import (
     classify_failure,
     entry_status,
     load_offers,
+    package_source,
+    parse_package_readiness,
     parse_scan,
     plan_implemented,
     run_stage,
@@ -372,3 +375,78 @@ def test_dismissed_password_for_migration(host, run_until, monkeypatch):
     run_until(lambda: flow.step is not MigrateStep.RUNNING)
     assert (flow.step, flow.failure) == (MigrateStep.FAILED, Failure.PERMISSION)
     assert flow.failure_text[1] == strings.MIGRATE_PERMISSION
+
+
+# -- a package host: the direct switch ("Switch now, keep") -------------
+def test_package_source_reads_the_json_after_the_source_line():
+    out = 'Source: package-managed host (dpkg database), not a bootc deployment\n{"from": "package", "to": "ostree"}'
+    assert package_source(out)
+    assert not package_source('{"from": "ostree", "to": "composefs"}')
+    assert not package_source("Error: not a bootc deployment")
+
+
+def test_parse_package_readiness():
+    ready = parse_package_readiness(
+        "=== Package host readiness ===\n  [ok] Boot mode: UEFI\n  [WARNING] SELinux: disabled\n"
+        "Package host decision: ready, with warnings\n")
+    assert ready.compatible is True and ready.reasons == ("SELinux: disabled",)
+    refused = parse_package_readiness(
+        "  [WARNING] SELinux: disabled\n  [REFUSED] Root filesystem: LVM root\n"
+        "Package host decision: refused (see the REFUSED lines above)\n")
+    assert refused.compatible is False and refused.reasons == ("Root filesystem: LVM root",)
+    assert parse_package_readiness("Error: could not read the image").compatible is None
+
+
+def test_run_stage_follows_the_package_route():
+    assert run_stage("=== Step 1/8 · Scan target image ===") == 0
+    assert run_stage("=== Step 2/8 · Pull: ghcr.io/x/y:z ===") == 1
+    assert run_stage("=== Step 6/8 · /var: carrying the live tree into the stateroot ===") == 2
+    assert run_stage("=== Step 8/8 · Bootloader: selecting the target entry ===") == 3
+
+
+@pytest.fixture
+def package_host(host, monkeypatch):
+    monkeypatch.setenv("FAKE_HOST_BOOTC", "missing")
+    monkeypatch.setenv("FAKE_HOST_SOURCE", "package")
+    return host
+
+
+def test_package_host_is_offered_ostree_images_only(package_host, run_until):
+    flow, ctl = probed(package_host, run_until)
+    assert flow.step is MigrateStep.CHOOSE, ctl.details
+    assert flow.host_kind is HostKind.PACKAGE and flow.booted == ""
+    offers = flow.visible_offers
+    assert offers and all(offer.backend == "ostree" for offer in offers)
+    assert DAKOTA not in [offer.image_ref for offer in offers]  # composefs
+    # The route check is unprivileged.
+    assert any(call[-1] == "--plan-json" for call in package_host.calls())
+    assert not any(call[:1] == ["pkexec"] and "--plan-json" in call for call in package_host.calls())
+    assert flow.summary == strings.MIGRATE_SUMMARY_PACKAGE
+
+
+def test_package_host_review_uses_the_readiness_report(package_host, run_until):
+    flow, ctl = reviewed(package_host, run_until, image=BLUEFIN)
+    assert flow.scan.compatible is True and flow.plan.ok, ctl.details
+    assert flow.can_continue
+    assert any("--dry-run" in call and "--accept-cross-base" in call for call in package_host.calls())
+    assert not any(call[:2] == ["bootc-rebase", "scan"] for call in package_host.calls())
+
+
+def test_refused_package_host_cannot_continue(package_host, run_until, monkeypatch):
+    monkeypatch.setenv("FAKE_HOST_READY", "refused")
+    flow, _ctl = reviewed(package_host, run_until, image=BLUEFIN)
+    assert flow.scan.compatible is False and not flow.can_continue
+    assert flow.scan.reasons == ("Root filesystem: LVM root is not supported",)
+
+
+def test_package_host_switches_directly_and_keeps_the_previous_system(package_host, run_until, tmp_path):
+    flow, ctl = reviewed(package_host, run_until, image=BLUEFIN)
+    flow.proceed()
+    ctl.start("migrate")
+    run_until(lambda: flow.step is not MigrateStep.RUNNING)
+    assert flow.step is MigrateStep.DONE, ctl.details
+    binary = str(tmp_path / "host" / "app" / "libexec" / "bootc-rebase")
+    assert ["flatpak-spawn", "--host", "pkexec", binary, "rebase", "--target-image", BLUEFIN,
+            "--accept-cross-base"] in package_host.calls()
+    assert flow.run_stage == RUN_STAGE_COUNT - 1
+    assert flow.way_back == strings.MIGRATE_WAY_BACK_PACKAGE

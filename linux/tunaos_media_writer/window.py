@@ -933,7 +933,7 @@ class MigratePages:
                 strings.PROGRESS_STEP.format(current=flow.run_stage + 1, total=RUN_STAGE_COUNT, name=stage))
             self.running_bar.set_fraction(flow.run_stage / RUN_STAGE_COUNT)
         elif step is MigrateStep.DONE:
-            body = f"{strings.MIGRATE_DONE_BODY.format(name=name)}\n\n{strings.MIGRATE_WAY_BACK}"
+            body = f"{strings.MIGRATE_DONE_BODY.format(name=name)}\n\n{flow.way_back}"
             self.done_status.set_description(GLib.markup_escape_text(body))
         elif step is MigrateStep.FAILED:
             title, body = flow.failure_text
@@ -1000,7 +1000,7 @@ class MigratePages:
         technical.extend(f"- {reason}" for reason in scan.reasons)
         # What happens to this computer, in plain words; only worth reading
         # when the move can go ahead.
-        for row, text in zip(self.summary_rows, strings.MIGRATE_SUMMARY):
+        for row, text in zip(self.summary_rows, flow.summary):
             row.set_title(GLib.markup_escape_text(text.format(name=name)))
         self.summary_group.set_visible(scan.compatible is True and plan.ok)
         self.plan_error.set_label(plan.error if scan.compatible is True else "")

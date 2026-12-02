@@ -189,6 +189,14 @@ MIGRATE_SUMMARY = (
     _("{name} downloads now. Then you restart the computer to finish."),
     _("Your current system stays in the boot menu, so you can go back to it."),
 )
+# The same four lines for a package host (Fedora, Ubuntu, Arch), which
+# switches directly and keeps its old system as "Previous system".
+MIGRATE_SUMMARY_PACKAGE = (
+    _("Your files, accounts and settings stay."),
+    _("Apps from Flathub stay. Programs from the package manager of this system do not move over."),
+    _("{name} downloads now. Then you restart the computer to finish."),
+    _("Your current system stays in the boot menu as “Previous system”, so you can go back to it."),
+)
 MIGRATE_ROUTE_NOT_READY = _("Moving this computer to that system is not supported yet.")
 MIGRATE_CONFIRM_TITLE = _("Confirm the move")
 MIGRATE_CONFIRM_BODY = _("This computer will switch to {name}. Type “{word}” or “migrate” to continue. You will be asked for your password.")
@@ -206,6 +214,7 @@ MIGRATE_STAGES = (
 MIGRATE_DONE_TITLE = _("Restart to finish")
 MIGRATE_DONE_BODY = _("{name} starts the next time this computer restarts.")
 MIGRATE_WAY_BACK = _("Your current system stays in the boot menu as the previous entry. Pick it there to go back.")
+MIGRATE_WAY_BACK_PACKAGE = _("Your current system stays in the boot menu as “Previous system”. Pick it there to go back.")
 MIGRATE_REBOOT = _("Restart now")
 MIGRATE_RESTART_LATER = _("Restart later")
 MIGRATE_REBOOT_FAILED = _("Could not restart. Restart from the system menu.")

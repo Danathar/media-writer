@@ -4,6 +4,11 @@ MigrateController runs `bootc status` and `bootc-rebase` and feeds this.
 
 probing → (unavailable | choose) → checking → review → confirm → running
 → (done | failed)
+
+Two kinds of host can move. A booted bootc system re-bases. A package host
+(Fedora, Ubuntu, Arch: no bootc deployment, a package database) switches
+directly with `bootc install to-existing-root`; its old system stays in the
+boot menu as "Previous system" (docs/migrators.md, "Switch now, keep").
 """
 
 from __future__ import annotations
@@ -31,6 +36,11 @@ class MigrateStep(enum.Enum):
     RUNNING = "running"
     DONE = "done"
     FAILED = "failed"
+
+
+class HostKind(enum.Enum):
+    BOOTC = "bootc"  # a booted bootc deployment: re-base
+    PACKAGE = "package"  # a package-managed host: direct install beside it
 
 
 class Unavailable(enum.Enum):
@@ -91,16 +101,17 @@ def classify_failure(error: str) -> Failure:
 
 
 # The stages of a running move (strings.MIGRATE_STAGES), and the output
-# lines of bootc-rebase that start each one. Its two routes print
-# different markers: `[phaseN]` / `=== Phase N` (composefs) and
-# `[pull]` / `[deploy]` / `Bootloader:` (ostree).
+# lines of bootc-rebase that start each one. Its routes print different
+# markers: `[phaseN]` / `=== Phase N` (composefs), `[pull]` / `[deploy]` /
+# `Bootloader:` (ostree), and `=== Step N/8 · …` (the alongside install of
+# a package host).
 _RUN_STAGE_MARKERS = (
-    re.compile(r"^Route:|=== Phase 0|\[preflight\]|^phase \d+/\d+: preflight", re.IGNORECASE),
-    re.compile(r"^Pulling|=== Pull:|=== Phase [12]\b|\[phase[12]\]|\[pull\]|^phase \d+/\d+: (import|pull)",
-               re.IGNORECASE),
-    re.compile(r"\[deploy\]|=== Phase [34]\b|\[phase[34]\]|/etc: 3-way merge|^phase \d+/\d+: deploy",
-               re.IGNORECASE),
-    re.compile(r"\[phase5\]|^Bootloader:|^phase \d+/\d+: bootloader", re.IGNORECASE),
+    re.compile(r"^Route:|=== Phase 0|\[preflight\]|^phase \d+/\d+: preflight|=== Step 1/", re.IGNORECASE),
+    re.compile(r"^Pulling|=== Pull:|=== Phase [12]\b|\[phase[12]\]|\[pull\]|^phase \d+/\d+: (import|pull)"
+               r"|=== Step 2/", re.IGNORECASE),
+    re.compile(r"\[deploy\]|=== Phase [34]\b|\[phase[34]\]|/etc: 3-way merge|^phase \d+/\d+: deploy"
+               r"|=== Step [3-7]/", re.IGNORECASE),
+    re.compile(r"\[phase5\]|^Bootloader:|^phase \d+/\d+: bootloader|=== Step 8/", re.IGNORECASE),
 )
 RUN_STAGE_COUNT = len(_RUN_STAGE_MARKERS)
 
@@ -129,6 +140,7 @@ class Offer:
     desktop_name: str = ""
     base: str = ""
     status: Status = Status.EXPERIMENTAL
+    backend: str = ""  # "ostree" or "composefs"; a package host can move to ostree only
 
     @property
     def tunaos(self) -> bool:
@@ -202,6 +214,7 @@ def load_offers(path: str = CATALOG_PATH) -> list[Offer]:
             desktop_name=str(entry.get("desktopName", "")),
             base=str(entry.get("base", "")),
             status=entry_status(entry),
+            backend=str(entry.get("backend", "")),
         ))
     return offers
 
@@ -251,6 +264,43 @@ def plan_implemented(stdout: str) -> bool:
     return bool(routes) and all("not yet implemented" not in line for line in routes)
 
 
+def package_source(stdout: str) -> bool:
+    """`rebase --plan-json` on this host names a package-managed source.
+    The tool prints a `Source:` line before the JSON object."""
+    start = stdout.find("{")
+    if start < 0:
+        return False
+    try:
+        data = json.loads(stdout[start:])
+    except ValueError:
+        return False
+    return isinstance(data, dict) and data.get("from") == "package"
+
+
+_PACKAGE_DECISION = re.compile(r"^Package host decision:\s+(ready|refused)", re.IGNORECASE)
+_PACKAGE_FINDING = re.compile(r"^\s*\[(REFUSED|WARNING)\]\s+(.*)$")
+
+
+def parse_package_readiness(stdout: str) -> ScanResult:
+    """The verdict of `rebase --target-image IMAGE --dry-run` on a package
+    host: the `Package host decision:` line, with the REFUSED lines (or, when
+    it is ready, the WARNING lines) of the readiness report as reasons."""
+    decision = None
+    refused: list[str] = []
+    warnings: list[str] = []
+    for line in stdout.splitlines():
+        finding = _PACKAGE_FINDING.match(line)
+        if finding:
+            (refused if finding.group(1) == "REFUSED" else warnings).append(finding.group(2).strip())
+            continue
+        match = _PACKAGE_DECISION.match(line.strip())
+        if match:
+            decision = match.group(1).lower() == "ready"
+    if decision is None:
+        return ScanResult(None)
+    return ScanResult(decision, tuple(warnings if decision else refused))
+
+
 def last_line(lines: list[str]) -> str:
     return next((line.strip() for line in reversed(lines) if line.strip()), "")
 
@@ -260,6 +310,7 @@ class MigrateFlow:
     def __init__(self) -> None:
         self.step = MigrateStep.PROBING
         self.unavailable: Unavailable | None = None
+        self.host_kind = HostKind.BOOTC
         self.booted: str = ""
         self.offers: list[Offer] = []
         self.selected: Offer | None = None
@@ -307,9 +358,25 @@ class MigrateFlow:
     @property
     def visible_offers(self) -> list[Offer]:
         """The offers, minus the image this computer already runs, best
-        proven first (catalog order within the same status)."""
+        proven first (catalog order within the same status). A package host
+        can move to an ostree image only."""
         offers = [offer for offer in self.offers if offer.image_ref != self.booted]
+        if self.host_kind is HostKind.PACKAGE:
+            offers = [offer for offer in offers if offer.backend == "ostree"]
         return sorted(offers, key=lambda offer: offer.status)
+
+    @property
+    def summary(self) -> tuple[str, ...]:
+        """What happens to this computer, in plain words, for the review."""
+        if self.host_kind is HostKind.PACKAGE:
+            return strings.MIGRATE_SUMMARY_PACKAGE
+        return strings.MIGRATE_SUMMARY
+
+    @property
+    def way_back(self) -> str:
+        if self.host_kind is HostKind.PACKAGE:
+            return strings.MIGRATE_WAY_BACK_PACKAGE
+        return strings.MIGRATE_WAY_BACK
 
     @property
     def failure_text(self) -> tuple[str, str]:
@@ -347,14 +414,18 @@ class MigrateFlow:
         self.unavailable = None
         self._changed()
 
-    def probed(self, booted: str | None, offers: list[Offer], permission_denied: bool = False) -> None:
-        """booted: see booted_image(); None = not a bootc system."""
+    def probed(self, booted: str | None, offers: list[Offer], permission_denied: bool = False,
+               package_host: bool = False) -> None:
+        """booted: see booted_image(); None = not a bootc system.
+        package_host: not a bootc system, but bootc-rebase found a package
+        database, so the direct install is open."""
         self._require(MigrateStep.PROBING)
-        if permission_denied or booted is None:
+        if permission_denied or (booted is None and not package_host):
             self.unavailable = Unavailable.PERMISSION if permission_denied else Unavailable.NOT_BOOTC
             self.step = MigrateStep.UNAVAILABLE
         else:
-            self.booted = booted
+            self.host_kind = HostKind.PACKAGE if booted is None else HostKind.BOOTC
+            self.booted = booted or ""
             self.offers = offers
             self.step = MigrateStep.CHOOSE
         self._changed()
