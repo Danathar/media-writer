@@ -3188,14 +3188,15 @@ fn carry_package_data(
     deploy_root: &Path,
 ) -> Result<(bool, Option<crate::package_data::PackageDataReport>)> {
     use crate::package_data::{detect_home_layout, stage};
-    let separate_var = crate::migration::var_layout::detect_separate_var()?;
-    if let Some(var) = separate_var {
+    // A dedicated /var stays with the old system ("Previous system"): the
+    // merged fstab drops its line (package_etc::rewrite_fstab), and the
+    // allowlisted trees are carried from the live mount like any other.
+    if let Some(var) = crate::migration::var_layout::detect_separate_var()? {
         println!(
-            "[var] /var is a dedicated filesystem (UUID={}); the merged /etc/fstab mounts it, \
-             nothing to copy",
+            "[var] /var is a dedicated filesystem (UUID={}); it stays with the previous \
+             system, and its allowlisted data moves into the new stateroot",
             var.uuid
         );
-        return Ok((false, None));
     }
     let mountinfo = fs::read_to_string("/proc/self/mountinfo").unwrap_or_default();
     let fstab = fs::read_to_string("/etc/fstab").unwrap_or_default();
