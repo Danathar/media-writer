@@ -229,6 +229,15 @@ stock build logged 18 reports. Utah plans to ship that rebuild from its kernel
 cache image. Do not convert a btrfs Utah host until the target's kernel
 carries the fix.
 
+## Utah OSTree → Ohio composefs
+
+Utah on OSTree to Ohio (`ghcr.io/tuna-os/ohio:testing`, Dakota with Tuna
+Desktop instead of GNOME Shell) by CoreMigration, on the `utah -> utah`
+layout: btrfs on a passphrase-unlocked LUKS2 root. Status: **UNPROVEN** —
+the `utah -> ohio` cell has no `main` run. The kernel bug in "Utah OSTree → Utah
+composefs" applies to this route too. The Phase 3 integrity check reads the
+new store on the kernel of Utah. After the reboot, the kernel of Ohio reads it.
+
 ## Maintenance
 
 - This file follows `main` E2E runs, not PR runs. After a green `main` run,
