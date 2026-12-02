@@ -251,6 +251,27 @@ hold_timed_updaters() {
         systemctl stop uupd.timer uupd.service fwupd-refresh.timer fwupd-refresh.service 2>/dev/null
         ls -l /etc/systemd/system/uupd.timer /etc/systemd/system/fwupd-refresh.timer' \
         2>&1 | sed 's/^/[updaters] /' || true
+    if [ "$IS_PACKAGE_INSTALL" = true ]; then
+        # A fresh cloud image runs unattended-upgrades and packagekit on
+        # first boot, and the engine refuses a busy package manager. Stop
+        # the timers, then wait for the running transaction to end.
+        ssh $SSH_OPTS root@localhost '
+            systemctl stop apt-daily.timer apt-daily-upgrade.timer dnf-makecache.timer 2>/dev/null
+            systemctl stop packagekit.service 2>/dev/null
+            for _ in $(seq 1 120); do
+                pgrep -x "unattended-upgr|apt-get|apt|dpkg|dnf|dnf5|rpm|packagekitd" >/dev/null || exit 0
+                sleep 5
+            done
+            echo "package manager still busy after 600s:"; pgrep -a "unattended-upgr|apt|dpkg|dnf|rpm|packagekitd"' \
+            2>&1 | sed 's/^/[updaters] /' || true
+        # The target keeps no journal the harness can reach when its SSH
+        # fails. A user-added /etc drop-in moves over with /etc, so the
+        # target journal reaches the serial log.
+        ssh $SSH_OPTS root@localhost '
+            mkdir -p /etc/systemd/journald.conf.d
+            printf "[Journal]\nForwardToConsole=yes\nTTYPath=/dev/ttyS0\nMaxLevelConsole=info\n" \
+                > /etc/systemd/journald.conf.d/90-e2e-console.conf' || true
+    fi
 }
 
 # seed_ownership_fixture: plant a small tree in /var whose owner, group, and
