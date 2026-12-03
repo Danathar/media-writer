@@ -22,6 +22,7 @@ from tunaos_media_writer.migrate import (
     Offer,
     Status,
     Unavailable,
+    WayBack,
     booted_image,
     classify_failure,
     entry_status,
@@ -29,6 +30,7 @@ from tunaos_media_writer.migrate import (
     package_source,
     parse_package_readiness,
     parse_scan,
+    parse_way_back,
     plan_implemented,
     run_stage,
 )
@@ -197,7 +199,7 @@ def host(tmp_path, monkeypatch):
     info = fake_host.install(str(tmp_path / "host"))
     monkeypatch.setenv("PATH", f"{tmp_path / 'host' / 'bin'}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.setenv("FAKE_HOST_LOG", str(tmp_path / "host.log"))
-    for name in ("BOOTC", "BOOTED", "PKEXEC", "SCAN", "REBASE", "REBOOT", "DELAY", "ROOT"):
+    for name in ("BOOTC", "BOOTED", "PKEXEC", "SCAN", "REBASE", "REBOOT", "DELAY", "ROOT", "WAY_BACK", "UNDO"):
         monkeypatch.delenv(f"FAKE_HOST_{name}", raising=False)
     host = Host(flatpak_info=info)
     host.calls = lambda: [json.loads(line)["argv"] for line in (tmp_path / "host.log").read_text().splitlines()]
@@ -450,3 +452,67 @@ def test_package_host_switches_directly_and_keeps_the_previous_system(package_ho
             "--accept-cross-base"] in package_host.calls()
     assert flow.run_stage == RUN_STAGE_COUNT - 1
     assert flow.way_back == strings.MIGRATE_WAY_BACK_PACKAGE
+
+
+# -- the way back after a package host switched --------------------------
+def test_parse_way_back():
+    assert parse_way_back("Migration status\n  Route: no migration has been staged here\n") is None
+    status = "  Migrated from: Fedora Linux 43 (Cloud Edition)\n  Rollback entry: Previous system\n"
+    assert parse_way_back(status) == WayBack("Fedora Linux 43 (Cloud Edition)")
+    assert parse_way_back("  Rollback entry: Previous system\n") == WayBack("")
+
+
+def test_no_way_back_without_a_rollback_entry(host, run_until):
+    flow, ctl = probed(host, run_until)
+    assert flow.step is MigrateStep.CHOOSE and flow.way_back_to is None
+    assert flow.go_back_title == ""
+    binary = ctl.host.rebase_binary()
+    # Asked without a password prompt.
+    assert ["flatpak-spawn", "--host", binary, "status"] in host.calls()
+
+
+@pytest.mark.parametrize("mode, title", [
+    ("named", strings.MIGRATE_GO_BACK.format(name="Ubuntu 24.04 LTS")),
+    ("unnamed", strings.MIGRATE_GO_BACK_UNNAMED),
+])
+def test_switched_system_offers_the_way_back(host, run_until, monkeypatch, mode, title):
+    monkeypatch.setenv("FAKE_HOST_WAY_BACK", mode)
+    flow, _ctl = probed(host, run_until)
+    assert flow.step is MigrateStep.CHOOSE and flow.way_back_to is not None
+    assert flow.go_back_title == title
+    assert flow.visible_offers  # the other systems are still offered
+
+
+def test_going_back_undoes_and_restarts(host, run_until, monkeypatch):
+    monkeypatch.setenv("FAKE_HOST_WAY_BACK", "named")
+    flow, ctl = probed(host, run_until)
+    ctl.go_back()
+    assert flow.busy
+    binary = ctl.host.rebase_binary()
+    run_until(lambda: ["bootc-rebase", "undo", "--reboot"] in host.calls())
+    assert ["flatpak-spawn", "--host", "pkexec", binary, "undo", "--reboot"] in host.calls()
+    assert flow.step is MigrateStep.CHOOSE
+
+
+@pytest.mark.parametrize("env, notice", [
+    ({"FAKE_HOST_UNDO": "fail"}, strings.MIGRATE_GO_BACK_FAILED),
+    ({"FAKE_HOST_PKEXEC": "dismiss"}, strings.MIGRATE_GO_BACK_PERMISSION),
+])
+def test_failed_go_back_says_what_to_do(host, run_until, monkeypatch, env, notice):
+    monkeypatch.setenv("FAKE_HOST_WAY_BACK", "named")
+    flow, ctl = probed(host, run_until)
+    for key, value in env.items():
+        monkeypatch.setenv(key, value)
+    notices = []
+    flow.connect(lambda f: notices.append(f.take_notice()))
+    ctl.go_back()
+    run_until(lambda: not flow.going_back)
+    assert notice in notices and not flow.busy
+
+
+def test_package_host_has_no_way_back_to_offer():
+    flow = MigrateFlow()
+    flow.probed(None, [], package_host=True, way_back=WayBack("Ubuntu"))
+    assert flow.way_back_to is None
+    with pytest.raises(InvalidTransition):
+        flow.go_back_started()

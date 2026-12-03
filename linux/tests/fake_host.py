@@ -17,6 +17,10 @@ The app runs the real command lines (flatpak-spawn --host pkexec
     FAKE_HOST_SCAN     yes (default) | no | fail
     FAKE_HOST_REBASE   ok (default) | fail
     FAKE_HOST_REBOOT   exit status of systemctl reboot (default 0)
+    FAKE_HOST_WAY_BACK what `bootc-rebase status` reports: none (default),
+                       named (a package host switched: Ubuntu 24.04 LTS),
+                       unnamed (a rollback entry, no source name)
+    FAKE_HOST_UNDO     ok (default) | fail
     FAKE_HOST_DELAY    seconds between output lines (default 0)
     FAKE_HOST_LOG      every invocation's argv is appended here as JSON
 """
@@ -103,6 +107,17 @@ def bootc(args):
 def bootc_rebase(args):
     _say(sys.stderr, "Warning: could not open log file /var/log/bootc-rebase.log: Permission denied (os error 13)"
          if not _root() else "[boot-txn] none")
+    if args == ["status"]:
+        return _status()
+    if args == ["undo", "--reboot"]:
+        if not _root():
+            _say(sys.stderr, "Error: This command must be run as root (e.g., using sudo).")
+            return 1
+        if os.environ.get("FAKE_HOST_UNDO") == "fail":
+            _say(sys.stderr, "Error: package rollback entry is missing below /boot")
+            return 1
+        _say(sys.stdout, "Package-host rollback entry is now the default; the bootc deployment was not removed.")
+        return 0
     if args[:1] == ["scan"] and len(args) == 2:
         mode = os.environ.get("FAKE_HOST_SCAN", "yes")
         if mode == "fail":
@@ -156,6 +171,20 @@ def bootc_rebase(args):
         _say(sys.stdout, "Migration staged. Reboot to finish.")
         return 0
     return 2
+
+
+def _status():
+    mode = os.environ.get("FAKE_HOST_WAY_BACK", "none")
+    _say(sys.stdout, "Migration status")
+    if mode == "none":
+        _say(sys.stdout, "  Route: no migration has been staged here")
+        return 0
+    _say(sys.stdout, "  Route: package -> ostree via PackageInstall")
+    if mode == "named":
+        _say(sys.stdout, "  Migrated from: Ubuntu 24.04 LTS")
+    _say(sys.stdout, "  Rollback entry: Previous system (Ubuntu 24.04 LTS)")
+    _say(sys.stdout, "  Commit: available — run `bootc-rebase commit` when ready")
+    return 0
 
 
 def _package_rebase(image, rest):

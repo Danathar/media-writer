@@ -14,6 +14,10 @@ results into MigrateFlow. The window only calls the public methods here.
   installed package moves over on that route, so a different family (Ubuntu
   to Fedora) loses nothing more, and the review says so.
 - reboot: `systemctl reboot`.
+- way back: on a booted bootc system, `bootc-rebase status` (unprivileged:
+  it reads report files) says whether a package host switched to it and
+  left a "Previous system". Going back runs `pkexec bootc-rebase undo
+  --reboot`, which makes that entry the default and restarts.
 """
 
 from __future__ import annotations
@@ -41,6 +45,7 @@ from .migrate import (
     package_source,
     parse_package_readiness,
     parse_scan,
+    parse_way_back,
     plan_implemented,
 )
 
@@ -109,7 +114,7 @@ class MigrateController:
                 if booted is None:
                     self._probe_package()
                 else:
-                    self._finish_probe(booted)
+                    self._probe_way_back(booted)
             elif not privileged:
                 self._status(privileged=True)
             elif _denied(code, err):
@@ -151,9 +156,19 @@ class MigrateController:
                      on_exit) is None:
             self._finish_probe(None)
 
-    def _finish_probe(self, booted: str | None, denied: bool = False) -> None:
+    def _probe_way_back(self, booted: str) -> None:
+        """A booted bootc system: did a package host switch to it and keep
+        a "Previous system"? Any failure means no way back is offered."""
+
+        def on_exit(code: int, out: list[str], _err: list[str]) -> None:
+            self._finish_probe(booted, way_back=parse_way_back("\n".join(out)) if code == 0 else None)
+
+        if self._run(self.host.argv(self._rebase("status")), on_exit) is None:
+            self._finish_probe(booted)
+
+    def _finish_probe(self, booted: str | None, denied: bool = False, way_back=None) -> None:
         offers = self._load_offers() if booted is not None else []
-        self.flow.probed(booted, offers, permission_denied=denied)
+        self.flow.probed(booted, offers, permission_denied=denied, way_back=way_back)
 
     # -- check -------------------------------------------------------
     def select(self, offer: Offer) -> None:
@@ -256,6 +271,22 @@ class MigrateController:
             self.flow.finished(False, exc.message, Failure.INCOMPLETE)
             return
         self._job = proc
+
+    # -- way back ----------------------------------------------------
+    def go_back(self) -> None:
+        """Make "Previous system" the default and restart into it."""
+        self.flow.go_back_started()
+
+        def on_exit(code: int, _out: list[str], err: list[str]) -> None:
+            if code == 0:
+                return  # the computer is restarting
+            if _denied(code, err):
+                self.flow.go_back_failed(strings.MIGRATE_GO_BACK_PERMISSION)
+            else:
+                self.flow.go_back_failed(strings.MIGRATE_GO_BACK_FAILED)
+
+        if self._run(self.host.argv(self._rebase("undo", "--reboot"), privileged=True), on_exit) is None:
+            self.flow.go_back_failed(strings.MIGRATE_GO_BACK_FAILED)
 
     def reboot(self) -> None:
         def on_exit(code: int, _out: list[str], _err: list[str]) -> None:

@@ -5,6 +5,10 @@ MigrateController runs `bootc status` and `bootc-rebase` and feeds this.
 probing → (unavailable | choose) → checking → review → confirm → running
 → (done | failed)
 
+A system that a package host switched to keeps a way back: `bootc-rebase
+status` names the old system and its "Previous system" entry, and the
+choose page then also offers to go back to it (`bootc-rebase undo`).
+
 Two kinds of host can move. A booted bootc system re-bases. A package host
 (Fedora, Ubuntu, Arch: no bootc deployment, a package database) switches
 directly with `bootc install to-existing-root`; its old system stays in the
@@ -301,6 +305,28 @@ def parse_package_readiness(stdout: str) -> ScanResult:
     return ScanResult(decision, tuple(warnings if decision else refused))
 
 
+@dataclass(frozen=True)
+class WayBack:
+    """The old system that this computer can go back to: `bootc-rebase
+    status` after a package host switched. name is "" when the status does
+    not say what the old system was."""
+
+    name: str = ""
+
+
+def parse_way_back(stdout: str) -> WayBack | None:
+    """`bootc-rebase status`: a way back exists when it reports a
+    `Rollback entry:`; `Migrated from:` names the old system."""
+    fields = {}
+    for line in stdout.splitlines():
+        key, sep, value = line.strip().partition(":")
+        if sep:
+            fields.setdefault(key.strip(), value.strip())
+    if not fields.get("Rollback entry"):
+        return None
+    return WayBack(fields.get("Migrated from", ""))
+
+
 def last_line(lines: list[str]) -> str:
     return next((line.strip() for line in reversed(lines) if line.strip()), "")
 
@@ -320,6 +346,8 @@ class MigrateFlow:
         self.run_stage = 0  # index into strings.MIGRATE_STAGES while running
         self.error = ""  # the raw reason of a failure (last line the tool printed)
         self.failure: Failure | None = None
+        self.way_back_to: WayBack | None = None  # the old system this computer can go back to
+        self.going_back = False  # `bootc-rebase undo` is running
         self._notice: str | None = None
         self._listeners: list[Callable[["MigrateFlow"], None]] = []
         self._line_listeners: list[Callable[[str], None]] = []
@@ -379,6 +407,15 @@ class MigrateFlow:
         return strings.MIGRATE_WAY_BACK
 
     @property
+    def go_back_title(self) -> str:
+        """The label of the "go back" row, or "" when there is no way back."""
+        if self.way_back_to is None:
+            return ""
+        if self.way_back_to.name:
+            return strings.MIGRATE_GO_BACK.format(name=self.way_back_to.name)
+        return strings.MIGRATE_GO_BACK_UNNAMED
+
+    @property
     def failure_text(self) -> tuple[str, str]:
         """(title, body) of the failed page in plain words."""
         name = self.selected.title if self.selected else ""
@@ -405,7 +442,7 @@ class MigrateFlow:
     @property
     def busy(self) -> bool:
         """The host is being changed; nothing may interrupt it."""
-        return self.step is MigrateStep.RUNNING
+        return self.step is MigrateStep.RUNNING or self.going_back
 
     # -- transitions -------------------------------------------------
     def probe_started(self) -> None:
@@ -415,10 +452,11 @@ class MigrateFlow:
         self._changed()
 
     def probed(self, booted: str | None, offers: list[Offer], permission_denied: bool = False,
-               package_host: bool = False) -> None:
+               package_host: bool = False, way_back: WayBack | None = None) -> None:
         """booted: see booted_image(); None = not a bootc system.
         package_host: not a bootc system, but bootc-rebase found a package
-        database, so the direct install is open."""
+        database, so the direct install is open. way_back: see
+        parse_way_back()."""
         self._require(MigrateStep.PROBING)
         if permission_denied or (booted is None and not package_host):
             self.unavailable = Unavailable.PERMISSION if permission_denied else Unavailable.NOT_BOOTC
@@ -427,6 +465,7 @@ class MigrateFlow:
             self.host_kind = HostKind.PACKAGE if booted is None else HostKind.BOOTC
             self.booted = booted or ""
             self.offers = offers
+            self.way_back_to = way_back if booted is not None else None
             self.step = MigrateStep.CHOOSE
         self._changed()
 
@@ -499,6 +538,19 @@ class MigrateFlow:
             self.failure = failure or classify_failure(error)
             self.step = MigrateStep.FAILED
         self._changed()
+
+    def go_back_started(self) -> None:
+        """`bootc-rebase undo --reboot` runs; the computer restarts when it
+        succeeds."""
+        self._require(MigrateStep.CHOOSE)
+        if self.way_back_to is None:
+            raise InvalidTransition("there is no previous system to go back to")
+        self.going_back = True
+        self._changed()
+
+    def go_back_failed(self, message: str) -> None:
+        self.going_back = False
+        self.notify(message)
 
     def back(self) -> None:
         """One page back: review/checking → list, confirm → review,

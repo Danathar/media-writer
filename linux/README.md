@@ -152,6 +152,17 @@ host's polkit agent asks for the administrator password.
    again"), network, and a dismissed password prompt. "Try again" checks
    the same system again. The last stderr line is under "Technical
    details". When the user quits during the move, the app asks first.
+6. **Go back**: after a package host switched, the app on the new system
+   offers the old system again. The probe runs `bootc-rebase status`,
+   unprivileged, on a booted bootc system. A `Rollback entry:` line means
+   that a "Previous system" entry exists, and `Migrated from:` gives its
+   name. The choose page then shows "Go back to NAME" above the offers.
+   The user confirms in a dialog, and the app runs `pkexec bootc-rebase
+   undo --reboot`. That command makes "Previous system" the default boot
+   entry and puts back the old firmware boot order. Then it restarts the
+   computer. The files in `/home` stay, because both systems use the same
+   `/home`. If the command fails, a message tells the user to pick "Previous
+   system" in the boot menu.
 
 `bootc-rebase` is bundled as `/app/libexec/bootc-rebase` and run as
 `<app-path>/libexec/bootc-rebase`, `app-path` being the `[Instance]` key of
