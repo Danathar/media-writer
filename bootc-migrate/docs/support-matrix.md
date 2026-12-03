@@ -233,16 +233,25 @@ carries the fix.
 
 Utah on OSTree to Ohio (`ghcr.io/tuna-os/ohio:stable`, Dakota with Tuna
 Desktop instead of GNOME Shell) by CoreMigration, on the `utah -> utah`
-layout: btrfs on a passphrase-unlocked LUKS2 root. Two cells cover it: one
-runs the CLI, and one drives the TUI wizard with the image typed into its
-custom field. Status: **UNPROVEN**: neither cell has a `main` run. A dispatched run on the branch of
-#32 (the NOCOW `/var` copy fix) passed:
-[47033854451](https://github.com/tuna-os/media-writer/actions/runs/47033854451),
-against `ohio:testing` `sha256:a74aa199`, an unsigned pre-release push. The
-migrated system booted to `graphical.target` with `gdm.service` active and no
-failed units. The kernel bug in "Utah OSTree → Utah
-composefs" applies to this route too. The Phase 3 integrity check reads the
-new store on the kernel of Utah. After the reboot, the kernel of Ohio reads it.
+layout: btrfs on a passphrase-unlocked LUKS2 root. Two cells cover it. One
+runs the CLI. The other drives the TUI wizard with the image typed into its
+custom field.
+
+Status: **UNPROVEN**, because neither cell has a `main` run. These dispatched
+runs on branches passed:
+
+- CLI, against `ohio:testing` `sha256:a74aa199` on the branch of #32:
+  [47033854451](https://github.com/tuna-os/media-writer/actions/runs/47033854451).
+- CLI, against `ohio:stable` `sha256:93729f20`:
+  [47198028704](https://github.com/tuna-os/media-writer/actions/runs/47198028704).
+- TUI wizard, against `ohio:stable` `sha256:93729f20`:
+  [47198078431](https://github.com/tuna-os/media-writer/actions/runs/47198078431).
+
+In each run, the migrated system booted to `graphical.target` with
+`gdm.service` active and no failed units. The Phase 3 integrity check reads
+the new store on the kernel of Utah. After the reboot, the kernel of Ohio
+reads it. Both kernels carry the btrfs fs-verity fix that "Utah OSTree → Utah
+composefs" describes (tuna-os/ohio#5).
 
 ## Maintenance
 
