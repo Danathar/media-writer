@@ -252,6 +252,10 @@ hold_timed_updaters() {
         ls -l /etc/systemd/system/uupd.timer /etc/systemd/system/fwupd-refresh.timer' \
         2>&1 | sed 's/^/[updaters] /' || true
     if [ "$IS_PACKAGE_INSTALL" = true ]; then
+        # Who owns the user's ~/.config before the migration: on the target
+        # it was root-owned and rootless podman refused it (47107334995).
+        ssh $SSH_OPTS root@localhost 'h=$(getent passwd realuser | cut -d: -f6); ls -lnd --time-style=full-iso "$h/.config" "$h/.config"/* 2>&1' \
+            | sed 's/^/[pre-migration home] /' || true
         # A fresh cloud image runs unattended-upgrades and packagekit on
         # first boot, and the engine refuses a busy package manager. Stop
         # the timers, then wait for the running transaction to end.
