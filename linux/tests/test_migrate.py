@@ -199,7 +199,7 @@ def host(tmp_path, monkeypatch):
     info = fake_host.install(str(tmp_path / "host"))
     monkeypatch.setenv("PATH", f"{tmp_path / 'host' / 'bin'}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.setenv("FAKE_HOST_LOG", str(tmp_path / "host.log"))
-    for name in ("BOOTC", "BOOTED", "PKEXEC", "SCAN", "REBASE", "REBOOT", "DELAY", "ROOT", "WAY_BACK", "UNDO"):
+    for name in ("BOOTC", "BOOTED", "PKEXEC", "SCAN", "REBASE", "REBOOT", "DELAY", "ROOT", "WAY_BACK", "UNDO", "COMMIT"):
         monkeypatch.delenv(f"FAKE_HOST_{name}", raising=False)
     host = Host(flatpak_info=info)
     host.calls = lambda: [json.loads(line)["argv"] for line in (tmp_path / "host.log").read_text().splitlines()]
@@ -516,3 +516,53 @@ def test_package_host_has_no_way_back_to_offer():
     assert flow.way_back_to is None
     with pytest.raises(InvalidTransition):
         flow.go_back_started()
+
+
+@pytest.mark.parametrize("mode, title", [
+    ("named", strings.MIGRATE_REMOVE_PREVIOUS.format(name="Ubuntu 24.04 LTS")),
+    ("unnamed", strings.MIGRATE_REMOVE_PREVIOUS_UNNAMED),
+])
+def test_switched_system_offers_to_remove_the_previous_one(host, run_until, monkeypatch, mode, title):
+    monkeypatch.setenv("FAKE_HOST_WAY_BACK", mode)
+    flow, _ctl = probed(host, run_until)
+    assert flow.remove_title == title
+
+
+def test_removing_the_previous_system_commits_and_drops_the_way_back(host, run_until, monkeypatch):
+    monkeypatch.setenv("FAKE_HOST_WAY_BACK", "named")
+    flow, ctl = probed(host, run_until)
+    notices = []
+    flow.connect(lambda f: notices.append(f.take_notice()))
+    ctl.remove_previous()
+    assert flow.busy
+    run_until(lambda: not flow.removing)
+    binary = ctl.host.rebase_binary()
+    assert ["flatpak-spawn", "--host", "pkexec", binary, "commit", "--apply", "--yes"] in host.calls()
+    assert strings.MIGRATE_REMOVE_DONE in notices
+    assert flow.way_back_to is None and flow.go_back_title == "" and not flow.busy
+    with pytest.raises(InvalidTransition):
+        flow.go_back_started()
+
+
+@pytest.mark.parametrize("env, notice", [
+    ({"FAKE_HOST_COMMIT": "fail"}, strings.MIGRATE_REMOVE_FAILED),
+    ({"FAKE_HOST_PKEXEC": "dismiss"}, strings.MIGRATE_REMOVE_PERMISSION),
+])
+def test_failed_remove_keeps_the_way_back(host, run_until, monkeypatch, env, notice):
+    monkeypatch.setenv("FAKE_HOST_WAY_BACK", "named")
+    flow, ctl = probed(host, run_until)
+    for key, value in env.items():
+        monkeypatch.setenv(key, value)
+    notices = []
+    flow.connect(lambda f: notices.append(f.take_notice()))
+    ctl.remove_previous()
+    run_until(lambda: not flow.removing)
+    assert notice in notices and flow.way_back_to is not None
+
+
+def test_go_back_and_remove_exclude_each_other():
+    flow = MigrateFlow()
+    flow.probed("ghcr.io/x:1", [], way_back=WayBack("Ubuntu"))
+    flow.go_back_started()
+    with pytest.raises(InvalidTransition):
+        flow.remove_started()

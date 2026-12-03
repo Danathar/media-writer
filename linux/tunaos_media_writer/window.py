@@ -762,6 +762,11 @@ class MigratePages:
         self.go_back_row.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
         self.go_back_row.connect("activated", lambda *_: self.confirm_go_back())
         self.go_back_group.add(self.go_back_row)
+        self.remove_row = Adw.ActionRow(subtitle=strings.MIGRATE_REMOVE_SUBTITLE, activatable=True)
+        self.remove_row.add_prefix(Gtk.Image(icon_name="user-trash-symbolic"))
+        self.remove_row.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
+        self.remove_row.connect("activated", lambda *_: self.confirm_remove())
+        self.go_back_group.add(self.remove_row)
         box.append(self.go_back_group)
         box.append(_label(strings.MIGRATE_CHOOSE_TITLE, "title-1"))
         box.append(_label(strings.MIGRATE_CHOOSE_DESCRIPTION, "dim-label"))
@@ -917,7 +922,9 @@ class MigratePages:
         elif step is MigrateStep.CHOOSE:
             self.go_back_group.set_visible(flow.way_back_to is not None)
             self.go_back_row.set_title(GLib.markup_escape_text(flow.go_back_title))
-            self.go_back_row.set_sensitive(not flow.going_back)
+            self.go_back_row.set_sensitive(not flow.busy)
+            self.remove_row.set_title(GLib.markup_escape_text(flow.remove_title))
+            self.remove_row.set_sensitive(not flow.busy)
             self._fill_offers(flow.visible_offers)
             self.start_stack.set_visible_child_name("choose")
         elif step is MigrateStep.CHECKING:
@@ -1039,7 +1046,7 @@ class MigratePages:
     # -- actions -----------------------------------------------------
     def confirm_go_back(self) -> None:
         """Ask before going back: it restarts the computer."""
-        if self.flow.way_back_to is None or self.flow.going_back:
+        if self.flow.way_back_to is None or self.flow.busy:
             return
         dialog = Adw.AlertDialog(heading=self.flow.go_back_title, body=strings.MIGRATE_GO_BACK_CONFIRM_BODY)
         dialog.add_response("cancel", strings.CANCEL)
@@ -1054,6 +1061,25 @@ class MigratePages:
 
         dialog.connect("response", responded)
         self.go_back_dialog = dialog
+        dialog.present(self.window)
+
+    def confirm_remove(self) -> None:
+        """Ask before deleting the previous system: it cannot be undone."""
+        if self.flow.way_back_to is None or self.flow.busy:
+            return
+        dialog = Adw.AlertDialog(heading=self.flow.remove_title, body=strings.MIGRATE_REMOVE_CONFIRM_BODY)
+        dialog.add_response("cancel", strings.CANCEL)
+        dialog.add_response("remove", strings.MIGRATE_REMOVE_CONFIRM)
+        dialog.set_response_appearance("remove", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_default_response("cancel")
+        dialog.set_close_response("cancel")
+
+        def responded(_dialog, response):
+            if response == "remove" and self.flow.step is MigrateStep.CHOOSE:
+                self.controller.remove_previous()
+
+        dialog.connect("response", responded)
+        self.remove_dialog = dialog
         dialog.present(self.window)
 
     def start(self) -> None:

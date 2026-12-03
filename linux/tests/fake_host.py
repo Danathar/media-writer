@@ -21,6 +21,7 @@ The app runs the real command lines (flatpak-spawn --host pkexec
                        named (a package host switched: Ubuntu 24.04 LTS),
                        unnamed (a rollback entry, no source name)
     FAKE_HOST_UNDO     ok (default) | fail
+    FAKE_HOST_COMMIT   ok (default) | fail
     FAKE_HOST_DELAY    seconds between output lines (default 0)
     FAKE_HOST_LOG      every invocation's argv is appended here as JSON
 """
@@ -117,6 +118,15 @@ def bootc_rebase(args):
             _say(sys.stderr, "Error: package rollback entry is missing below /boot")
             return 1
         _say(sys.stdout, "Package-host rollback entry is now the default; the bootc deployment was not removed.")
+        return 0
+    if args == ["commit", "--apply", "--yes"]:
+        if not _root():
+            _say(sys.stderr, "Error: This command must be run as root (e.g., using sudo).")
+            return 1
+        if os.environ.get("FAKE_HOST_COMMIT") == "fail":
+            _say(sys.stderr, "Error: commit refused: /sysroot is not mounted")
+            return 1
+        _say(sys.stdout, "Commit complete: 4 old-system path(s) deleted, 3.1 GiB reclaimed.")
         return 0
     if args[:1] == ["scan"] and len(args) == 2:
         mode = os.environ.get("FAKE_HOST_SCAN", "yes")

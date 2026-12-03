@@ -17,7 +17,8 @@ results into MigrateFlow. The window only calls the public methods here.
 - way back: on a booted bootc system, `bootc-rebase status` (unprivileged:
   it reads report files) says whether a package host switched to it and
   left a "Previous system". Going back runs `pkexec bootc-rebase undo
-  --reboot`, which makes that entry the default and restarts.
+  --reboot`, which makes that entry the default and restarts. Removing it
+  runs `pkexec bootc-rebase commit --apply --yes`.
 """
 
 from __future__ import annotations
@@ -287,6 +288,22 @@ class MigrateController:
 
         if self._run(self.host.argv(self._rebase("undo", "--reboot"), privileged=True), on_exit) is None:
             self.flow.go_back_failed(strings.MIGRATE_GO_BACK_FAILED)
+
+    def remove_previous(self) -> None:
+        """Delete the previous system for good."""
+        self.flow.remove_started()
+
+        def on_exit(code: int, _out: list[str], err: list[str]) -> None:
+            if code == 0:
+                self.flow.remove_finished(True, strings.MIGRATE_REMOVE_DONE)
+            elif _denied(code, err):
+                self.flow.remove_finished(False, strings.MIGRATE_REMOVE_PERMISSION)
+            else:
+                self.flow.remove_finished(False, strings.MIGRATE_REMOVE_FAILED)
+
+        argv = self.host.argv(self._rebase("commit", "--apply", "--yes"), privileged=True)
+        if self._run(argv, on_exit) is None:
+            self.flow.remove_finished(False, strings.MIGRATE_REMOVE_FAILED)
 
     def reboot(self) -> None:
         def on_exit(code: int, _out: list[str], _err: list[str]) -> None:

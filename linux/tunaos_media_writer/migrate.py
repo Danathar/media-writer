@@ -7,7 +7,8 @@ probing → (unavailable | choose) → checking → review → confirm → runni
 
 A system that a package host switched to keeps a way back: `bootc-rebase
 status` names the old system and its "Previous system" entry, and the
-choose page then also offers to go back to it (`bootc-rebase undo`).
+choose page then also offers to go back to it (`bootc-rebase undo`), or
+to remove it for good (`bootc-rebase commit`).
 
 Two kinds of host can move. A booted bootc system re-bases. A package host
 (Fedora, Ubuntu, Arch: no bootc deployment, a package database) switches
@@ -348,6 +349,7 @@ class MigrateFlow:
         self.failure: Failure | None = None
         self.way_back_to: WayBack | None = None  # the old system this computer can go back to
         self.going_back = False  # `bootc-rebase undo` is running
+        self.removing = False  # `bootc-rebase commit` is running
         self._notice: str | None = None
         self._listeners: list[Callable[["MigrateFlow"], None]] = []
         self._line_listeners: list[Callable[[str], None]] = []
@@ -416,6 +418,15 @@ class MigrateFlow:
         return strings.MIGRATE_GO_BACK_UNNAMED
 
     @property
+    def remove_title(self) -> str:
+        """The label of the "remove the previous system" row."""
+        if self.way_back_to is None:
+            return ""
+        if self.way_back_to.name:
+            return strings.MIGRATE_REMOVE_PREVIOUS.format(name=self.way_back_to.name)
+        return strings.MIGRATE_REMOVE_PREVIOUS_UNNAMED
+
+    @property
     def failure_text(self) -> tuple[str, str]:
         """(title, body) of the failed page in plain words."""
         name = self.selected.title if self.selected else ""
@@ -442,7 +453,7 @@ class MigrateFlow:
     @property
     def busy(self) -> bool:
         """The host is being changed; nothing may interrupt it."""
-        return self.step is MigrateStep.RUNNING or self.going_back
+        return self.step is MigrateStep.RUNNING or self.going_back or self.removing
 
     # -- transitions -------------------------------------------------
     def probe_started(self) -> None:
@@ -543,13 +554,28 @@ class MigrateFlow:
         """`bootc-rebase undo --reboot` runs; the computer restarts when it
         succeeds."""
         self._require(MigrateStep.CHOOSE)
-        if self.way_back_to is None:
+        if self.way_back_to is None or self.removing:
             raise InvalidTransition("there is no previous system to go back to")
         self.going_back = True
         self._changed()
 
     def go_back_failed(self, message: str) -> None:
         self.going_back = False
+        self.notify(message)
+
+    def remove_started(self) -> None:
+        """`bootc-rebase commit --apply --yes` runs: the previous system is
+        deleted for good."""
+        self._require(MigrateStep.CHOOSE)
+        if self.way_back_to is None or self.going_back:
+            raise InvalidTransition("there is no previous system to remove")
+        self.removing = True
+        self._changed()
+
+    def remove_finished(self, ok: bool, message: str) -> None:
+        self.removing = False
+        if ok:
+            self.way_back_to = None
         self.notify(message)
 
     def back(self) -> None:

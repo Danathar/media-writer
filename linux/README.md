@@ -163,6 +163,11 @@ host's polkit agent asks for the administrator password.
    computer. The files in `/home` stay, because both systems use the same
    `/home`. If the command fails, a message tells the user to pick "Previous
    system" in the boot menu.
+   Under it, "Remove NAME" deletes the old system permanently. After a
+   confirmation dialog, the app runs `pkexec bootc-rebase commit --apply
+   --yes`. That command deletes the old system's own folders and its
+   "Previous system" boot entry. It keeps `/home` and every folder that the
+   new system still uses. Then the two rows go away.
 
 `bootc-rebase` is bundled as `/app/libexec/bootc-rebase` and run as
 `<app-path>/libexec/bootc-rebase`, `app-path` being the `[Instance]` key of
