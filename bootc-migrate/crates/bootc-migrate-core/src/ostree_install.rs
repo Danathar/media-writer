@@ -1958,6 +1958,11 @@ impl InstallConfig<'_> {
             &deploy_root.join("etc"),
             var_copied.then(|| Path::new(self.source.stateroot_var())),
             false,
+            if self.source == InstallSource::Package {
+                Path::new("/")
+            } else {
+                Path::new("/var")
+            },
         )?;
 
         // ---- SELinux labels ----
