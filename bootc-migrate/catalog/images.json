@@ -44,8 +44,8 @@
       "published": true
     },
     {
-      "name": "Ohio (pre-alpha)",
-      "image": "ghcr.io/tuna-os/ohio:testing",
+      "name": "Ohio",
+      "image": "ghcr.io/tuna-os/ohio:stable",
       "backend": "composefs",
       "published": true
     },

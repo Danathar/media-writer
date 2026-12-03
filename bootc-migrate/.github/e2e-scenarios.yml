@@ -422,10 +422,23 @@
   # to Ohio (Dakota with Tuna Desktop instead of GNOME Shell). The full
   # conversion (CoreMigration) to another OS, as bluefin -> dakota, from
   # the `utah -> utah` cell's layout. Ohio logs in through GDM with the
-  # Tuna greeter. Non-gating: Ohio is pre-alpha and publishes only
-  # :testing.
+  # Tuna greeter. Non-gating, like the other Utah cells. The target is
+  # :stable, the tag the Migrate offer uses.
   base: ghcr.io/projectbluefin/utah:testing
-  target: ghcr.io/tuna-os/ohio:testing
+  target: ghcr.io/tuna-os/ohio:stable
+  expect_dm: gdm
+  filesystem: btrfs+crypt
+  disk_size: 60G
+  allow_failure: true
+- name: "utah -> ohio through the TUI wizard (btrfs on LUKS)"
+  # The same move as the cell above, made the way a person makes it:
+  # tests/tui-e2e-driver.py types ghcr.io/tuna-os/ohio:stable into the
+  # wizard's custom image field and drives the migration on a pty. Every
+  # assertion of the default mode runs unchanged afterwards.
+  base: ghcr.io/projectbluefin/utah:testing
+  target: ghcr.io/tuna-os/ohio:stable
+  mode: tui-migrate
+  timeout_minutes: 150
   expect_dm: gdm
   filesystem: btrfs+crypt
   disk_size: 60G

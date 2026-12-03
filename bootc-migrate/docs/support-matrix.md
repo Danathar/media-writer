@@ -231,10 +231,11 @@ carries the fix.
 
 ## Utah OSTree → Ohio composefs
 
-Utah on OSTree to Ohio (`ghcr.io/tuna-os/ohio:testing`, Dakota with Tuna
+Utah on OSTree to Ohio (`ghcr.io/tuna-os/ohio:stable`, Dakota with Tuna
 Desktop instead of GNOME Shell) by CoreMigration, on the `utah -> utah`
-layout: btrfs on a passphrase-unlocked LUKS2 root. Status: **UNPROVEN** —
-the `utah -> ohio` cell has no `main` run. A dispatched run on the branch of
+layout: btrfs on a passphrase-unlocked LUKS2 root. Two cells cover it: one
+runs the CLI, and one drives the TUI wizard with the image typed into its
+custom field. Status: **UNPROVEN**: neither cell has a `main` run. A dispatched run on the branch of
 #32 (the NOCOW `/var` copy fix) passed:
 [47033854451](https://github.com/tuna-os/media-writer/actions/runs/47033854451),
 against `ohio:testing` `sha256:a74aa199`, an unsigned pre-release push. The

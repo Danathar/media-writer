@@ -371,7 +371,7 @@
     {
       "id": "ohio",
       "name": "Ohio",
-      "description": "Dakota with Tuna Desktop instead of GNOME Shell. Pre-alpha: not fully tested yet.",
+      "description": "Dakota with Tuna Desktop instead of GNOME Shell.",
       "emoji": "🐟",
       "base": "GNOME OS (composefs)",
       "desktop": "tuna",
@@ -380,7 +380,7 @@
       "backend": "composefs",
       "platforms": {
         "linux": {
-          "imageRef": "ghcr.io/tuna-os/ohio:testing"
+          "imageRef": "ghcr.io/tuna-os/ohio:stable"
         }
       }
     },
