@@ -234,7 +234,12 @@ carries the fix.
 Utah on OSTree to Ohio (`ghcr.io/tuna-os/ohio:testing`, Dakota with Tuna
 Desktop instead of GNOME Shell) by CoreMigration, on the `utah -> utah`
 layout: btrfs on a passphrase-unlocked LUKS2 root. Status: **UNPROVEN** —
-the `utah -> ohio` cell has no `main` run. The kernel bug in "Utah OSTree → Utah
+the `utah -> ohio` cell has no `main` run. A dispatched run on the branch of
+#32 (the NOCOW `/var` copy fix) passed:
+[47033854451](https://github.com/tuna-os/media-writer/actions/runs/47033854451),
+against `ohio:testing` `sha256:a74aa199`, an unsigned pre-release push. The
+migrated system booted to `graphical.target` with `gdm.service` active and no
+failed units. The kernel bug in "Utah OSTree → Utah
 composefs" applies to this route too. The Phase 3 integrity check reads the
 new store on the kernel of Utah. After the reboot, the kernel of Ohio reads it.
 
