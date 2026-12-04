@@ -233,11 +233,12 @@ carries the fix.
 
 Utah on OSTree to Ohio (`ghcr.io/tuna-os/ohio:stable`, Dakota with Tuna
 Desktop instead of GNOME Shell) by CoreMigration, on the `utah -> utah`
-layout: btrfs on a passphrase-unlocked LUKS2 root. Two cells cover it. One
-runs the CLI. The other drives the TUI wizard with the image typed into its
-custom field.
+layout: btrfs on a passphrase-unlocked LUKS2 root. One cell covers it, and
+it runs the CLI. The matrix allows one `tui-migrate` cell, the gating one, so
+the TUI wizard route has a dispatched run only. In that run, the driver types
+the image into the custom field of the wizard.
 
-Status: **UNPROVEN**, because neither cell has a `main` run. These dispatched
+Status: **UNPROVEN**, because the cell has no `main` run. These dispatched
 runs on branches passed:
 
 - CLI, against `ohio:testing` `sha256:a74aa199` on the branch of #32:

@@ -430,19 +430,6 @@
   filesystem: btrfs+crypt
   disk_size: 60G
   allow_failure: true
-- name: "utah -> ohio through the TUI wizard (btrfs on LUKS)"
-  # The same move as the cell above, made the way a person makes it:
-  # tests/tui-e2e-driver.py types ghcr.io/tuna-os/ohio:stable into the
-  # wizard's custom image field and drives the migration on a pty. Every
-  # assertion of the default mode runs unchanged afterwards.
-  base: ghcr.io/projectbluefin/utah:testing
-  target: ghcr.io/tuna-os/ohio:stable
-  mode: tui-migrate
-  timeout_minutes: 150
-  expect_dm: gdm
-  filesystem: btrfs+crypt
-  disk_size: 60G
-  allow_failure: true
 - name: "tunaOS marlin gnome -> utah (cross-family composefs, ImageSwap)"
   # A TunaOS Marlin user's move to Utah. Marlin is Arch-based
   # (systemd-boot, composefs) and Utah is Fedora Hummingbird, so the swap
