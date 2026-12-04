@@ -101,7 +101,7 @@ func TestDownloadedManifestAuthentication(t *testing.T) {
 func TestDownloadedManifestPrefersTheBootManifest(t *testing.T) {
 	pub, key, _ := ed25519.GenerateKey(nil)
 	boot := []byte(strings.Repeat("b", 64) + "  deployer-vmlinuz\n")
-	apps := []byte(strings.Repeat("c", 64) + "  TunaOS-Media-Writer-Windows-x64.msi\n")
+	apps := []byte(strings.Repeat("c", 64) + "  app-download-x64.msi\n")
 	hasBoot := true
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
@@ -138,7 +138,7 @@ func TestDownloadedManifestPrefersTheBootManifest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := sums["TunaOS-Media-Writer-Windows-x64.msi"]; !ok {
+	if _, ok := sums["app-download-x64.msi"]; !ok {
 		t.Fatalf("no fallback to the signed SHA256SUMS: %v", sums)
 	}
 }
