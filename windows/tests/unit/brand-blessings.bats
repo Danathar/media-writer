@@ -39,7 +39,7 @@ json.dump(d, open(path, "w"), indent=2)
     [[ "$output" == *$'wootc\twootc'* ]]
     [[ "$output" == *$'bazzite\tBazzite-Installer'* ]]
     [[ "$output" == *$'aurora\tAurora-Installer'* ]]
-    [[ "$output" == *$'bluefin\tBluefin-Installer'* ]]
+    [[ "$output" == *$'bluefin\tbluefin'* ]]
     [[ "$output" == *$'tunaos\tTunaOS-Installer'* ]]
     [ "${#lines[@]}" -eq 5 ]
 }
@@ -79,8 +79,8 @@ json.dump(d, open(path, "w"), indent=2)
 @test "WOOTC_REQUIRE_BLESSING tightens pending brands out without a code change" {
     WOOTC_BRANDING_DIR="$FIXTURE" WOOTC_REQUIRE_BLESSING=1 run bash "$BRANDS" list
     [ "$status" -eq 0 ]
-    # Only the two marks this project owns survive today.
-    [ "${#lines[@]}" -eq 2 ]
+    # Three marks this project owns survive today (wootc, tunaos, bluefin).
+    [ "${#lines[@]}" -eq 3 ]
     [[ "$output" == *"wootc"* ]]
     [[ "$output" == *"TunaOS-Installer"* ]]
     [[ "$output" != *"Bazzite-Installer"* ]]

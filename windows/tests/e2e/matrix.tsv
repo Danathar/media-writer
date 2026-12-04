@@ -55,6 +55,8 @@ full	bluefin-stable-win11pro-phase3	ghcr.io/projectbluefin/bluefin:stable	11	pro
 full	el10-gnome-win11pro-phase3	ghcr.io/tuna-os/yellowfin:gnome	11	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX	phase3=on
 full	bluefin-dakota-win11pro-phase3	ghcr.io/projectbluefin/dakota:stable	11	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX	phase3=on
 full	bluefin-dakota-win10pro	ghcr.io/projectbluefin/dakota:stable	10	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX
+full	bluefin-dakota-nvidia-win11pro	ghcr.io/projectbluefin/dakota-nvidia:stable	11	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX
+full	bluefin-dakota-nvidia-win10pro	ghcr.io/projectbluefin/dakota-nvidia:stable	10	pro	W269N-WFGWX-YVC9B-4J6C9-T83GX
 # Green catalog image coverage (Windows 10/11 Pro). The full dispatch includes
 # smoke rows, so each green image still needs an ordinary (no axis knob) cell
 # for both claimed Pro versions. The validator below keeps catalog status from

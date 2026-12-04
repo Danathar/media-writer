@@ -499,8 +499,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn('native-package.py write', WORKFLOW)
 
     def test_brands_match_the_workflow_choice(self):
-        for image, brand in (('ghcr.io/projectbluefin/bluefin:stable', 'bluefin'),
-                             ('ghcr.io/projectbluefin/dakota:latest', 'bluefin'),
+        for image, brand in (('ghcr.io/projectbluefin/dakota-nvidia:stable', 'bluefin'),
                              ('ghcr.io/example/unclaimed:latest', 'wootc')):
             result = subprocess.run(['bash', str(BRAND_SCRIPT), image], text=True, capture_output=True)
             self.assertEqual(result.stdout.strip(), brand, result.stderr)
