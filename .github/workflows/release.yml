@@ -1,10 +1,10 @@
 name: media-writer-release
 
 # Publishes Bluefin Media Writer for Windows (ignoring macOS): on a tag
-# media-writer-vX.Y.Z, builds the Windows boot assets and the bluefin brand of
-# windows/ (WinUI shell, Go engine, and media helper), producing bluefin.exe
-# and Bluefin-Media-Writer-Windows-x64.msi, writes SHA256SUMS and creates
-# the GitHub Release.
+# media-writer-vYY.MM.xx (e.g. media-writer-v26.12.0), builds the Windows boot
+# assets and the bluefin brand of windows/ (WinUI shell, Go engine, and media
+# helper), producing bluefin.exe and Bluefin-Media-Writer-Windows-x64.msi,
+# writes SHA256SUMS and creates the GitHub Release.
 #
 # workflow_dispatch with dry_run=true (the default) runs everything except
 # the release: the assets and SHA256SUMS are uploaded as one artifact.
@@ -19,7 +19,7 @@ on:
         type: boolean
         default: true
       version:
-        description: "X.Y.Z. Required without dry_run (the tag media-writer-vX.Y.Z must already exist); optional for a dry run"
+        description: "YY.MM.xx (e.g. 26.12.0). Required without dry_run (the tag media-writer-vYY.MM.xx must already exist); optional for a dry run"
         type: string
         default: ""
 
