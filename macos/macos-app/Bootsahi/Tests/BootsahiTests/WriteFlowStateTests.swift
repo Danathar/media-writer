@@ -4,7 +4,7 @@
 // Copied from tuna-os/iso-builder desktop/macos/Tests/MediaWriterCoreTests/FlowStateTests.swift
 // (b7774cf) under the Apache License, Version 2.0 (see LICENSE-APACHE-2.0 at
 // the root of this Swift package). Modified in Bootsahi: links carry a cell.
-// Distributed as part of Bootsahi (TunaOS Media Writer for macOS, GPL-3.0).
+// Distributed as part of Bootsahi (Bluefin Media Writer for macOS, GPL-3.0).
 
 import Foundation
 @testable import MediaWriterCore
@@ -286,7 +286,7 @@ final class WriteFlowStateTests: XCTestCase {
         XCTAssertTrue(Format.bytes(32_010_928_128).contains("32"), Format.bytes(32_010_928_128))
     }
 
-    // MARK: Links (--target / tunaos-media-writer://)
+    // MARK: Links (--target / bluefin-media-writer://)
 
     private func link(_ id: String, cell: String = "", digest: String = "") -> FlowAction {
         .openTarget(LaunchLink.Link(target: id, cell: cell, digest: digest))

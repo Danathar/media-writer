@@ -10,8 +10,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/tuna-os/media-writer/helper/internal/drives"
-	"github.com/tuna-os/media-writer/helper/internal/protocol"
+	"github.com/projectbluefin/media-writer/helper/internal/drives"
+	"github.com/projectbluefin/media-writer/helper/internal/protocol"
 )
 
 // fakeDevice creates a file-backed test device of size bytes, registers it

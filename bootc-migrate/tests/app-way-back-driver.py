@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Drive the installed Linux app (org.tunaos.MediaWriter) on a migrated
+"""Drive the installed Linux app (io.projectbluefin.MediaWriter) on a migrated
 system: open "Move this computer to TunaOS" against the REAL host, check
 that the choose page offers the way back, and activate one of its rows the
 way a person does (the row, then the dialog's button).
@@ -7,7 +7,7 @@ way a person does (the row, then the dialog's button).
 Runs inside the Flatpak, on a GTK Broadway display:
 
     flatpak run --filesystem=/var/tmp --env=GDK_BACKEND=broadway \
-        --env=BROADWAY_DISPLAY=:5 --command=python3 org.tunaos.MediaWriter \
+        --env=BROADWAY_DISPLAY=:5 --command=python3 io.projectbluefin.MediaWriter \
         /var/tmp/app-way-back-driver.py {probe|go-back|remove} --out DIR
 
 Prints one RESULT line: `RESULT ok <detail>` or `RESULT fail <detail>`.

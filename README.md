@@ -1,11 +1,11 @@
-# TunaOS Media Writer
+# Bluefin Media Writer
 
-One repository for every way onto TunaOS: an app per operating system, the
+One repository for every way onto Bluefin: an app per operating system, the
 browser ISO builder, and the migration engine.
 
 The apps have two modes:
 
-- **Move this computer to TunaOS** — migrate this machine to a TunaOS bootc
+- **Move this computer to Bluefin** — migrate this machine to a Bluefin bootc
   image.
 - **Write a USB installer** — fetch the installer image that CI qualified
   (tunaOS ADR 0018). Then write it to a USB stick and read it back.
@@ -16,7 +16,7 @@ The apps have two modes:
 | [`macos/`](macos/) | Bootsahi: SwiftUI app and Asahi bootstrap; installs beside macOS | GPL-3.0 |
 | [`linux/`](linux/) | GTK4/libadwaita app (Flatpak); migrates with `bootc-rebase` | Apache-2.0 |
 | [`bootc-migrate/`](bootc-migrate/) | `bootc-migrate` and `bootc-rebase`: in-place migration of bootc and package-based Linux hosts (Rust) | MIT OR Apache-2.0 |
-| [`iso-builder/`](iso-builder/) | iso.tunaos.org, the browser ISO builder; the Fyne multi-boot writer (`native/`); the drive filters (`safedrives/`) | Apache-2.0 |
+| [`iso-builder/`](iso-builder/) | projectbluefin.io, the browser ISO builder; the Fyne multi-boot writer (`native/`); the drive filters (`safedrives/`) | Apache-2.0 |
 | [`helper/`](helper/) | `tunaos-media-helper`: catalog, drives, `medium`, `write` (JSON Lines, [`PROTOCOL.md`](helper/PROTOCOL.md)) | Apache-2.0 |
 | [`catalog/`](catalog/) | Shared Migrate catalog and its offer gate | Apache-2.0 |
 | [`brand/`](brand/) | Product name, app ID, link scheme, icons and links in one file, and the script that applies them | Apache-2.0 |
@@ -31,14 +31,14 @@ tunaOS, import them by module path.
 
 CI takes these on `main`. The [`Screenshots`](.github/workflows/screenshots.yml)
 workflow copies the newest ones to the
-[`screenshots` branch](https://github.com/tuna-os/media-writer/tree/screenshots#readme),
+[`screenshots` branch](https://github.com/projectbluefin/media-writer/tree/screenshots#readme),
 which shows every screen of every app.
 
 | Linux | macOS |
 |---|---|
-| <img src="https://raw.githubusercontent.com/tuna-os/media-writer/refs/heads/screenshots/linux/7-start.png" width="380" alt="Linux app: the start page"> | <img src="https://raw.githubusercontent.com/tuna-os/media-writer/refs/heads/screenshots/macos/01-welcome.png" width="380" alt="macOS app: the welcome page"> |
+| <img src="https://raw.githubusercontent.com/projectbluefin/media-writer/refs/heads/screenshots/linux/7-start.png" width="380" alt="Linux app: the start page"> | <img src="https://raw.githubusercontent.com/projectbluefin/media-writer/refs/heads/screenshots/macos/01-welcome.png" width="380" alt="macOS app: the welcome page"> |
 | **Windows** | **Website** |
-| <img src="https://raw.githubusercontent.com/tuna-os/media-writer/refs/heads/screenshots/windows/startup.png" width="380" alt="Windows app: the start page"> | <img src="https://raw.githubusercontent.com/tuna-os/media-writer/refs/heads/screenshots/website/01-home.png" width="380" alt="iso.tunaos.org: the download page"> |
+| <img src="https://raw.githubusercontent.com/projectbluefin/media-writer/refs/heads/screenshots/windows/startup.png" width="380" alt="Windows app: the start page"> | <img src="https://raw.githubusercontent.com/projectbluefin/media-writer/refs/heads/screenshots/website/01-home.png" width="380" alt="projectbluefin.io: the download page"> |
 
 ## One process on every platform
 

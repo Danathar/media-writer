@@ -17,7 +17,7 @@
  *   3. prebuilt: download.tunaos.org publishes an ISO for it. Only for cells
  *                with no installer pin (spec on-demand-live-iso-parity,
  *                "Safe per-target cutover").
- *   4. app:      TunaOS Media Writer, the native app that writes the USB
+ *   4. app:      Bluefin Media Writer, the native app that writes the USB
  *                stick, has a release for this operating system.
  *   5. local:    none of the above; the full builder's build-on-your-computer
  *                instructions.
@@ -29,7 +29,7 @@
  * Whenever Media Writer has a release for this OS it is also offered under
  * the button as the second action, with this image's build-request.json for
  * the app's "Open build request…" and, from Media Writer 0.2.0 on, a deep
- * link that opens the app on this image (tunaos-media-writer://build?target=
+ * link that opens the app on this image (bluefin-media-writer://build?target=
  * <catalog target id>, desktop/PROTOCOL.md).
  * Prebuilt ISOs and app releases come from downloads.json, generated from
  * the published index and the GitHub release at deploy time
@@ -53,7 +53,7 @@
   const offered = GUIDED && !BUILDER_CONFIG.preview_only;
   const OS = detectOs();
   const OS_NAMES = { macos: 'macOS', windows: 'Windows', linux: 'Linux' };
-  const APP_NAME = 'TunaOS Media Writer';
+  const APP_NAME = 'Bluefin Media Writer';
   let downloads = { prebuilt: {}, mediaWriter: null };
   const loaded = fetch('downloads.json', { tboxMetadataOnly: true })
     .then((r) => (r.ok ? r.json() : null))
@@ -172,7 +172,7 @@
   const installerForLeaf = (leaf) => leaf ? globalThis.TboxWriteMedium?.installerForEntry?.(leaf.entry) ?? null : null;
   const prebuiltFor = (leaf) => leaf && downloads.prebuilt[`${leaf.entry.target.variant}-${leaf.entry.target.flavor}`];
   function appAsset() { return (OS.asset && downloads.mediaWriter?.assets?.[OS.asset]) || null; }
-  // tunaos-media-writer:// links open the app from 0.2.0 on; an older app
+  // bluefin-media-writer:// links open the app from 0.2.0 on; an older app
   // registers no handler, and the browser drops the link without a word.
   const DEEP_LINK_SINCE = [0, 2, 0];
   function appOpensLinks() {
@@ -379,7 +379,7 @@
       : 'This desktop ships no extra apps. Add more from Flathub after you install.';
   }
 
-  // TunaOS Media Writer: the action itself on the app route, else the second
+  // Bluefin Media Writer: the action itself on the app route, else the second
   // action under the primary one.
   function renderApp(leaf, r) {
     const app = $q('quick-app');
@@ -400,7 +400,7 @@
     $q('quick-app-links').hidden = !leaf;
     $q('quick-app-open').hidden = !links;
     $q('quick-app-sep').hidden = !links;
-    if (leaf) $q('quick-app-open').href = `tunaos-media-writer://build?target=${encodeURIComponent(leaf.entry.targetKey)}`;
+    if (leaf) $q('quick-app-open').href = `bluefin-media-writer://build?target=${encodeURIComponent(leaf.entry.targetKey)}`;
     $q('quick-app-how').textContent = links
       ? 'Already installed? Open in Media Writer. Otherwise install it, then choose Open in Media Writer again.'
       : 'Install it, then pick this desktop in the app, or choose Open build request… with the file above.';

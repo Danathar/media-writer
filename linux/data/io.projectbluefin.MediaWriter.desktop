@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Bluefin Media Writer
+GenericName=USB Stick Writer
+Comment=Make a bootable Bluefin USB stick
+Exec=bluefin-media-writer %u
+Icon=io.projectbluefin.MediaWriter
+Terminal=false
+Categories=Utility;GTK;
+Keywords=usb;iso;installer;boot;live;tunaos;
+StartupNotify=true
+MimeType=x-scheme-handler/bluefin-media-writer;

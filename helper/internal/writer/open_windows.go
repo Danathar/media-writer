@@ -6,9 +6,9 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"github.com/tuna-os/media-writer/helper/internal/drives"
-	"github.com/tuna-os/media-writer/helper/internal/protocol"
-	"github.com/tuna-os/media-writer/helper/internal/winvol"
+	"github.com/projectbluefin/media-writer/helper/internal/drives"
+	"github.com/projectbluefin/media-writer/helper/internal/protocol"
+	"github.com/projectbluefin/media-writer/helper/internal/winvol"
 )
 
 // open locks and dismounts every volume on the disk (FSCTL_LOCK_VOLUME +

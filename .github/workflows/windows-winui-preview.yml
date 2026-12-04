@@ -454,6 +454,16 @@ jobs:
         env:
           BRAND: ${{ matrix.brand }}
         run: ./shell/packaging/write-manifest.ps1 -PackageDirectory out/branded-preview -BuildId '${{ github.sha }}' -BrandId $env:BRAND
+      - name: Compile the preview setup asset for a dry-run workflow_call
+        if: ${{ inputs.brand && needs.release-context.outputs.production != 'true' }}
+        shell: pwsh
+        env:
+          BRAND: ${{ matrix.brand }}
+        run: |
+          New-Item -ItemType Directory -Force out/preview-installer | Out-Null
+          $scratch = Join-Path $env:RUNNER_TEMP 'wootc-preview-inno'
+          $compiled = ./shell/packaging/compile-preview.ps1 -BrandId $env:BRAND -BuildId '${{ github.sha }}' -PackageDirectory out/branded-preview -OutputDirectory out/preview-installer -ScratchDirectory $scratch -Mode preview
+          Get-Item -LiteralPath $compiled.Installer | Format-List FullName, Length
       - name: Compile the production setup asset for a release
         if: ${{ needs.release-context.outputs.production == 'true' }}
         shell: pwsh
@@ -482,8 +492,8 @@ jobs:
           foreach ($file in @('bundle\Wootc.Shell.exe', 'bundle\wootc-engine.exe', 'bundle\native-package.json', 'bundle\tunaos-media-helper.exe', 'bundle\tunaos-media-engine.exe')) {
             if (-not (Test-Path -LiteralPath (Join-Path $installRoot $file) -PathType Leaf)) { throw "Production setup omitted $file" }
           }
-          # tunaos-media-writer:// links open this package's shell with the link as its argument.
-          $urlKey = 'HKLM:\SOFTWARE\Classes\tunaos-media-writer'
+          # bluefin-media-writer:// links open this package's shell with the link as its argument.
+          $urlKey = 'HKLM:\SOFTWARE\Classes\bluefin-media-writer'
           $command = (Get-ItemProperty -LiteralPath "$urlKey\shell\open\command" -ErrorAction Stop).'(default)'
           $expectedCommand = '"' + (Join-Path $installRoot 'bundle\Wootc.Shell.exe') + '" "%1"'
           if ($command -cne $expectedCommand) { throw "Production setup registered the link command '$command', not '$expectedCommand'" }

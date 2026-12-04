@@ -5,7 +5,7 @@ import (
 	"os"
 	"os/exec"
 
-	"github.com/tuna-os/media-writer/helper/internal/winvol"
+	"github.com/projectbluefin/media-writer/helper/internal/winvol"
 )
 
 func enumerate(exclude string) ([]Drive, error) {

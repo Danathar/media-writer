@@ -1,8 +1,8 @@
-# TunaOS Media Writer for macOS (Swift package `Bootsahi`) — partially CI-verified
+# Bluefin Media Writer for macOS (Swift package `Bootsahi`) — partially CI-verified
 
 One app, two modes. After the welcome screen the user chooses:
 
-- **Install TunaOS on this Mac** — the Bootsahi flow. D3 from
+- **Install Bluefin on this Mac** — the Bootsahi flow. D3 from
   [`docs/DESIGN.md`](../../docs/DESIGN.md): a SwiftUI app driving the
   forked asahi-installer backend (D2) over its `--json` stdio protocol. This
   repository owns that protocol in
@@ -18,22 +18,22 @@ One app, two modes. After the welcome screen the user chooses:
   ([`helper/PROTOCOL.md`](../../../helper/PROTOCOL.md)). Choose → USB stick
   → Create → Done. A catalog target is built with `build --target`; a link
   that names a prepared installer cell is staged with
-  `medium --cell REF --out <Caches>/org.tunaos.MediaWriter/staged.img`. The
+  `medium --cell REF --out <Caches>/io.projectbluefin.MediaWriter/staged.img`. The
   staged file is then written with `write --iso <staged> --device ID` through
   `osascript … with administrator privileges` (events and cancel go through
   `--events`/`--cancel-file`). A job succeeds only when the helper sent
   `done` **and** exited 0; exit 130 is a cancel. A link's `digest` must
   equal the staged manifest, or nothing is written.
 
-`tunaos-media-writer://build?target=ID[&cell=REF&digest=sha256:…]` links and
+`bluefin-media-writer://build?target=ID[&cell=REF&digest=sha256:…]` links and
 `--target ID` open the writer on that target and wait on the USB-stick step
 (PROTOCOL.md "Opening the app on a target"); they never start a write. A link
 is refused while the Mac install is repartitioning or waiting for recoveryOS.
 The scheme is registered by `CFBundleURLTypes` in
 [`Packaging/Info.plist`](Packaging/Info.plist) and handled by `onOpenURL`.
 
-The bundle is named and displayed "TunaOS Media Writer"
-(`org.tunaos.MediaWriter`); the Swift package, product and executable stay
+The bundle is named and displayed "Bluefin Media Writer"
+(`io.projectbluefin.MediaWriter`); the Swift package, product and executable stay
 `Bootsahi`.
 
 **Written with no local Swift toolchain** — no macOS host in the environment
@@ -44,7 +44,7 @@ The workflow runs on pushes to `main` and on PRs that change `macos-app/**`,
 It uses `macos-15` with a pre-6.2 Swift toolchain and a macOS 13 deployment
 target, and `macos-26` for the Swift 6.2+ Liquid Glass path. To run it on
 `main` by hand, use
-`gh workflow run macos-bootsahi-app-build.yml -R tuna-os/media-writer --ref main`,
+`gh workflow run macos-bootsahi-app-build.yml -R projectbluefin/media-writer --ref main`,
 or the Actions tab. The first CI run was on `macos-14` (Xcode 15.4, Swift
 5.10): **`swift build` succeeded and all 8 tests in
 `BackendEventDecodingTests` passed**, with zero compiler warnings. That
@@ -59,16 +59,16 @@ The `package` job in the same workflow builds the shipped app: the helper
 binaries (`scripts/build-media-helper.sh`: `tunaos-media-helper`,
 `tunaos-media-engine`, `tunaos-media-write-medium`, each universal), the
 universal app bundle with them in `Contents/MacOS`
-(`scripts/build-app.sh`), and `TunaOS-Media-Writer-macOS.dmg`
+(`scripts/build-app.sh`), and `Bluefin-Media-Writer-macOS.dmg`
 (`scripts/make-dmg.sh`), plus `signing-macos.json` for the release.
 `release.yml` can call it with `package_only: true`.
 
 ## Screenshots
 
-<img src="https://raw.githubusercontent.com/tuna-os/media-writer/refs/heads/screenshots/macos/walkthrough.gif" width="480" alt="A walkthrough of the install screens">
+<img src="https://raw.githubusercontent.com/projectbluefin/media-writer/refs/heads/screenshots/macos/walkthrough.gif" width="480" alt="A walkthrough of the install screens">
 
 CI renders each screen from fixtures. The
-[screenshots branch](https://github.com/tuna-os/media-writer/tree/screenshots#macos-app-swiftui)
+[screenshots branch](https://github.com/projectbluefin/media-writer/tree/screenshots#macos-app-swiftui)
 has the newest set from `main`.
 
 ## Build and package
@@ -78,8 +78,8 @@ From `macos/`, with Xcode and Go:
 ```sh
 (cd macos-app/Bootsahi && swift test)        # unit tests; the writer's run the fake helper
 scripts/build-media-helper.sh                # macos-app/Bootsahi/build/helper/*
-scripts/build-app.sh                         # macos-app/Bootsahi/build/TunaOS Media Writer.app (ad-hoc signed)
-scripts/make-dmg.sh                          # macos-app/Bootsahi/build/TunaOS-Media-Writer-macOS.dmg
+scripts/build-app.sh                         # macos-app/Bootsahi/build/Bluefin Media Writer.app (ad-hoc signed)
+scripts/make-dmg.sh                          # macos-app/Bootsahi/build/Bluefin-Media-Writer-macOS.dmg
 ```
 
 Development switches: `--fake-helper PATH` uses
@@ -95,7 +95,7 @@ password prompt); `--catalog-base-url URL` is passed to `helper catalog`.
    and confirm one real `ask`/`answer` round-trip before building out the
    rest of the flow.
 3. Write a stick from
-   `tunaos-media-writer://build?target=bonito%3Agnome%3Alinux%2Famd64`
+   `bluefin-media-writer://build?target=bonito%3Agnome%3Alinux%2Famd64`
    with the packaged app, and check the helper's `done` shows
    `"verified":true`.
 
@@ -131,7 +131,7 @@ password prompt); `--catalog-base-url URL` is passed to `helper catalog`.
   administrator prompt (`HelperClient.swift`), the flow as a pure reducer
   (`FlowState.swift`) and its side effects (`FlowController.swift`), link
   parsing (`LaunchLink.swift`) and the writer's strings. Apache-2.0, copied
-  from the TunaOS Media Writer macOS app (iso-builder `desktop/macos`); each
+  from the Bluefin Media Writer macOS app (iso-builder `desktop/macos`); each
   file keeps its Apache notice and says what changed, and
   [`LICENSE-APACHE-2.0`](LICENSE-APACHE-2.0) is shipped in the app.
 

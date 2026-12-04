@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/tuna-os/media-writer/helper/internal/protocol"
+	"github.com/projectbluefin/media-writer/helper/internal/protocol"
 )
 
 // Linux filter cases, ported from native/blockdev_linux_test.go.

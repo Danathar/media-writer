@@ -10,7 +10,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/tuna-os/media-writer/helper/internal/protocol"
+	"github.com/projectbluefin/media-writer/helper/internal/protocol"
 )
 
 // memDevice is an in-memory raw device that records every transfer and

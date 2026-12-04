@@ -17,7 +17,7 @@
     <TextBlock x:Name="PolicyTurnedOff" Visibility="Collapsed" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.AutomationId="PolicyTurnedOff" />
     <!-- The mode chooser. Moving this PC is selected at start, so the
          migration flow, its UI tests and the E2E drive start unchanged;
-         a tunaos-media-writer:// link or the target argument opens the writer.
+         a bluefin-media-writer:// link or the target argument opens the writer.
          Policy can turn either mode off, and then refuses links. The chooser
          hides on the later steps of a move, which have their own Back. -->
     <RadioButtons x:Name="ModeChoice" Header="What would you like to do?" MaxColumns="2" AutomationProperties.Name="What would you like to do?" AutomationProperties.AutomationId="ModeChoice">

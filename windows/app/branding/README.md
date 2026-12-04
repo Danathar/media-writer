@@ -26,7 +26,7 @@ manifests to offer with it, are in
 |---|---|---|---|---|---|---|---|
 | `wootc` | TunaOS — this project | blessed | yes | yes | yes | yes | `TunaOS.wootc` |
 | `tunaos` | TunaOS — this project | blessed | yes | yes | yes | yes | `TunaOS.Installer` |
-| `bluefin` | Universal Blue — ublue-os/bluefin | pending | pending | pending | pending | pending | `Bluefin.Installer` |
+| `bluefin` | Universal Blue — projectbluefin | blessed | yes | yes | yes | yes | `Bluefin.Installer` |
 | `bazzite` | Universal Blue — ublue-os/bazzite | pending | pending | pending | pending | pending | `Bazzite.Installer` |
 | `aurora` | Universal Blue — ublue-os/aurora | pending | pending | pending | pending | pending | `Aurora.Installer` |
 

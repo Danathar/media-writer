@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/tuna-os/media-writer/helper/internal/drives"
-	"github.com/tuna-os/media-writer/helper/internal/protocol"
+	"github.com/projectbluefin/media-writer/helper/internal/drives"
+	"github.com/projectbluefin/media-writer/helper/internal/protocol"
 )
 
 // drives → write → verify against a file-backed device, through the CLI.

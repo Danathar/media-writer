@@ -4,7 +4,7 @@
 // Copied from tuna-os/iso-builder desktop/macos/Tests/MediaWriterCoreTests/HelperClientTests.swift
 // (b7774cf) under the Apache License, Version 2.0 (see LICENSE-APACHE-2.0 at
 // the root of this Swift package). Modified in Bootsahi: runs record their `done` event.
-// Distributed as part of Bootsahi (TunaOS Media Writer for macOS, GPL-3.0).
+// Distributed as part of Bootsahi (Bluefin Media Writer for macOS, GPL-3.0).
 
 import Foundation
 @testable import MediaWriterCore
@@ -15,7 +15,7 @@ final class HelperClientTests: XCTestCase {
         let client = Fixture.client()
         let version = try await client.version()
         XCTAssertEqual(version.protocolVersion, supportedHelperProtocol)
-        let catalog = try await client.catalog(baseURL: "https://iso.tunaos.org")
+        let catalog = try await client.catalog(baseURL: "https://projectbluefin.io")
         XCTAssertEqual(catalog.bases.first?.id, "yellowfin")
         let drives = try await client.drives(exclude: "/tmp")
         XCTAssertEqual(drives.map(\.id), ["fake-usb-0001", "fake-sd-0002"])
@@ -26,7 +26,7 @@ final class HelperClientTests: XCTestCase {
             _ = try await Fixture.client(["FAKE_HELPER_FAIL": "catalog"]).catalog()
             XCTFail("expected failure")
         } catch let failure as HelperFailure {
-            XCTAssertEqual(failure.message, "Could not reach iso.tunaos.org.")
+            XCTAssertEqual(failure.message, "Could not reach projectbluefin.io.")
         } catch {
             XCTFail("\(error)")
         }
@@ -171,7 +171,7 @@ final class HelperClientTests: XCTestCase {
         try "#!/bin/sh\nfor a in \"$@\"; do printf '%s\\n' \"$a\"; done\necho to-stderr >&2\nexit 7\n"
             .write(to: printer, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: printer.path)
-        let args = ["write", "--iso", "/Users/Jo's Mac/TunaOS \"beta\".iso", "--device", "$(id) `id` \\n"]
+        let args = ["write", "--iso", "/Users/Jo's Mac/Bluefin \"beta\".iso", "--device", "$(id) `id` \\n"]
         let stderrPath = dir.appendingPathComponent("err log").path
         let exitPath = dir.appendingPathComponent("exit").path
         let command = HelperClient.elevatedShellCommand(
@@ -206,7 +206,7 @@ final class HelperClientTests: XCTestCase {
     func testOsascriptSourceCompiles() throws {
         let dir = try Fixture.temporaryDirectory()
         let command = HelperClient.elevatedShellCommand(
-            executable: "/Applications/TunaOS Media Writer.app/Contents/MacOS/tunaos-media-helper",
+            executable: "/Applications/Bluefin Media Writer.app/Contents/MacOS/tunaos-media-helper",
             args: ["write", "--iso", "/Users/Jo's Mac/a \"b\".iso", "--device", "x\\y"],
             stderrPath: "/tmp/e", exitCodePath: "/tmp/x")
         let args = HelperClient.osascriptArguments(shellCommand: command, prompt: Strings.elevationPrompt)

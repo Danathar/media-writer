@@ -4,7 +4,7 @@
 // Copied from tuna-os/iso-builder desktop/macos/Tests/MediaWriterCoreTests/LaunchLinkTests.swift
 // (b7774cf) under the Apache License, Version 2.0 (see LICENSE-APACHE-2.0 at
 // the root of this Swift package). Modified in Bootsahi: cell and digest links.
-// Distributed as part of Bootsahi (TunaOS Media Writer for macOS, GPL-3.0).
+// Distributed as part of Bootsahi (Bluefin Media Writer for macOS, GPL-3.0).
 
 import Foundation
 @testable import MediaWriterCore
@@ -31,32 +31,32 @@ final class LaunchLinkTests: XCTestCase {
 
     func testURLEncodedLink() throws {
         XCTAssertEqual(
-            try LaunchLink.targetID(from: url("tunaos-media-writer://build?target=yellowfin%3Agnome%3Alinux%2Famd64")),
+            try LaunchLink.targetID(from: url("bluefin-media-writer://build?target=yellowfin%3Agnome%3Alinux%2Famd64")),
             "yellowfin:gnome:linux/amd64")
         XCTAssertEqual(
-            try LaunchLink.targetID(from: url("tunaos-media-writer://build?target=albacore%3Agnome-hwe%3Alinux%2Famd64%2Fv2")),
+            try LaunchLink.targetID(from: url("bluefin-media-writer://build?target=albacore%3Agnome-hwe%3Alinux%2Famd64%2Fv2")),
             "albacore:gnome-hwe:linux/amd64/v2")
     }
 
     func testUnencodedTrailingSlashAndCase() throws {
-        for link in ["tunaos-media-writer://build?target=yellowfin:gnome:linux/amd64",
-                     "tunaos-media-writer://build/?target=yellowfin%3Agnome%3Alinux%2Famd64",
-                     "TUNAOS-MEDIA-WRITER://BUILD?target=yellowfin%3Agnome%3Alinux%2Famd64"] {
+        for link in ["bluefin-media-writer://build?target=yellowfin:gnome:linux/amd64",
+                     "bluefin-media-writer://build/?target=yellowfin%3Agnome%3Alinux%2Famd64",
+                     "BLUEFIN-MEDIA-WRITER://BUILD?target=yellowfin%3Agnome%3Alinux%2Famd64"] {
             XCTAssertEqual(try LaunchLink.targetID(from: url(link)), "yellowfin:gnome:linux/amd64", link)
         }
     }
 
     func testRefusedLinks() {
         let cases: [(String, LaunchLink.Failure)] = [
-            ("https://iso.tunaos.org/?target=yellowfin%3Agnome%3Alinux%2Famd64", .notALink),
+            ("https://projectbluefin.io/?target=yellowfin%3Agnome%3Alinux%2Famd64", .notALink),
             ("file:///Users/u/build-request.json", .notALink),
-            ("tunaos-media-writer://write?target=yellowfin%3Agnome%3Alinux%2Famd64", .unknownAction),
-            ("tunaos-media-writer://build/extra?target=yellowfin%3Agnome%3Alinux%2Famd64", .unknownAction),
-            ("tunaos-media-writer://build", .missingTarget),
-            ("tunaos-media-writer://build?target=", .missingTarget),
-            ("tunaos-media-writer://build?target=a%3Ab%3Alinux%2Famd64&target=c%3Ad%3Alinux%2Famd64", .missingTarget),
-            ("tunaos-media-writer://build?target=not-a-target", .invalidTargetID),
-            ("tunaos-media-writer://build?target=yellowfin%3Agnome%3Alinux%2Famd64%0A", .invalidTargetID),
+            ("bluefin-media-writer://write?target=yellowfin%3Agnome%3Alinux%2Famd64", .unknownAction),
+            ("bluefin-media-writer://build/extra?target=yellowfin%3Agnome%3Alinux%2Famd64", .unknownAction),
+            ("bluefin-media-writer://build", .missingTarget),
+            ("bluefin-media-writer://build?target=", .missingTarget),
+            ("bluefin-media-writer://build?target=a%3Ab%3Alinux%2Famd64&target=c%3Ad%3Alinux%2Famd64", .missingTarget),
+            ("bluefin-media-writer://build?target=not-a-target", .invalidTargetID),
+            ("bluefin-media-writer://build?target=yellowfin%3Agnome%3Alinux%2Famd64%0A", .invalidTargetID),
         ]
         for (link, expected) in cases {
             XCTAssertThrowsError(try LaunchLink.targetID(from: url(link)), link) {
@@ -71,7 +71,7 @@ final class LaunchLinkTests: XCTestCase {
 
     func testCellAndDigestAreParsed() throws {
         let link = try LaunchLink.parse(url(
-            "tunaos-media-writer://build?target=bonito%3Agnome%3Alinux%2Famd64"
+            "bluefin-media-writer://build?target=bonito%3Agnome%3Alinux%2Famd64"
                 + "&cell=ghcr.io%2Ftuna-os%2Finstaller-medium%3Abonito-gnome&digest=\(digest)"))
         XCTAssertEqual(link, LaunchLink.Link(
             target: "bonito:gnome:linux/amd64", cell: "ghcr.io/tuna-os/installer-medium:bonito-gnome", digest: digest))
@@ -79,17 +79,17 @@ final class LaunchLinkTests: XCTestCase {
 
     func testCellWithoutDigestAndPlainLink() throws {
         XCTAssertEqual(
-            try LaunchLink.parse(url("tunaos-media-writer://build?target=bonito%3Agnome%3Alinux%2Famd64&cell=ghcr.io%2Fx%3Ay")),
+            try LaunchLink.parse(url("bluefin-media-writer://build?target=bonito%3Agnome%3Alinux%2Famd64&cell=ghcr.io%2Fx%3Ay")),
             LaunchLink.Link(target: "bonito:gnome:linux/amd64", cell: "ghcr.io/x:y"))
         XCTAssertEqual(
-            try LaunchLink.parse(url("tunaos-media-writer://build?target=bonito%3Agnome%3Alinux%2Famd64")),
+            try LaunchLink.parse(url("bluefin-media-writer://build?target=bonito%3Agnome%3Alinux%2Famd64")),
             LaunchLink.Link(target: "bonito:gnome:linux/amd64"))
     }
 
     /// PROTOCOL.md's three extra refusals for cell links, plus a cell that is
     /// not a single reference. A refused link selects nothing.
     func testRefusedCellLinks() {
-        let base = "tunaos-media-writer://build?target=bonito%3Agnome%3Alinux%2Famd64"
+        let base = "bluefin-media-writer://build?target=bonito%3Agnome%3Alinux%2Famd64"
         let cases: [(String, LaunchLink.Failure)] = [
             (base + "&cell=a&cell=b", .invalidCell),
             (base + "&cell=a&digest=\(digest)&digest=\(digest)", .invalidCell),
@@ -99,7 +99,7 @@ final class LaunchLinkTests: XCTestCase {
             (base + "&cell=a&digest=sha256:" + String(repeating: "g", count: 64), .invalidDigest),
             (base + "&cell=a%20b", .invalidCell),
             (base + "&cell=a%3Fb", .invalidCell),
-            ("tunaos-media-writer://build?cell=a", .missingTarget),
+            ("bluefin-media-writer://build?cell=a", .missingTarget),
         ]
         for (link, expected) in cases {
             XCTAssertThrowsError(try LaunchLink.parse(url(link)), link) {

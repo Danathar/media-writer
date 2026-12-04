@@ -8,8 +8,8 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/tuna-os/media-writer/helper/internal/drives"
-	"github.com/tuna-os/media-writer/helper/internal/protocol"
+	"github.com/projectbluefin/media-writer/helper/internal/drives"
+	"github.com/projectbluefin/media-writer/helper/internal/protocol"
 )
 
 // On Linux the GUI unmounts the drive's filesystems through udisks2 before

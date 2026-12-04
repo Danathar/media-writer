@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The screen after the welcome: install TunaOS on this Mac (the Bootsahi
+/// The screen after the welcome: install Bluefin on this Mac (the Bootsahi
 /// flow), or write a USB installer.
 ///
 /// The install choice carries the hardware gate that used to sit on the
@@ -49,7 +49,7 @@ struct ModeChooserView: View {
             VStack(alignment: .leading, spacing: Metrics.sectionSpacing) {
                 ModeCard(
                     symbol: "laptopcomputer",
-                    title: "Install TunaOS on this Mac",
+                    title: "Install Bluefin on this Mac",
                     detail: "Shares this disk with macOS. A small bootstrap system is "
                           + "installed now; the desktop you pick downloads the first time "
                           + "it starts, so keep your Wi-Fi details handy.",
@@ -67,7 +67,7 @@ struct ModeChooserView: View {
                 ModeCard(
                     symbol: "externaldrive",
                     title: "Write a USB installer",
-                    detail: "Erases a USB stick of 8 GB or more and writes the TunaOS "
+                    detail: "Erases a USB stick of 8 GB or more and writes the Bluefin "
                           + "installer to it, for a PC.",
                     selected: choice == .write,
                     action: { choice = .write }

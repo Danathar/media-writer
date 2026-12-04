@@ -199,6 +199,48 @@
     "status": "experimental"
   },
   {
+    "id": "dakota-nvidia",
+    "name": "Dakota NVIDIA",
+    "emoji": "🐬",
+    "base": "Universal Blue (Fedora, composefs)",
+    "desktop": "gnome",
+    "desktopName": "GNOME",
+    "imageRef": "ghcr.io/projectbluefin/dakota-nvidia:stable",
+    "description": "Dakota with NVIDIA drivers. Experimental: not fully tested yet.",
+    "bootloader": "systemd-boot",
+    "composeFs": true,
+    "family": "fedora",
+    "status": "experimental"
+  },
+  {
+    "id": "dakota-gaming",
+    "name": "Dakota Gaming",
+    "emoji": "🐬",
+    "base": "Universal Blue (Fedora, composefs)",
+    "desktop": "gnome",
+    "desktopName": "GNOME",
+    "imageRef": "ghcr.io/projectbluefin/dakota-gaming:stable",
+    "description": "Dakota with gaming packages. Experimental: not fully tested yet.",
+    "bootloader": "systemd-boot",
+    "composeFs": true,
+    "family": "fedora",
+    "status": "experimental"
+  },
+  {
+    "id": "dakota-nvidia-gaming",
+    "name": "Dakota NVIDIA Gaming",
+    "emoji": "🐬",
+    "base": "Universal Blue (Fedora, composefs)",
+    "desktop": "gnome",
+    "desktopName": "GNOME",
+    "imageRef": "ghcr.io/projectbluefin/dakota-nvidia-gaming:stable",
+    "description": "Dakota with NVIDIA drivers and gaming packages. Experimental: not fully tested yet.",
+    "bootloader": "systemd-boot",
+    "composeFs": true,
+    "family": "fedora",
+    "status": "experimental"
+  },
+  {
     "id": "bonito-xfce",
     "name": "Bonito",
     "emoji": "🎣",

@@ -155,9 +155,9 @@ function catalogQualification(entry) {
     const inherits = "inheritedFrom" in q;
     const inheritsOk = inherits && platform === "linux/amd64" && sibling !== "" &&
       q.inheritedFrom === `${entry.target.variant}:${sibling}:linux/amd64`;
-    // Receipts from before the move to the tuna-os/media-writer monorepo were
+    // Receipts from before the move to the projectbluefin/media-writer monorepo were
     // attested by tuna-os/iso-builder's ci.yml and stay valid.
-    const producer = (p.repository === "tuna-os/media-writer" && p.workflow === ".github/workflows/iso-builder-ci.yml") ||
+    const producer = (p.repository === "projectbluefin/media-writer" && p.workflow === ".github/workflows/iso-builder-ci.yml") ||
       (p.repository === "tuna-os/iso-builder" && p.workflow === ".github/workflows/ci.yml");
     complete = common && digest(q.receiptImageDigest) && q.receiptPlatform === "linux/amd64" &&
       (!inherits || inheritsOk) && producer &&
@@ -998,9 +998,9 @@ function buildRequestFromForm(existingOp = null) {
   const plat = parsedTuna
     ? normalizePlatformForVariant(parsedTuna.variant, currentPlatform())
     : currentPlatform();
-  const catalogEntry = (parsedTuna && !isBaseFlavor)
+  const catalogEntry = ((parsedTuna && !isBaseFlavor)
     ? findCatalogEntry(parsedTuna.variant, parsedTuna.flavor, plat)
-    : null;
+    : null) || (catalogSnapshot?.targets || []).find((e) => e.publication?.ref === installImage && e.target?.platform === currentPlatform()) || null;
 
   let customImage = true;
   let target = undefined;

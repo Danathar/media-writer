@@ -1,18 +1,16 @@
 {
   "brand": {
-    "documentation_url": "https://tunaos.org/docs/intro",
+    "documentation_url": "https://docs.projectbluefin.io",
     "favicon_url": "/favicon-32.png",
-    "homepage_url": "https://tunaos.org",
+    "homepage_url": "https://projectbluefin.io",
     "logo_url": "/wordmark.svg",
-    "name": "TunaOS",
-    "support_url": "https://github.com/tuna-os/tunaOS/discussions/categories/q-a"
+    "name": "Bluefin",
+    "support_url": "https://github.com/projectbluefin/dakota/issues"
   },
   "curated_app_sets": [
     {
       "desktops": [
-        "gnome",
-        "xfce",
-        "cosmic"
+        "gnome"
       ],
       "format": "brewfile",
       "id": "bluefin-system",
@@ -21,9 +19,7 @@
     },
     {
       "desktops": [
-        "gnome",
-        "xfce",
-        "cosmic"
+        "gnome"
       ],
       "format": "brewfile",
       "id": "bluefin-full",
@@ -32,75 +28,18 @@
     },
     {
       "desktops": [
-        "gnome",
-        "xfce",
-        "cosmic"
+        "gnome"
       ],
       "format": "brewfile",
       "id": "bluefin-dx",
       "label": "Bluefin developer apps",
       "url": "https://raw.githubusercontent.com/projectbluefin/common/main/system_files/bluefin/usr/share/ublue-os/homebrew/system-dx-flatpaks.Brewfile"
-    },
-    {
-      "desktops": [
-        "kde"
-      ],
-      "format": "brewfile",
-      "id": "aurora-system",
-      "label": "Aurora core apps",
-      "url": "https://raw.githubusercontent.com/get-aurora-dev/common/main/system_files/shared/usr/share/ublue-os/homebrew/system-flatpaks.Brewfile"
-    },
-    {
-      "desktops": [
-        "kde"
-      ],
-      "format": "brewfile",
-      "id": "aurora-full",
-      "label": "Aurora full desktop",
-      "url": "https://raw.githubusercontent.com/get-aurora-dev/common/main/system_files/shared/usr/share/ublue-os/homebrew/full-desktop.Brewfile"
-    },
-    {
-      "desktops": [
-        "kde"
-      ],
-      "format": "brewfile",
-      "id": "aurora-dx",
-      "label": "Aurora developer apps",
-      "url": "https://raw.githubusercontent.com/get-aurora-dev/common/main/system_files/shared/usr/share/ublue-os/homebrew/system-dx-flatpaks.Brewfile"
-    },
-    {
-      "desktops": [
-        "niri"
-      ],
-      "format": "preinstall",
-      "id": "zirconium",
-      "label": "Zirconium apps",
-      "url": "https://raw.githubusercontent.com/zirconium-dev/zirconium/main/mkosi.extra/usr/share/flatpak/preinstall.d/zirconium.preinstall"
     }
   ],
-  "ddi_channels": [
-    {
-      "desktop": "gnome",
-      "id": "snowfield",
-      "name": "Frostyard Snowfield — GNOME (DDI)",
-      "stem": "snowfield-ab"
-    },
-    {
-      "desktop": "gnome",
-      "id": "snow",
-      "name": "Frostyard Snow — GNOME (DDI)",
-      "stem": "snow-ab"
-    },
-    {
-      "desktop": "none",
-      "id": "cayo",
-      "name": "Frostyard Cayo — headless (DDI)",
-      "stem": "cayo-ab"
-    }
-  ],
+  "ddi_channels": [],
   "default_selection": {
     "kind": "leaf",
-    "leaf_id": "bonito:gnome:linux/amd64"
+    "leaf_id": "dakota-nvidia:gnome:linux/amd64"
   },
   "desktops": [
     {
@@ -110,44 +49,16 @@
         "com.mattjakeman.ExtensionManager"
       ],
       "id": "gnome"
-    },
-    {
-      "default_flatpaks": [
-        "io.github.kolunmi.Bazaar",
-        "org.mozilla.firefox"
-      ],
-      "id": "kde"
-    },
-    {
-      "default_flatpaks": [
-        "io.github.kolunmi.Bazaar",
-        "org.mozilla.firefox"
-      ],
-      "id": "cosmic"
-    },
-    {
-      "default_flatpaks": [
-        "io.github.kolunmi.Bazaar",
-        "org.mozilla.firefox"
-      ],
-      "id": "niri"
-    },
-    {
-      "default_flatpaks": [
-        "io.github.kolunmi.Bazaar",
-        "org.mozilla.firefox"
-      ],
-      "id": "xfce"
     }
   ],
   "output": {
-    "filename_prefix": "tunaos",
-    "volume_label": "TUNAOS"
+    "filename_prefix": "bluefin",
+    "volume_label": "BLUEFIN"
   },
   "presentation": {
-    "accent_color": "#5b9cf6",
-    "headline": "Make TunaOS your own",
-    "intro": "Choose your desktop, apps and image settings."
+    "accent_color": "#3550ec",
+    "headline": "Make Bluefin your own",
+    "intro": "Unified Bluefin Dakota ISO (works on NVIDIA and non-NVIDIA hardware)."
   },
   "preview_only": false,
   "schema_version": 2,
@@ -162,26 +73,6 @@
             "description": "A clean, focused desktop with an app overview.",
             "id": "gnome",
             "label": "GNOME"
-          },
-          {
-            "description": "A familiar layout with a taskbar and lots of customization.",
-            "id": "kde",
-            "label": "KDE Plasma"
-          },
-          {
-            "description": "Flexible workspaces with optional window tiling.",
-            "id": "cosmic",
-            "label": "COSMIC"
-          },
-          {
-            "description": "A scrolling, keyboard-focused window layout.",
-            "id": "niri",
-            "label": "Niri"
-          },
-          {
-            "description": "A lightweight, traditional desktop.",
-            "id": "xfce",
-            "label": "XFCE"
           }
         ]
       },
@@ -190,49 +81,9 @@
         "label": "Base",
         "values": [
           {
-            "description": "Code name: Bonito",
-            "id": "bonito",
-            "label": "Fedora 44"
-          },
-          {
-            "description": "Code name: Yellowfin",
-            "id": "yellowfin",
-            "label": "AlmaLinux Kitten 10"
-          },
-          {
-            "description": "Code name: Sailfin",
-            "id": "sailfin",
-            "label": "openSUSE Tumbleweed"
-          },
-          {
-            "description": "Code name: Flounder",
-            "id": "flounder",
-            "label": "Debian 13 (Trixie)"
-          },
-          {
-            "description": "Code name: Grouper",
-            "id": "grouper",
-            "label": "Ubuntu 26.04"
-          },
-          {
-            "description": "Code name: Marlin",
-            "id": "marlin",
-            "label": "Arch Linux"
-          },
-          {
-            "description": "Code name: Skipjack",
-            "id": "skipjack",
-            "label": "CentOS Stream 10"
-          },
-          {
-            "description": "Code name: Albacore",
-            "id": "albacore",
-            "label": "AlmaLinux 10"
-          },
-          {
-            "description": "Code name: Guppy",
-            "id": "guppy",
-            "label": "Gentoo (source-based)"
+            "description": "Code name: Dakota (unified NVIDIA + non-NVIDIA)",
+            "id": "dakota",
+            "label": "Bluefin Dakota"
           }
         ]
       },
@@ -241,36 +92,8 @@
         "label": "Image edition",
         "values": [
           {
-            "id": "standard",
-            "label": "Standard"
-          },
-          {
-            "id": "hwe",
-            "label": "Hardware enablement"
-          },
-          {
             "id": "nvidia",
-            "label": "NVIDIA"
-          },
-          {
-            "id": "nvidia-hwe",
-            "label": "NVIDIA hardware enablement"
-          },
-          {
-            "id": "asahi",
-            "label": "Apple Silicon"
-          },
-          {
-            "id": "t2",
-            "label": "Apple T2"
-          },
-          {
-            "id": "zfs",
-            "label": "ZFS"
-          },
-          {
-            "id": "cachyos",
-            "label": "CachyOS kernel"
+            "label": "Unified (NVIDIA + non-NVIDIA)"
           }
         ]
       },
@@ -281,14 +104,6 @@
           {
             "id": "generic",
             "label": "Generic computer"
-          },
-          {
-            "id": "apple-silicon",
-            "label": "Apple Silicon"
-          },
-          {
-            "id": "apple-t2",
-            "label": "Apple T2"
           }
         ]
       },
@@ -299,18 +114,6 @@
           {
             "id": "linux/amd64",
             "label": "x86-64"
-          },
-          {
-            "id": "linux/amd64/v2",
-            "label": "x86-64 v2"
-          },
-          {
-            "id": "linux/amd64/v3",
-            "label": "x86-64 v3"
-          },
-          {
-            "id": "linux/arm64",
-            "label": "ARM64"
           }
         ]
       }

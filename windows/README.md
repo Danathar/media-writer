@@ -4,8 +4,8 @@
 
 <p align="center">
   <a href="https://github.com/tuna-os/wootc/releases/latest"><img src="https://img.shields.io/github/v/release/tuna-os/wootc?label=release&color=2eb9df" alt="Latest release"></a>
-  <a href="https://github.com/tuna-os/media-writer/actions/workflows/windows-e2e-gui.yml"><img src="https://github.com/tuna-os/media-writer/actions/workflows/windows-e2e-gui.yml/badge.svg" alt="Nightly E2E"></a>
-  <a href="https://github.com/tuna-os/media-writer/actions/workflows/windows-ci.yml"><img src="https://github.com/tuna-os/media-writer/actions/workflows/windows-ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/projectbluefin/media-writer/actions/workflows/windows-e2e-gui.yml"><img src="https://github.com/projectbluefin/media-writer/actions/workflows/windows-e2e-gui.yml/badge.svg" alt="Nightly E2E"></a>
+  <a href="https://github.com/projectbluefin/media-writer/actions/workflows/windows-ci.yml"><img src="https://github.com/projectbluefin/media-writer/actions/workflows/windows-ci.yml/badge.svg" alt="CI"></a>
   <a href="#license"><img src="https://img.shields.io/badge/license-GPL--2.0%20%2B%20MIT-blue" alt="License"></a>
 </p>
 
@@ -35,10 +35,10 @@ Wi-Fi networks, wallpaper, and taskbar choices. Results depend on the image and 
 
 ## Screenshots
 
-<img src="https://raw.githubusercontent.com/tuna-os/media-writer/refs/heads/screenshots/windows/startup.png" width="420" alt="The start page of the WinUI app">
+<img src="https://raw.githubusercontent.com/projectbluefin/media-writer/refs/heads/screenshots/windows/startup.png" width="420" alt="The start page of the WinUI app">
 
 CI renders every screen from recorded fixtures. The
-[screenshots branch](https://github.com/tuna-os/media-writer/tree/screenshots#windows-app-winui)
+[screenshots branch](https://github.com/projectbluefin/media-writer/tree/screenshots#windows-app-winui)
 has the newest set from `main`.
 
 ## Get it

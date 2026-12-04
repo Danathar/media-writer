@@ -29,7 +29,7 @@ struct BootsahiApp: App {
         // affordance for something that repartitions a disk, and the kind of
         // detail that makes an app feel un-Mac precisely because the menus are
         // wrong rather than the pixels. `Window` (not `WindowGroup`) also makes
-        // Launch Services deliver a tunaos-media-writer:// link to this one
+        // Launch Services deliver a bluefin-media-writer:// link to this one
         // window instead of opening a second one for it.
         Window(Strings.appName, id: "main") {
             AppRootView()
@@ -95,7 +95,7 @@ struct LaunchOptions: Equatable {
     /// `--catalog-base-url URL`, passed to `helper catalog --base-url`.
     var catalogBaseURL: String?
     /// `--target ID`: open the writer on that catalog target, as a
-    /// tunaos-media-writer://build?target=ID link does (helper/PROTOCOL.md).
+    /// bluefin-media-writer://build?target=ID link does (helper/PROTOCOL.md).
     var target: String?
 
     static func parse(_ arguments: [String]) -> LaunchOptions {
@@ -128,7 +128,7 @@ struct LaunchOptions: Equatable {
         let writer = FlowController(
             client: HelperClient(executable: helper),
             writeMode: fakeHelper == nil ? .administrator(prompt: Strings.elevationPrompt) : .eventsFile,
-            stagingDirectory: caches.appendingPathComponent("org.tunaos.MediaWriter", isDirectory: true)
+            stagingDirectory: caches.appendingPathComponent("io.projectbluefin.MediaWriter", isDirectory: true)
         )
         writer.catalogBaseURL = catalogBaseURL
         return writer

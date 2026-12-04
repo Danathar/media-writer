@@ -50,7 +50,7 @@ def test_context_is_never_authenticated_or_qualified(candidate):
 @pytest.mark.parametrize('key,value', [('GITHUB_ACTIONS', 'false'), ('GITHUB_EVENT_NAME', 'pull_request'),
     ('GITHUB_REPOSITORY', 'attacker/media-writer'), ('GITHUB_SHA', '0' * 40), ('GITHUB_WORKFLOW_SHA', '0' * 40),
     ('GITHUB_RUN_ID', '-1'), ('GITHUB_RUN_ATTEMPT', '0'), ('GITHUB_JOB', 'deploy'),
-    ('GITHUB_WORKFLOW_REF', 'tuna-os/media-writer/.github/workflows/other.yml@refs/heads/main'),
+    ('GITHUB_WORKFLOW_REF', 'projectbluefin/media-writer/.github/workflows/other.yml@refs/heads/main'),
     ('GITHUB_WORKFLOW_REF', 'tuna-os/iso-builder/.github/workflows/ci.yml@refs/heads/main')])
 def test_bad_context_rejected(candidate, key, value):
     root, ev, env, iso = candidate

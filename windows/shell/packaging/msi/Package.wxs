@@ -76,7 +76,7 @@
     </Component>
 
     <!--
-      tunaos-media-writer://build?target=... links open the shell with the link
+      bluefin-media-writer://build?target=... links open the shell with the link
       as its argument (helper/PROTOCOL.md "Opening the app on a target").
       Another brand's package may register the same scheme later. Like
       setup.iss, removal deletes the key only while it still names this
@@ -84,7 +84,7 @@
       the component is permanent and RemoveLinkScheme below deletes the key.
     -->
     <Component Id="LinkScheme" Directory="INSTALLFOLDER" Guid="$(var.LinkSchemeComponent)" Permanent="yes">
-      <RegistryKey Root="HKLM" Key="Software\Classes\tunaos-media-writer">
+      <RegistryKey Root="HKLM" Key="Software\Classes\bluefin-media-writer">
         <RegistryValue Type="string" Value="URL:$(var.ProductName)" KeyPath="yes" />
         <RegistryValue Name="URL Protocol" Type="string" Value="" />
         <RegistryValue Key="DefaultIcon" Type="string" Value="&quot;[BundleFolder]Wootc.Shell.exe&quot;,0" />
@@ -93,12 +93,12 @@
     </Component>
 
     <Property Id="LINKSCHEMECOMMAND">
-      <RegistrySearch Id="FindLinkSchemeCommand" Root="HKLM" Key="Software\Classes\tunaos-media-writer\shell\open\command"
+      <RegistrySearch Id="FindLinkSchemeCommand" Root="HKLM" Key="Software\Classes\bluefin-media-writer\shell\open\command"
                       Type="raw" Bitness="always64" />
     </Property>
     <SetProperty Id="OwnLinkSchemeCommand" Value="&quot;[BundleFolder]Wootc.Shell.exe&quot; &quot;%1&quot;"
                  After="CostFinalize" Sequence="execute" />
-    <SetProperty Id="RemoveLinkScheme" Value="&quot;[System64Folder]reg.exe&quot; delete &quot;HKLM\Software\Classes\tunaos-media-writer&quot; /f"
+    <SetProperty Id="RemoveLinkScheme" Value="&quot;[System64Folder]reg.exe&quot; delete &quot;HKLM\Software\Classes\bluefin-media-writer&quot; /f"
                  Before="RemoveLinkScheme" Sequence="execute" />
     <CustomAction Id="RemoveLinkScheme" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec"
                   Execute="deferred" Impersonate="no" Return="ignore" />

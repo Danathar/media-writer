@@ -1,8 +1,8 @@
 {
   "name": "TunaOS",
-  "productName": "TunaOS Media Writer",
+  "productName": "Bluefin Media Writer",
   "exeName": "TunaOS-Installer",
-  "policyKey": "TunaOS\\MediaWriter",
+  "policyKey": "Bluefin\\MediaWriter",
   "tagline": "Your friendly Linux desktop — your Windows files come along.",
   "logoEmoji": "🐟",
   "accent": "#2f9e8f",
@@ -12,5 +12,5 @@
   "hideCustomImage": true,
   "preloadImage": true,
   "publisher": "TunaOS",
-  "fileDescription": "TunaOS Media Writer"
+  "fileDescription": "Bluefin Media Writer"
 }

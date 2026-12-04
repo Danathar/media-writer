@@ -132,17 +132,17 @@ def test_source_from_target_and_request(tmp_path):
         }
     )
     source = Source.from_target(catalog, catalog.targets[0])
-    assert source.label == "TunaOS GNOME · based on AlmaLinux Kitten 10"
+    assert source.label == "Bluefin GNOME · based on AlmaLinux Kitten 10"
     assert source.build_args() == ["--target", "t"]
     assert source.save_name == "tunaos-yellowfin-gnome.iso"
 
     path = str(tmp_path / "build-request.json")
     request = Source.from_request(
         path, {"schemaVersion": 1, "image": "ghcr.io/tuna-os/yellowfin:gnome",
-               "options": {"label": "My TunaOS", "outputFilename": "../evil/my.iso"}}
+               "options": {"label": "My Bluefin", "outputFilename": "../evil/my.iso"}}
     )
     assert request.build_args() == ["--request", path]
-    assert (request.label, request.save_name) == ("My TunaOS", "my.iso")
+    assert (request.label, request.save_name) == ("My Bluefin", "my.iso")
     plain = Source.from_request(path, {"schemaVersion": 1, "image": "x"})
     assert (plain.label, plain.save_name) == ("build-request.json", "build-request.iso")
     for bad in ({}, [], {"schemaVersion": 2, "image": "x"}, {"schemaVersion": 1, "image": ""}):

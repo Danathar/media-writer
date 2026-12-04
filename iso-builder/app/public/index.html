@@ -334,12 +334,12 @@
         <p class="quick-fine" id="quick-pin" hidden></p>
         <p class="quick-fine" id="quick-flatpaks" hidden></p>
         <p class="quick-fine" id="quick-usb">You need a USB stick of 16 GB or larger; everything on it is erased.</p>
-        <p class="quick-fine" id="quick-erase">Installing erases the computer’s drive. Want to keep Windows? <a href="https://github.com/tuna-os/media-writer/releases/latest/download/TunaOS-Media-Writer-Windows-x64.msi">TunaOS Media Writer can install TunaOS next to it</a>.</p>
+        <p class="quick-fine" id="quick-erase">Installing erases the computer’s drive. Want to keep Windows? <a href="https://github.com/projectbluefin/media-writer/releases/latest/download/Bluefin-Media-Writer-Windows-x64.msi">Bluefin Media Writer can install TunaOS next to it</a>.</p>
         <p class="quick-fine" id="quick-mac" hidden>For PCs and Intel Macs. Macs with Apple chips can’t start it: <a href="https://tunaos.org/docs/apple-silicon">Apple Silicon Macs</a>.</p>
       </div>
       <div id="quick-app" hidden>
         <p id="quick-app-reason"></p>
-        <p id="quick-app-title">Or skip the ISO file: TunaOS Media Writer downloads TunaOS and writes the USB stick for you.</p>
+        <p id="quick-app-title">Or skip the ISO file: Bluefin Media Writer downloads TunaOS and writes the USB stick for you.</p>
         <div class="quick-app-row">
           <a id="quick-app-download" class="button">Get the app</a>
           <span id="quick-app-links" class="quick-app-links"><a id="quick-app-open">Open in Media Writer</a><span id="quick-app-sep"> · </span><button type="button" id="quick-app-request" class="linklike">Download this image’s build request</button></span>
@@ -451,7 +451,7 @@
     <details id="advanced-options"><summary>Advanced settings</summary>
       <details><summary>Configuration source (TOML)</summary>
         <p class="helper">Branding, catalog choices and defaults come from the primary <code>tunaos.toml</code> configuration and its validated export. This form edits a build request; it is not a complete TOML editor.</p>
-        <p class="helper">TOML import and lossless editing are not available here yet. Keep your original TOML, including advanced fields. Fork maintainers should use the <a href="https://github.com/tuna-os/media-writer/blob/main/iso-builder/docs/BUILDER-CONFIG.md">configuration export workflow</a>. BuildRequest JSON is engine transport, not a replacement configuration.</p>
+        <p class="helper">TOML import and lossless editing are not available here yet. Keep your original TOML, including advanced fields. Fork maintainers should use the <a href="https://github.com/projectbluefin/media-writer/blob/main/iso-builder/docs/BUILDER-CONFIG.md">configuration export workflow</a>. BuildRequest JSON is engine transport, not a replacement configuration.</p>
       </details>
       <p class="helper">The defaults work for most people. Only change these if you need a specific system setup.</p>
       <label for="label">USB image name</label>

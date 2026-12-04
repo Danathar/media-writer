@@ -19,7 +19,7 @@ public sealed class OrganizationPolicyTests
     private static OrganizationPolicy Read(params ((string, string) Key, object Value)[] values) =>
         OrganizationPolicy.Read(new FakeSource(values.ToDictionary(item => item.Key, item => item.Value)));
 
-    private static readonly LaunchParse Link = LaunchLink.Parse("tunaos-media-writer://build?target=yellowfin%3Agnome%3Alinux%2Famd64");
+    private static readonly LaunchParse Link = LaunchLink.Parse("bluefin-media-writer://build?target=yellowfin%3Agnome%3Alinux%2Famd64");
 
     [Fact]
     public void AMissingKeyIsNoPolicy()
@@ -98,7 +98,7 @@ public sealed class OrganizationPolicyTests
     [InlineData("""{"policyKey":""}""", "wootc")]
     [InlineData("""{"policyKey":null}""", "wootc")]
     [InlineData("""{"policyKey":"wootc"}""", "wootc")]
-    [InlineData("""{"policyKey":"TunaOS\\MediaWriter"}""", @"TunaOS\MediaWriter")]
+    [InlineData("""{"policyKey":"Bluefin\\MediaWriter"}""", @"Bluefin\MediaWriter")]
     [InlineData("""{"policyKey":"Bluefin\\Installer"}""", @"Bluefin\Installer")]
     public void ThePolicyKeyComesFromTheBrand(string brandJson, string key)
     {
@@ -168,7 +168,7 @@ public sealed class OrganizationPolicyTests
     [Fact]
     public void DisableWriteMediaRefusesLaunchLinksWithThePolicyText()
     {
-        foreach (var link in new[] { Link, LaunchLink.FromTarget("bonito:gnome:linux/amd64"), LaunchLink.Parse("tunaos-media-writer://write") })
+        foreach (var link in new[] { Link, LaunchLink.FromTarget("bonito:gnome:linux/amd64"), LaunchLink.Parse("bluefin-media-writer://write") })
         {
             var decision = ModeDecision.Decide(OrganizationPolicy.None with { DisableWriteMedia = true }, link);
             Assert.Null(decision.Launch);

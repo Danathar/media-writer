@@ -35,7 +35,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/tuna-os/media-writer/helper/internal/registry"
+	"github.com/projectbluefin/media-writer/helper/internal/registry"
 )
 
 // PartialSuffix marks a blob that is not complete yet.

@@ -6,7 +6,7 @@
 // the root of this Swift package). Modified in Bootsahi: every step is a
 // `WizardPage`, Back on step 1 returns to the mode chooser, cell links show
 // their installer image and cannot be saved as an ISO, and the UI-smoke hooks
-// are gone. Distributed as part of Bootsahi (TunaOS Media Writer for macOS,
+// are gone. Distributed as part of Bootsahi (Bluefin Media Writer for macOS,
 // GPL-3.0).
 
 import AppKit
@@ -223,7 +223,7 @@ private struct WriteDestinationView: View {
         case .target(let target)?, .cell(let target, _, _)?:
             let desktop = state.catalog?.desktops.first { $0.id == target.desktop }?.label ?? target.desktop
             let base = state.catalog?.bases.first { $0.id == target.base }?.label ?? target.base
-            return "TunaOS \(desktop) · based on \(base) · \(Strings.platformLabel(target.platform))"
+            return "Bluefin \(desktop) · based on \(base) · \(Strings.platformLabel(target.platform))"
         case nil:
             return ""
         }

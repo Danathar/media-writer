@@ -4,7 +4,7 @@
 // Copied from tuna-os/iso-builder desktop/macos/Sources/MediaWriterCore/FlowState.swift
 // (b7774cf) under the Apache License, Version 2.0 (see LICENSE-APACHE-2.0 at
 // the root of this Swift package). Modified in Bootsahi: prepared installer cells from links.
-// Distributed as part of Bootsahi (TunaOS Media Writer for macOS, GPL-3.0).
+// Distributed as part of Bootsahi (Bluefin Media Writer for macOS, GPL-3.0).
 
 import Foundation
 
@@ -18,7 +18,7 @@ public enum FlowStep: Int, CaseIterable, Sendable {
 
 public enum BuildSource: Equatable, Sendable {
     case target(Catalog.Target)
-    /// A `build-request.json` exported from iso.tunaos.org.
+    /// A `build-request.json` exported from projectbluefin.io.
     case request(url: URL, summary: String, outputFilename: String?)
     /// A prepared installer cell named by a link (`…&cell=REF`), staged with
     /// `medium` instead of built. `digest` ("" = not pinned) must equal the
@@ -107,7 +107,7 @@ public enum FlowAction: Equatable, Sendable {
     case selectBase(String)
     case selectPlatform(String)
     case openRequest(BuildSource)
-    /// `--target ID` or tunaos-media-writer://build?target=ID[&cell=…&digest=…]
+    /// `--target ID` or bluefin-media-writer://build?target=ID[&cell=…&digest=…]
     /// (see LaunchLink).
     case openTarget(LaunchLink.Link)
     /// A link or `--target` value LaunchLink refused.

@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tuna-os/media-writer/helper/internal/protocol"
+	"github.com/projectbluefin/media-writer/helper/internal/protocol"
 )
 
 // fakeWriteMedium is the test stand-in for `tacklebox write-medium`: it

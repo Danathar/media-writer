@@ -29,13 +29,13 @@ struct ManagedPolicy: Equatable {
     // User-visible text. A mode the policy turns off says this beside it.
     static let turnedOffText = "Turned off by your organization."
     static let appTurnedOffTitle = "Your organization turned off this app"
-    static let appTurnedOffDetail = "Installing TunaOS on this Mac and writing a USB installer "
+    static let appTurnedOffDetail = "Installing Bluefin on this Mac and writing a USB installer "
                                   + "are both turned off. Ask your IT department for help."
     static let managedNote = "Managed by your organization"
     static let noAllowedImages = "Your organization allows none of the images that this Mac can install. "
                                + "Ask your IT department for help."
 
-    /// "Install TunaOS on this Mac" is unavailable.
+    /// "Install Bluefin on this Mac" is unavailable.
     var disableMigrate = false
     /// "Write a USB installer" is unavailable, and so are links into it.
     var disableWriteMedia = false

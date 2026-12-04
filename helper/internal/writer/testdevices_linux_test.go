@@ -10,8 +10,8 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/tuna-os/media-writer/helper/internal/drives"
-	"github.com/tuna-os/media-writer/helper/internal/protocol"
+	"github.com/projectbluefin/media-writer/helper/internal/drives"
+	"github.com/projectbluefin/media-writer/helper/internal/protocol"
 )
 
 // The Linux Flatpak path: the GUI hands over an fd from udisks2

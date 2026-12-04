@@ -11,7 +11,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/tuna-os/media-writer/helper/internal/catalog"
+	"github.com/projectbluefin/media-writer/helper/internal/catalog"
 )
 
 // DefaultRelay is the browser's CORS relay (app.js SHIM default). It fronts
@@ -246,6 +246,15 @@ func FromForm(c *catalog.Catalog, f Form) *Request {
 	if curated && !isBase {
 		entry = findCatalogEntry(c, variant, flavor, plat)
 	}
+	if entry == nil {
+		for i := range c.Snapshot.Targets {
+			e := &c.Snapshot.Targets[i]
+			if e.Publication.Ref == installImage && e.Target.Platform == platform {
+				entry = e
+				break
+			}
+		}
+	}
 	last := raw
 	if i := strings.LastIndex(raw, "/"); i >= 0 {
 		last = raw[i+1:]
@@ -359,7 +368,7 @@ func Native(doc []byte) ([]byte, error) {
 	return json.MarshalIndent(m, "", "  ")
 }
 
-// LoadFile reads a build-request.json exported by iso.tunaos.org and checks
+// LoadFile reads a build-request.json exported by projectbluefin.io and checks
 // the shape the engine requires before spending any disk or network.
 func LoadFile(path string) ([]byte, *Request, error) {
 	b, err := os.ReadFile(path)

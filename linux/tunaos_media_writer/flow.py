@@ -113,7 +113,7 @@ class Source:
 
     @classmethod
     def from_request(cls, path: str, data: object) -> "Source":
-        """A build-request.json exported from iso.tunaos.org (BuildRequest v1).
+        """A build-request.json exported from projectbluefin.io (BuildRequest v1).
         Raises ValueError when data does not look like one."""
         if not isinstance(data, dict) or not isinstance(data.get("image"), str) or not data["image"]:
             raise ValueError("not a build request")
@@ -271,7 +271,7 @@ class Flow:
             self.open_target(*pending)
 
     def open_target(self, target_id: str, cell: str = "", digest: str = "") -> None:
-        """A link (`--target ID` or tunaos-media-writer://build?target=ID):
+        """A link (`--target ID` or bluefin-media-writer://build?target=ID):
         select that catalog target exactly like picking it on step 1 and
         pressing Continue, then wait on step 2 for the user to choose where
         it goes. Never starts a job. Unknown target: notice, nothing selected.

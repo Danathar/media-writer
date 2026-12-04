@@ -21,10 +21,10 @@ Never post account credentials or API keys in issues or pull requests.
 
 ## Screenshots
 
-<img src="https://raw.githubusercontent.com/tuna-os/media-writer/refs/heads/screenshots/website/01-home.png" width="480" alt="The download page of iso.tunaos.org">
+<img src="https://raw.githubusercontent.com/projectbluefin/media-writer/refs/heads/screenshots/website/01-home.png" width="480" alt="The download page of iso.tunaos.org">
 
 The Playwright tests take a screenshot of each page. The
-[screenshots branch](https://github.com/tuna-os/media-writer/tree/screenshots#website-browser-iso-builder)
+[screenshots branch](https://github.com/projectbluefin/media-writer/tree/screenshots#website-browser-iso-builder)
 has the newest set from `main`.
 
 ## The Intended Experience
@@ -37,7 +37,7 @@ For step-by-step browser instructions and current limits, see the [browser quick
 
 **Customize settings** (or `?customize=1`) opens the full builder. It offers any image and platform, system packages ([remora](https://github.com/tuna-os/remora)), custom repos and a custom registry relay. It also has the build-on-your-computer fallback. The app planner stays hidden until the engine applies the chosen Flatpaks. Today the engine only writes them to `/LiveOS/flatpak-preload.json`, and no live session or installer reads that file.
 
-**TunaOS Media Writer** is the native app for macOS, Windows and Linux; it lives in [tuna-os/media-writer](https://github.com/tuna-os/media-writer). Besides moving a computer to TunaOS, it writes the installer image to a USB stick with the same tacklebox engine. Downloads: the latest [`media-writer-v*` release](https://github.com/tuna-os/media-writer/releases); `downloads.json` links them from iso.tunaos.org at deploy time.
+**TunaOS Media Writer** is the native app for macOS, Windows and Linux; it lives in [projectbluefin/media-writer](https://github.com/projectbluefin/media-writer). Besides moving a computer to TunaOS, it writes the installer image to a USB stick with the same tacklebox engine. Downloads: the latest [`media-writer-v*` release](https://github.com/projectbluefin/media-writer/releases); `downloads.json` links them from iso.tunaos.org at deploy time.
 
 ---
 
@@ -180,12 +180,12 @@ and `bundle.jsonl` as `qualification-receipt-<slug>-run<id>-a<attempt>`.
 To authenticate a downloaded receipt:
 
 ```sh
-gh attestation verify receipt.json --repo tuna-os/media-writer \
-  --signer-workflow tuna-os/media-writer/.github/workflows/iso-builder-ci.yml \
+gh attestation verify receipt.json --repo projectbluefin/media-writer \
+  --signer-workflow projectbluefin/media-writer/.github/workflows/iso-builder-ci.yml \
   --source-ref refs/heads/main --bundle bundle.jsonl
 ```
 
-Receipts produced before the move into `tuna-os/media-writer` verify with
+Receipts produced before the move into `projectbluefin/media-writer` verify with
 `--repo tuna-os/iso-builder --signer-workflow tuna-os/iso-builder/.github/workflows/ci.yml`.
 
 ### Brand assets and primary configuration

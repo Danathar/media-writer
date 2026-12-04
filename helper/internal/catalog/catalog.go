@@ -1,6 +1,6 @@
 // Package catalog loads the three website catalog documents
 // (catalog-snapshot.json, builder-config.json, guided-catalog.json) from
-// iso.tunaos.org or the copies embedded at build time, and derives the
+// projectbluefin.io or the copies embedded at build time, and derives the
 // protocol's `catalog` event the way app/public's guided picker does.
 package catalog
 
@@ -28,7 +28,7 @@ import (
 var embedded embed.FS
 
 // DefaultBaseURL is where the website serves the catalog documents.
-const DefaultBaseURL = "https://iso.tunaos.org"
+const DefaultBaseURL = "https://projectbluefin.io"
 
 // Files are the documents fetched from the base URL, in this order.
 var Files = []string{"catalog-snapshot.json", "builder-config.json", "guided-catalog.json"}

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The first screen of TunaOS Media Writer: what the app can do, said plainly
+/// The first screen of Bluefin Media Writer: what the app can do, said plainly
 /// before anything is touched. The next screen (`ModeChooserView`) picks one.
 ///
 /// It applies no hardware gate. The Mac install's gate lives on the install
@@ -23,15 +23,15 @@ struct WelcomeView: View {
 
     private let points: [Point] = [
         .init(symbol: "laptopcomputer",
-              title: "Install TunaOS on this Mac",
-              detail: "On a supported M1 or M2 Mac, TunaOS shares this disk with macOS. "
+              title: "Install Bluefin on this Mac",
+              detail: "On a supported M1 or M2 Mac, Bluefin shares this disk with macOS. "
                     + "You choose how much space to hand over, and you can pick either "
                     + "system at start-up. The last step happens in Apple's recoveryOS; "
                     + "we'll walk you through it."),
         .init(symbol: "externaldrive",
               title: "Write a USB installer",
-              detail: "Erases a USB stick, writes the TunaOS installer to it and reads it "
-                    + "back to check it. Start a PC from the stick to install TunaOS there."),
+              detail: "Erases a USB stick, writes the Bluefin installer to it and reads it "
+                    + "back to check it. Start a PC from the stick to install Bluefin there."),
         .init(symbol: "hand.raised",
               title: "Nothing happens yet",
               detail: "No disk is changed until you confirm it on a later screen."),
@@ -40,8 +40,8 @@ struct WelcomeView: View {
     var body: some View {
         WizardPage(
             symbol: "sparkles",
-            title: "TunaOS Media Writer",
-            subtitle: "Install TunaOS, Dakota, or Bluefin alongside macOS on this Apple "
+            title: "Bluefin Media Writer",
+            subtitle: "Install Bluefin, Dakota, or Bluefin alongside macOS on this Apple "
                     + "Silicon Mac, or make a USB installer for another computer."
         ) {
             VStack(alignment: .leading, spacing: Metrics.sectionSpacing) {

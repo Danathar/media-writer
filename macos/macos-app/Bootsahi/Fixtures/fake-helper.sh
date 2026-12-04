@@ -93,7 +93,7 @@ case "$cmd" in
     ;;
   catalog)
     if [ "$fail" = catalog ]; then
-      emit '{"event":"error","kind":"network","message":"Could not reach iso.tunaos.org."}'
+      emit '{"event":"error","kind":"network","message":"Could not reach projectbluefin.io."}'
       exit 1
     fi
     emit '{"event":"log","level":"info","message":"fake catalog"}'

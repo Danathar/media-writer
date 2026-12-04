@@ -1,6 +1,6 @@
 """wrangler for the two production deploys is one exact version with a lockfile.
 
-The deploy job publishes iso.tunaos.org from app/ and relay.tunaos.org from
+The deploy job publishes projectbluefin.io from app/ and relay.tunaos.org from
 worker/ with wrangler, holding the Cloudflare API token. A version range there
 is resolved from the npm registry at deploy time, so the code that holds the
 token changes with no commit in this repository. app/ and worker/ therefore

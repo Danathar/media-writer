@@ -190,14 +190,14 @@ final class ScreenshotCaptureTests: XCTestCase {
             entries: [
                 CatalogEntry(variant: "bonito", desktop: "GNOME", stream: "stable",
                              imgref: "ghcr.io/tuna-os/bonito:gnome-asahi",
-                             description: "TunaOS with the GNOME desktop. The default, "
+                             description: "Bluefin with the GNOME desktop. The default, "
                                         + "and the best-tested combination.",
                              cosignIdentity: "https://github.com/tuna-os/tunaOS/.github/workflows/reusable-build-image.yml@refs/heads/main",
                              cosignIssuer: "https://token.actions.githubusercontent.com",
                              verified: true),
                 CatalogEntry(variant: "dakota", desktop: "KDE Plasma", stream: "stable",
                              imgref: "ghcr.io/tuna-os/dakota:kde-asahi",
-                             description: "TunaOS with KDE Plasma, for a more "
+                             description: "Bluefin with KDE Plasma, for a more "
                                         + "customisable desktop.",
                              cosignIdentity: "https://github.com/tuna-os/tunaOS/.github/workflows/reusable-build-image.yml@refs/heads/main",
                              cosignIssuer: "https://token.actions.githubusercontent.com",

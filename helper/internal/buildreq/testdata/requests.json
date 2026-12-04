@@ -1,110 +1,31 @@
 [
   {
-    "target": "skipjack:gnome:linux/amd64",
+    "target": "dakota-nvidia:gnome:linux/amd64",
     "desktop": "gnome",
     "request": {
       "schemaVersion": 1,
       "kind": "build-request",
       "customImage": false,
-      "image": "ghcr.io/tuna-os/skipjack:gnome",
+      "image": "ghcr.io/projectbluefin/dakota-nvidia:stable",
       "registry": "https://relay.tunaos.org",
       "target": {
-        "variant": "skipjack",
-        "flavor": "gnome",
-        "platform": "linux/amd64",
-        "cpuBaseline": "x86-64-v3",
-        "hardwareScope": "generic"
-      },
-      "resolvedInputs": {
-        "platformManifestDigest": "sha256:5edcb582bc2a86d932aab2b8ca3c6d27ecb88608573cda3883fcbfc15922177c",
-        "indexDigest": "",
-        "configDigest": "sha256:0ba29e87e0401d4c181a8d843f78f973ed8f210778f9ea6f9bab417a80f06f4b",
-        "liveOverlayDigest": "sha256:7c8908dbb6aa9adc291b6b7732bf338ad64ba40141d12db26b1f1a9deb581b8c",
-        "liveOverlayBaseDigest": "sha256:5edcb582bc2a86d932aab2b8ca3c6d27ecb88608573cda3883fcbfc15922177c",
-        "installerRevision": "sha256:ff28c254d0f0c3fc303cdcd2d7cae1632a55e6f92f1f887c4c6f00559d82417b",
-        "engineRevision": "sha256:5f2b637d06bf2d954e71bff4f362586e880ffa183c7e841789334ccf09786d17"
-      },
-      "options": {
-        "label": "TUNAOS",
-        "packages": [],
-        "flatpaks": [
-          "io.github.kolunmi.Bazaar",
-          "org.mozilla.firefox",
-          "com.mattjakeman.ExtensionManager"
-        ],
-        "extraRun": [],
-        "outputFilename": "tunaos-skipjack-gnome-amd64.iso"
-      },
-      "catalogVersion": "sha256:b65deeee075f4b2829fae5259a76278580d3c01558f1347e21b89bbec7ded6ee",
-      "qualificationId": "sha256:5017c5b42e6a3749919c5fdc384992876e9ed274fbdf13240454df7f9a2dab72"
-    }
-  },
-  {
-    "target": "flounder:xfce:linux/amd64",
-    "desktop": "xfce",
-    "request": {
-      "schemaVersion": 1,
-      "kind": "build-request",
-      "customImage": false,
-      "image": "ghcr.io/tuna-os/flounder:xfce",
-      "registry": "https://relay.tunaos.org",
-      "target": {
-        "variant": "flounder",
-        "flavor": "xfce",
+        "variant": "dakota",
+        "flavor": "gnome-nvidia",
         "platform": "linux/amd64",
         "cpuBaseline": "x86-64",
         "hardwareScope": "generic"
       },
       "resolvedInputs": {
-        "platformManifestDigest": "sha256:ec79fa9a7ec9499d09258f39716e3ab162b1356572fd5e879950963b17a5d664",
+        "platformManifestDigest": "",
         "indexDigest": "",
-        "configDigest": "sha256:c4d9151f072a25d4b059673b54e69e04d5e4f63aa6878840c2c6acedc920b73a",
-        "liveOverlayDigest": "sha256:6dd6281ebf954fda4acffc3feb66f57ff03ee6c25b4bbbff979ff58614ffd3bc",
-        "liveOverlayBaseDigest": "sha256:ec79fa9a7ec9499d09258f39716e3ab162b1356572fd5e879950963b17a5d664",
-        "installerRevision": "sha256:ee0ccd0b4dc0e26818b2e21eb17cd6ddac0f7ec0ffbfb507441adc824c752d3a",
-        "engineRevision": "sha256:2aafadae4f9a2c830d6152e26aa074ee897cd65a4a0a118f4f888556fe215a55"
-      },
-      "options": {
-        "label": "TUNAOS",
-        "packages": [],
-        "flatpaks": [
-          "io.github.kolunmi.Bazaar",
-          "org.mozilla.firefox"
-        ],
-        "extraRun": [],
-        "outputFilename": "tunaos-flounder-xfce-amd64.iso"
-      },
-      "catalogVersion": "sha256:b65deeee075f4b2829fae5259a76278580d3c01558f1347e21b89bbec7ded6ee",
-      "qualificationId": "sha256:87f6f220fd66e96c9282ab460bec7c252fb0d3a372c1f495d1986f2c19e88ad3"
-    }
-  },
-  {
-    "target": "albacore:gnome-hwe:linux/amd64/v2",
-    "desktop": "gnome",
-    "request": {
-      "schemaVersion": 1,
-      "kind": "build-request",
-      "customImage": false,
-      "image": "ghcr.io/tuna-os/albacore:gnome-hwe",
-      "registry": "https://relay.tunaos.org",
-      "target": {
-        "variant": "albacore",
-        "flavor": "gnome-hwe",
-        "platform": "linux/amd64/v2",
-        "cpuBaseline": "x86-64-v2",
-        "hardwareScope": "generic"
-      },
-      "resolvedInputs": {
-        "platformManifestDigest": "sha256:af440654d2949ade0f5bd96a33745db4d57e04cd02a8ea8a82f9d51806273a87",
-        "indexDigest": "sha256:e1cd1b73ce07fb3b4a1f10a3c480cc571abc8f506c4632fda234407c3b29d667",
-        "configDigest": "sha256:eba010beea9740edd32db0385dcb06ab11d543db2b0d727799aa7477e87c65bb",
+        "configDigest": "",
         "liveOverlayDigest": "",
         "liveOverlayBaseDigest": "",
         "installerRevision": "",
         "engineRevision": ""
       },
       "options": {
-        "label": "TUNAOS",
+        "label": "BLUEFIN",
         "packages": [],
         "flatpaks": [
           "io.github.kolunmi.Bazaar",
@@ -112,47 +33,9 @@
           "com.mattjakeman.ExtensionManager"
         ],
         "extraRun": [],
-        "outputFilename": "tunaos-albacore-gnome-hwe-amd64-v2.iso"
+        "outputFilename": "bluefin-dakota-gnome-nvidia-amd64.iso"
       },
-      "catalogVersion": "sha256:b65deeee075f4b2829fae5259a76278580d3c01558f1347e21b89bbec7ded6ee"
-    }
-  },
-  {
-    "target": "albacore:kde:linux/arm64",
-    "desktop": "kde",
-    "request": {
-      "schemaVersion": 1,
-      "kind": "build-request",
-      "customImage": false,
-      "image": "ghcr.io/tuna-os/albacore:kde",
-      "registry": "https://relay.tunaos.org",
-      "target": {
-        "variant": "albacore",
-        "flavor": "kde",
-        "platform": "linux/arm64",
-        "cpuBaseline": "armv8-a",
-        "hardwareScope": "generic"
-      },
-      "resolvedInputs": {
-        "platformManifestDigest": "sha256:2c5e1838ed6908504a4d2d9394b0cf6943c4254fc7591641c5022a573b225f78",
-        "indexDigest": "sha256:3ccbefe7eb9d6436b666f3ba890e03f30d2f5899fea5e65846b47839cedeb9a0",
-        "configDigest": "sha256:5cfc4605f04b23b38fc237b274207e6324f7861b1502b4cd6d2810a4160d9553",
-        "liveOverlayDigest": "",
-        "liveOverlayBaseDigest": "",
-        "installerRevision": "",
-        "engineRevision": ""
-      },
-      "options": {
-        "label": "TUNAOS",
-        "packages": [],
-        "flatpaks": [
-          "io.github.kolunmi.Bazaar",
-          "org.mozilla.firefox"
-        ],
-        "extraRun": [],
-        "outputFilename": "tunaos-albacore-kde-arm64.iso"
-      },
-      "catalogVersion": "sha256:b65deeee075f4b2829fae5259a76278580d3c01558f1347e21b89bbec7ded6ee"
+      "catalogVersion": "sha256:0000000000000000000000000000000000000000000000000000000000000001"
     }
   }
 ]

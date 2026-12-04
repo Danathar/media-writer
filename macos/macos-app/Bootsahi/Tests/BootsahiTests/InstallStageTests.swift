@@ -16,7 +16,7 @@ final class InstallStageTests: XCTestCase {
             ("Installing m1n1 + U-Boot to the EFI system partition", "Installing the start-up software…"),
             ("Transferring m1n1 variables:", "Installing the start-up software…"),
             ("Collecting firmware...", "Copying the Mac's firmware…"),
-            ("Creating new stub macOS named TunaOS", "Setting up the start-up volume…"),
+            ("Creating new stub macOS named Bluefin", "Setting up the start-up volume…"),
             ("Adding partition EFI (500.00 MB)...", "Preparing the disk…"),
             ("Installing OS...", "Copying the new system to the disk…"),
             ("Setting the new OS as the default boot volume...", "Setting this Mac to start Linux…"),

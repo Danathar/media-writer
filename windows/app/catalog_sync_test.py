@@ -87,7 +87,7 @@ class CatalogProjectionTests(unittest.TestCase):
                 catalog.resolve(doc)
 
     def test_only_installer_runs_count_as_install_proof(self):
-        for ref, run in ((RUN + "7", 7), ("https://github.com/tuna-os/media-writer/actions/runs/8", 8),
+        for ref, run in ((RUN + "7", 7), ("https://github.com/projectbluefin/media-writer/actions/runs/8", 8),
                          ("https://github.com/tuna-os/tunaOS/actions/runs/9", None),
                          ("https://github.com/tuna-os/wootc/issues/9", None)):
             with self.subTest(ref=ref):

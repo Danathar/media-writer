@@ -15,15 +15,15 @@ public sealed record LaunchParse(LaunchRequest? Request, string? Refusal)
 }
 
 // helper/PROTOCOL.md "Opening the app on a target":
-//   tunaos-media-writer://build?target=yellowfin%3Agnome%3Alinux%2Famd64[&cell=REF&digest=sha256:…]
+//   bluefin-media-writer://build?target=yellowfin%3Agnome%3Alinux%2Famd64[&cell=REF&digest=sha256:…]
 //   Wootc.Shell.exe --target yellowfin:gnome:linux/amd64
 // The setup registers the scheme so Windows passes the link as the only
 // argument. Only the form is checked here; whether the catalog offers the
 // target, and whether a write is running, is MediaWriterFlow's decision.
 public static partial class LaunchLink
 {
-    public const string Scheme = "tunaos-media-writer";
-    public const string NotABuildLink = "This link cannot be opened. A TunaOS Media Writer link is tunaos-media-writer://build with exactly one target.";
+    public const string Scheme = "bluefin-media-writer";
+    public const string NotABuildLink = "This link cannot be opened. A Bluefin Media Writer link is bluefin-media-writer://build with exactly one target.";
     public const string BadCell = "This link cannot be opened. It names the installer image or its digest more than once, or names an empty image.";
     public const string BadDigest = "This link cannot be opened. Its image digest is not sha256: followed by 64 hexadecimal digits, or it names no image.";
 

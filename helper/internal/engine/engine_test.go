@@ -20,7 +20,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tuna-os/media-writer/helper/internal/protocol"
+	"github.com/projectbluefin/media-writer/helper/internal/protocol"
 )
 
 // TestMain doubles as a fake engine: with FAKE_ENGINE set, the test binary

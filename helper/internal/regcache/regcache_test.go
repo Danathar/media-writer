@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tuna-os/media-writer/helper/internal/registry"
+	"github.com/projectbluefin/media-writer/helper/internal/registry"
 )
 
 // upstream is a fake registry: anonymous tokens, one manifest, blobs with

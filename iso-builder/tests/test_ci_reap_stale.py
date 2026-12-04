@@ -12,7 +12,7 @@ import yaml
 
 ROOT = Path(__file__).parents[1]
 SCRIPT = ROOT / 'scripts/ci-reap-stale.py'
-REPO = 'tuna-os/media-writer'
+REPO = 'projectbluefin/media-writer'
 
 # A stand-in `gh` that serves GET listings from a JSON state file, pages them
 # like the real API (100 per page) and logs every mutating call.

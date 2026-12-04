@@ -140,7 +140,7 @@ def receipt_entry(platform='linux/amd64'):
     entry['qualification'] = {
         'browser': None, 'browserBuildReceiptDigest': None, 'buildOrigin': 'browser',
         'isoDigest': 'sha256:' + '2' * 64,
-        'producer': {'repository': 'tuna-os/media-writer', 'workflow': '.github/workflows/iso-builder-ci.yml',
+        'producer': {'repository': 'projectbluefin/media-writer', 'workflow': '.github/workflows/iso-builder-ci.yml',
                      'ref': 'refs/heads/main', 'sha': '3' * 40, 'runId': 19000000001, 'runAttempt': 1},
         'qualifiedAt': '2026-11-04T09:30:00Z', 'reason': None, 'receiptDigest': 'sha256:' + '6' * 64,
         'receiptImageDigest': basis, 'receiptPlatform': 'linux/amd64',

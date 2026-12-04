@@ -6,12 +6,12 @@ output goes under "Technical details" or "Show details", never on the page.
 
 import gettext
 
-_translation = gettext.translation("tunaos-media-writer", fallback=True)
+_translation = gettext.translation("bluefin-media-writer", fallback=True)
 _ = _translation.gettext
 ngettext = _translation.ngettext
 
-APP_NAME = _("TunaOS Media Writer")
-INSTALL_DOCS_URL = "https://tunaos.org/docs"
+APP_NAME = _("Bluefin Media Writer")
+INSTALL_DOCS_URL = "https://projectbluefin.io/docs"
 
 # Step 1: choose
 CATALOG_LOADING = _("Loading the list of systems…")
@@ -20,16 +20,16 @@ CHOOSE_DESCRIPTION = _("Pick how your computer should look and feel.")
 BASE_GROUP = _("System")
 BASE_ROW = _("Based on")
 CONTINUE = _("Continue")
-# A menu item: a file that iso.tunaos.org saves with the choices made there.
-OPEN_REQUEST = _("Open a File From iso.tunaos.org…")
-OPEN_REQUEST_TITLE = _("Open a file from iso.tunaos.org")
-# The write-mode system: "TunaOS GNOME · based on Fedora 44".
-SOURCE_LABEL = _("TunaOS {desktop} · based on {base}")
-REQUEST_FILTER = _("Files from iso.tunaos.org")
-REQUEST_UNREADABLE = _("The app cannot read that file. Use a file that iso.tunaos.org saved.")
+# A menu item: a file that projectbluefin.io saves with the choices made there.
+OPEN_REQUEST = _("Open a File From projectbluefin.io…")
+OPEN_REQUEST_TITLE = _("Open a file from projectbluefin.io")
+# The write-mode system: "Bluefin GNOME · based on Fedora 44".
+SOURCE_LABEL = _("Bluefin {desktop} · based on {base}")
+REQUEST_FILTER = _("Files from projectbluefin.io")
+REQUEST_UNREADABLE = _("The app cannot read that file. Use a file that projectbluefin.io saved.")
 NO_TARGETS_FOR_HOST = _("No systems are available for this computer.")
 
-# Links from iso.tunaos.org (--target / tunaos-media-writer://build?target=)
+# Links from projectbluefin.io (--target / bluefin-media-writer://build?target=)
 LINK_INVALID = _("That link could not be read.")
 LINK_UNKNOWN_TARGET = _("The system in that link is not available.")
 LINK_BUSY = _("Finish or cancel the current job, then open the link again.")
@@ -71,7 +71,7 @@ def drive_contains_more(first: str, others: int) -> str:
 
 # Step 3: progress
 STAGE_PREPARING = _("Getting ready")
-STAGE_DOWNLOADING = _("Downloading TunaOS")
+STAGE_DOWNLOADING = _("Downloading Bluefin")
 STAGE_BUILDING = _("Making the installer")
 STAGE_WAITING_PERMISSION = _("Waiting for permission")
 STAGE_WRITING = _("Writing to the USB stick")
@@ -108,16 +108,16 @@ CANCELLED = _("Cancelled")
 
 # Step 4: done
 DONE_DRIVE_TITLE = _("Your USB stick is ready")
-DONE_DRIVE_BODY = _("To install TunaOS, start your computer from the USB stick.")
+DONE_DRIVE_BODY = _("To install Bluefin, start your computer from the USB stick.")
 DONE_FILE_TITLE = _("The installer file is saved")
 DONE_FILE_BODY = _("Saved to {path}")
 SHOW_IN_FILES = _("Show in Files")
-INSTALL_DOCS = _("How to install TunaOS")
+INSTALL_DOCS = _("How to install Bluefin")
 START_OVER = _("Make another")
 
 # Errors
 ERROR_TITLE = {
-    "network": _("Could not download TunaOS"),
+    "network": _("Could not download Bluefin"),
     "storage": _("Not enough space"),
     "permission": _("Permission was not granted"),
     "device-changed": _("The USB stick changed"),
@@ -130,7 +130,7 @@ ERROR_TITLE_FALLBACK = _("Something went wrong")
 ERROR_STORAGE_AMOUNTS = _("This needs about {required} GB free; you have {available} GB.")
 ERROR_STORAGE_NEXT = _("Free up some space, then try again.")
 ERROR_IMAGE_MISMATCH_NEXT = _("Try again later, or choose a different system.")
-ERROR_HELPER_MISSING = _("The TunaOS Media Writer installation is incomplete. Reinstall it and try again.")
+ERROR_HELPER_MISSING = _("The Bluefin Media Writer installation is incomplete. Reinstall it and try again.")
 ERROR_HELPER_CRASHED = _("The writer stopped unexpectedly.")
 ERROR_UNMOUNT = _("The USB stick is in use. Close any files open on it and try again.")
 ERROR_DRIVE_GONE = _("The USB stick was removed. Plug it back in and try again.")
@@ -145,7 +145,7 @@ ERROR_PERMISSION = _("Writing to the USB stick needs your permission. Try again 
 DETAILS_TITLE = _("Details")
 COPY = _("Copy")
 COPIED = _("Copied")
-ABOUT = _("About TunaOS Media Writer")
+ABOUT = _("About Bluefin Media Writer")
 QUIT_HEADING = _("Quit while working?")
 QUIT_BODY = _("If you quit now, you will have to start again, and a USB stick that was being written will not start your computer.")
 QUIT_KEEP = _("Keep Working")
@@ -153,23 +153,23 @@ QUIT = _("Quit")
 
 # Start page: pick a mode
 START_TITLE = _("What would you like to do?")
-MODE_MIGRATE = _("Move this computer to TunaOS")
+MODE_MIGRATE = _("Move this computer to Bluefin")
 MODE_MIGRATE_SUBTITLE = _("Switch the system this computer runs. Your files stay.")
 MODE_WRITE = _("Write a USB installer")
-MODE_WRITE_SUBTITLE = _("Make a USB stick that installs TunaOS on any computer")
+MODE_WRITE_SUBTITLE = _("Make a USB stick that installs Bluefin on any computer")
 BACK_TO_START = _("Back to the start")
 
-# Move this computer to TunaOS
+# Move this computer to Bluefin
 MIGRATE_PROBING = _("Checking this computer…")
-MIGRATE_UNAVAILABLE_TITLE = _("This computer cannot move to TunaOS from here")
-MIGRATE_NOT_BOOTC = _("This computer runs a system that cannot switch to TunaOS directly. Make a USB installer instead.")
+MIGRATE_UNAVAILABLE_TITLE = _("This computer cannot move to Bluefin from here")
+MIGRATE_NOT_BOOTC = _("This computer runs a system that cannot switch to Bluefin directly. Make a USB installer instead.")
 MIGRATE_PROBE_PERMISSION = _("Checking this computer needs your permission. Try again and confirm when asked.")
 MIGRATE_CHOOSE_TITLE = _("Choose a system")
 MIGRATE_CHOOSE_DESCRIPTION = _("This computer switches to the system you pick the next time it restarts.")
-# One system in the list (catalog/README.md "Display names"). A TunaOS
-# image: "TunaOS GNOME" over "Based on Fedora 44 · Bonito". Any other
+# One system in the list (catalog/README.md "Display names"). A Bluefin
+# image: "Bluefin GNOME" over "Based on Fedora 44 · Bonito". Any other
 # product: "Bluefin" over "GNOME, based on Universal Blue (Fedora)".
-OFFER_TITLE_TUNAOS = _("TunaOS {desktop}")
+OFFER_TITLE_TUNAOS = _("Bluefin {desktop}")
 OFFER_BASED_ON = _("Based on {base}")
 OFFER_PRODUCT_SUBTITLE = _("{desktop}, based on {base}")
 MIGRATE_NO_OFFERS = _("No other systems are available for this computer.")

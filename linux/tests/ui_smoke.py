@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """UI smoke run: walks all four steps of "Write a USB installer" against the
-fake helper, then every page of "Move this computer to TunaOS" against the
+fake helper, then every page of "Move this computer to Bluefin" against the
 fake host, and saves a PNG of the window at each one. Needs a display (CI:
 xvfb-run + dbus-run-session).
 
     python3 tests/ui_smoke.py --out screenshots/
 
-The app starts with `--target` (a link from iso.tunaos.org) and ends with
+The app starts with `--target` (a link from projectbluefin.io) and ends with
 two more launches of the app that must forward their links to this instance.
 
 Run inside the Flatpak to test the installed code instead of the checkout:
-    flatpak run --filesystem=$PWD --env=PYTHONPATH=/app/share/tunaos-media-writer \
-        --command=python3 org.tunaos.MediaWriter tests/ui_smoke.py --out $PWD/screenshots
+    flatpak run --filesystem=$PWD --env=PYTHONPATH=/app/share/bluefin-media-writer \
+        --command=python3 io.projectbluefin.MediaWriter tests/ui_smoke.py --out $PWD/screenshots
 """
 
 import argparse
@@ -57,7 +57,7 @@ LINK_TARGET = "yellowfin:kde:linux/amd64"
 
 
 def launch_again(*args: str) -> subprocess.Popen:
-    """A second `tunaos-media-writer ARGS`, as a browser opening a link does."""
+    """A second `bluefin-media-writer ARGS`, as a browser opening a link does."""
     root = os.path.dirname(os.path.dirname(os.path.abspath(tunaos_media_writer.__file__)))
     env = dict(os.environ, PYTHONPATH=root)
     return subprocess.Popen([sys.executable, "-m", "tunaos_media_writer", *args], env=env)
@@ -101,7 +101,7 @@ def scenario(app: Application, out: str):
     yield lambda: flow.step is Step.CHOOSE
     assert win.selected_desktop() == "gnome", win.selected_desktop()
     shot("1-choose")
-    assert win.lookup_action("open-request") is not None  # "Open a File From iso.tunaos.org…" in the menu
+    assert win.lookup_action("open-request") is not None  # "Open a File From projectbluefin.io…" in the menu
     # The catalog default's base is preselected; a different desktop keeps the
     # chosen base when that base offers it. Bases differ per architecture
     # (no AlmaLinux Kitten on arm64), so the expectations come from the catalog.
@@ -121,7 +121,7 @@ def scenario(app: Application, out: str):
 
     yield lambda: flow.step is Step.DESTINATION and win.controller.drives
     subtitle = win.destination_title.get_subtitle()
-    assert subtitle == f"TunaOS GNOME · based on {catalog.base(default_base).label}", subtitle
+    assert subtitle == f"Bluefin GNOME · based on {catalog.base(default_base).label}", subtitle
     shot("2-destination")
     win.confirm_erase(win.controller.drives[0])
     yield None
@@ -195,7 +195,7 @@ def scenario(app: Application, out: str):
 
     # A second launch with a link forwards it to this instance (GApplication
     # uniqueness) and exits; this window shows the linked system on step 2.
-    second = launch_again(f"tunaos-media-writer://build?target={quote(LINK_TARGET, safe='')}")
+    second = launch_again(f"bluefin-media-writer://build?target={quote(LINK_TARGET, safe='')}")
     yield lambda: second.poll() is not None and flow.step is Step.DESTINATION
     assert second.returncode == 0, second.returncode
     assert flow.source.target_id == LINK_TARGET and flow.destination is None, flow.source
@@ -206,14 +206,14 @@ def scenario(app: Application, out: str):
     # Unknown target and a malformed link: a visible notice, nothing selected.
     second = launch_again("--target", "yellowfin:no-such-desktop:linux/amd64")
     yield lambda: second.poll() is not None and strings.LINK_UNKNOWN_TARGET in toasts
-    third = launch_again("https://iso.tunaos.org/?image=yellowfin")
+    third = launch_again("https://projectbluefin.io/?image=yellowfin")
     yield lambda: third.poll() is not None and strings.LINK_INVALID in toasts
     assert flow.step is Step.DESTINATION and flow.source.target_id == LINK_TARGET
     shot("6-link-rejected")
     for toast in shown:  # keep them off the next pages' screenshots
         toast.dismiss()
 
-    # Move this computer to TunaOS, on the fake host. Not a bootc system:
+    # Move this computer to Bluefin, on the fake host. Not a bootc system:
     # the way out is the USB installer.
     migrate = win.migrate
     migrate.controller.host = Host(flatpak_info=FAKE_HOST_INFO)
@@ -235,10 +235,10 @@ def scenario(app: Application, out: str):
     yield lambda: migrate.flow.step is MigrateStep.CHOOSE
     images = [o.image_ref for o in migrate.flow.visible_offers]
     assert fake_host.DEFAULT_BOOTED not in images and images, images
-    # Desktop first for TunaOS images, the product name for any other.
+    # Desktop first for Bluefin images, the product name for any other.
     titles = [row.get_title() for row in migrate.offer_rows]
     assert titles == [GLib.markup_escape_text(o.title) for o in migrate.flow.visible_offers], titles
-    assert "TunaOS GNOME" in titles and "Dakota" in titles, titles
+    assert "Bluefin GNOME" in titles and "Dakota" in titles, titles
     shot("7-migrate-choose")
     # After a package host switched: go back, or remove the old system.
     assert not migrate.go_back_group.get_visible()

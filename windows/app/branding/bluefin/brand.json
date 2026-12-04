@@ -1,7 +1,7 @@
 {
   "name": "Bluefin",
   "productName": "Bluefin Installer",
-  "exeName": "Bluefin-Installer",
+  "exeName": "bluefin",
   "policyKey": "Bluefin\\Installer",
   "tagline": "The next generation Linux workstation — your Windows files come along.",
   "logoEmoji": "",
@@ -13,10 +13,9 @@
   "text": "#e2e8f0",
   "installVerb": "Install",
   "catalog": [
-    "bluefin",
-    "dakota"
+    "dakota-nvidia"
   ],
-  "defaultImage": "bluefin",
+  "defaultImage": "dakota-nvidia",
   "hideCustomImage": true,
   "preloadImage": true,
   "publisher": "Universal Blue",

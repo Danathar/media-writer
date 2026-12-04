@@ -1,6 +1,6 @@
 name: media-writer-linux
 
-# TunaOS Media Writer for Linux (linux/): builds the Flatpak bundle
+# Bluefin Media Writer for Linux (linux/): builds the Flatpak bundle
 # (helper + engine + static bootc-rebase + GTK app) per architecture, then installs that bundle on
 # a clean runner and runs the unit tests and the UI smoke walk inside it, on
 # the GNOME runtime it ships with. See linux/README.md.
@@ -74,14 +74,14 @@ jobs:
           done
       - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
         with:
-          manifest-path: linux/org.tunaos.MediaWriter.yml
-          bundle: TunaOS-Media-Writer-Linux-${{ matrix.arch }}.flatpak
+          manifest-path: linux/io.projectbluefin.MediaWriter.yml
+          bundle: Bluefin-Media-Writer-Linux-${{ matrix.arch }}.flatpak
           arch: ${{ matrix.arch }}
           cache-key: media-writer-linux-${{ matrix.arch }}-${{ hashFiles('helper/go.sum') }}
           upload-artifact: false
       - name: Summarize
         run: |
-          bundle=TunaOS-Media-Writer-Linux-${{ matrix.arch }}.flatpak
+          bundle=Bluefin-Media-Writer-Linux-${{ matrix.arch }}.flatpak
           {
             echo "### $bundle"
             echo
@@ -91,8 +91,8 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: TunaOS-Media-Writer-Linux-${{ matrix.arch }}.flatpak
-          path: TunaOS-Media-Writer-Linux-${{ matrix.arch }}.flatpak
+          name: Bluefin-Media-Writer-Linux-${{ matrix.arch }}.flatpak
+          path: Bluefin-Media-Writer-Linux-${{ matrix.arch }}.flatpak
           if-no-files-found: error
 
   verify:
@@ -109,15 +109,15 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     env:
-      BUNDLE: TunaOS-Media-Writer-Linux-${{ matrix.arch }}.flatpak
-      APP: org.tunaos.MediaWriter
+      BUNDLE: Bluefin-Media-Writer-Linux-${{ matrix.arch }}.flatpak
+      APP: io.projectbluefin.MediaWriter
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - uses: actions/download-artifact@v8.0.2
         with:
-          name: TunaOS-Media-Writer-Linux-${{ matrix.arch }}.flatpak
+          name: Bluefin-Media-Writer-Linux-${{ matrix.arch }}.flatpak
       - name: Install the bundle (pulls the GNOME runtime from Flathub)
         run: |
           sudo apt-get update -q
@@ -140,7 +140,7 @@ jobs:
           # pytest is pure Python; vendor it so it imports inside the sandbox.
           python3 -m pip install -q --break-system-packages --target "$RUNNER_TEMP/pytest" pytest
           dbus-run-session -- flatpak run --filesystem="$GITHUB_WORKSPACE" --filesystem="$RUNNER_TEMP" \
-            --env=PYTHONPATH="/app/share/tunaos-media-writer:$RUNNER_TEMP/pytest" \
+            --env=PYTHONPATH="/app/share/bluefin-media-writer:$RUNNER_TEMP/pytest" \
             --command=python3 "$APP" -m pytest -v -p no:cacheprovider linux/tests
       - name: UI smoke (both modes, every step, screenshots)
         run: |
@@ -148,7 +148,7 @@ jobs:
           # xvfb-run outermost so the session bus (and the portal it starts) sees DISPLAY.
           xvfb-run -a -s '-screen 0 1280x1024x24' dbus-run-session -- \
             flatpak run --filesystem="$GITHUB_WORKSPACE" \
-            --env=PYTHONPATH=/app/share/tunaos-media-writer \
+            --env=PYTHONPATH=/app/share/bluefin-media-writer \
             --command=python3 "$APP" linux/tests/ui_smoke.py --out "$GITHUB_WORKSPACE/screenshots"
           ls -l screenshots
       - uses: actions/upload-artifact@v7.0.2

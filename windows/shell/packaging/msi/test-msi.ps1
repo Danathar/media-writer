@@ -23,7 +23,7 @@ $installRoot=Join-Path $programFiles "wootc Native\$BrandId"
 $bundle=Join-Path $installRoot 'bundle'
 $shell=Join-Path $bundle 'Wootc.Shell.exe'
 $shortcut=Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs\$($brand.productName)\$($brand.productName).lnk"
-$urlKey='HKLM:\SOFTWARE\Classes\tunaos-media-writer'
+$urlKey='HKLM:\SOFTWARE\Classes\bluefin-media-writer'
 $uninstallRoot='HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
 if (Test-Path -LiteralPath $bundle) { throw "$bundle exists before the MSI test; remove it first" }
 if (Test-Path -LiteralPath $urlKey) { throw "$urlKey exists before the MSI test; remove it first" }
@@ -58,7 +58,7 @@ try {
     if (-not (Test-Path -LiteralPath $shortcut -PathType Leaf)) { throw "The MSI created no Start menu shortcut at $shortcut" }
     $target=(New-Object -ComObject WScript.Shell).CreateShortcut($shortcut).TargetPath
     if ($target -ne $shell) { throw "The Start menu shortcut opens $target, not $shell" }
-    # tunaos-media-writer:// links open this package's shell with the link as its argument.
+    # bluefin-media-writer:// links open this package's shell with the link as its argument.
     $command=(Get-ItemProperty -LiteralPath "$urlKey\shell\open\command").'(default)'
     $expectedCommand='"' + $shell + '" "%1"'
     if ($command -cne $expectedCommand) { throw "The MSI registered the link command '$command', not '$expectedCommand'" }

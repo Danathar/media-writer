@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tuna-os/media-writer/helper/internal/protocol"
-	"github.com/tuna-os/media-writer/helper/internal/registry"
+	"github.com/projectbluefin/media-writer/helper/internal/protocol"
+	"github.com/projectbluefin/media-writer/helper/internal/registry"
 )
 
 const (

@@ -105,7 +105,7 @@ class BrandAdoption(unittest.TestCase):
         for field, value in [('exeName', '../evil'), ('exeName', 'CON'), ('exeName', 'wootc'),
                              ('supportURL', 'file:///etc/passwd'), ('defaultImage', 'absent'),
                              ('catalog', ['absent']), ('accent', 'red'), ('unknownOption', True),
-                             ('policyKey', ''), ('policyKey', '..\\Evil Key'), ('policyKey', 'tunaos\\mediawriter')]:
+                             ('policyKey', ''), ('policyKey', '..\\Evil Key'), ('policyKey', 'bluefin\\mediawriter')]:
             with self.subTest(field=field, value=value):
                 brand.write(path, {**good, field: value})
                 with self.assertRaises(ValueError):

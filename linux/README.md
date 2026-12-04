@@ -1,22 +1,22 @@
-# TunaOS Media Writer — Linux
+# Bluefin Media Writer — Linux
 
 GTK4 + libadwaita app (Python 3 + PyGObject), shipped as a Flatpak bundle
-`TunaOS-Media-Writer-Linux-<arch>.flatpak` with app id `org.tunaos.MediaWriter`.
+`Bluefin-Media-Writer-Linux-<arch>.flatpak` with app id `io.projectbluefin.MediaWriter`.
 Its start page offers two modes:
 
 - **Write a USB installer**: a front end for `tunaos-media-helper`
   ([`../helper/PROTOCOL.md`](../helper/PROTOCOL.md)), which the Flatpak bundles
   together with its sibling engine `tunaos-media-engine`.
-- **Move this computer to TunaOS**: re-bases a running bootc system onto a
-  TunaOS image with `bootc-rebase` from
+- **Move this computer to Bluefin**: re-bases a running bootc system onto a
+  Bluefin image with `bootc-rebase` from
   [`../bootc-migrate/`](../bootc-migrate/), run on the host.
 
 ## Screenshots
 
-<img src="https://raw.githubusercontent.com/tuna-os/media-writer/refs/heads/screenshots/linux/7-start.png" width="320" alt="The start page"> <img src="https://raw.githubusercontent.com/tuna-os/media-writer/refs/heads/screenshots/linux/1-choose.png" width="320" alt="Choose your desktop">
+<img src="https://raw.githubusercontent.com/projectbluefin/media-writer/refs/heads/screenshots/linux/7-start.png" width="320" alt="The start page"> <img src="https://raw.githubusercontent.com/projectbluefin/media-writer/refs/heads/screenshots/linux/1-choose.png" width="320" alt="Choose your desktop">
 
 The UI smoke test takes a screenshot of every step of both modes. The
-[screenshots branch](https://github.com/tuna-os/media-writer/tree/screenshots#linux-app-gtk)
+[screenshots branch](https://github.com/projectbluefin/media-writer/tree/screenshots#linux-app-gtk)
 has the newest set from `main`.
 
 ## Layout
@@ -26,7 +26,7 @@ has the newest set from `main`.
 | `tunaos_media_writer/protocol.py` | JSONL event parser (protocol v1) |
 | `tunaos_media_writer/catalog.py` | `catalog` event model, host-arch standard/generic defaults |
 | `tunaos_media_writer/flow.py` | the four-step write flow as a pure state machine |
-| `tunaos_media_writer/launch.py` | `--target ID` / `tunaos-media-writer://build?target=ID` parsing |
+| `tunaos_media_writer/launch.py` | `--target ID` / `bluefin-media-writer://build?target=ID` parsing |
 | `tunaos_media_writer/helper.py` | `Gio.Subprocess` line reader; `HelperProcess`: events from stdout, stderr kept for "Show details" |
 | `tunaos_media_writer/udisks.py` | udisks2 over GDBus: hotplug, unmount/lock, `Block.OpenDevice` |
 | `tunaos_media_writer/controller.py` | runs helper subcommands and udisks2 calls, feeds the flow |
@@ -37,13 +37,13 @@ has the newest set from `main`.
 | `tunaos_media_writer/window.py` | `AdwApplicationWindow`: start page, then one `AdwNavigationView` per mode, one page per step |
 | `tunaos_media_writer/strings.py` | every user-visible string (gettext-ready) |
 | `tunaos_media_writer/data/catalog.json` | copy of the repository's [`catalog/catalog.json`](../catalog/catalog.json) (the Migrate offers) |
-| `org.tunaos.MediaWriter.yml` | Flatpak manifest (GNOME 51 runtime, Go SDK extension for the helper, static `bootc-rebase`) |
-| `data/` | desktop file (also the `x-scheme-handler/tunaos-media-writer` handler), AppStream metainfo, icon |
+| `io.projectbluefin.MediaWriter.yml` | Flatpak manifest (GNOME 51 runtime, Go SDK extension for the helper, static `bootc-rebase`) |
+| `data/` | desktop file (also the `x-scheme-handler/bluefin-media-writer` handler), AppStream metainfo, icon |
 | `tests/` | pytest suite, `fake_helper.py`, `fake_host.py`, UI smoke, loop-device write test |
 
 ## How writing works (no `/dev` access in the sandbox)
 
-1. The ISO is built first (`helper build … --out ~/.var/app/org.tunaos.MediaWriter/cache/tunaos-media-writer/<name>.iso`); no prompt.
+1. The ISO is built first (`helper build … --out ~/.var/app/io.projectbluefin.MediaWriter/cache/bluefin-media-writer/<name>.iso`); no prompt.
 2. Only then, for the write step: every mounted filesystem on the chosen disk
    (and unlocked LUKS cleartext devices) is unmounted through udisks2
    (`Filesystem.Unmount`, `Encrypted.Lock`).
@@ -112,7 +112,7 @@ host's polkit agent asks for the administrator password.
    Arch). It switches directly and keeps its old system as "Previous
    system" ([`docs/migrators.md`](../docs/migrators.md), "Switch now,
    keep"). Any other host shows "This computer runs a system that cannot
-   switch to TunaOS directly. Make a USB installer instead." with a button
+   switch to Bluefin directly. Make a USB installer instead." with a button
    to the write mode. A dismissed password prompt shows "Try again"
    instead.
 2. **Choose**: every entry of `tunaos_media_writer/data/catalog.json` with a
@@ -197,10 +197,10 @@ and skips udisks2; the fake helper's "drives" are image files under
 put `tests/fake_host.py` first on `PATH` as `flatpak-spawn`, `pkexec`,
 `bootc` and `systemctl`, and as `bootc-rebase` under a fake `app-path`.
 
-## Links from iso.tunaos.org
+## Links from projectbluefin.io
 
-`tunaos-media-writer://build?target=ID` (the desktop file registers the
-scheme; `Exec=tunaos-media-writer %u`) and `--target ID` open the app on that
+`bluefin-media-writer://build?target=ID` (the desktop file registers the
+scheme; `Exec=bluefin-media-writer %u`) and `--target ID` open the app on that
 catalog target and wait on the USB-stick step; see
 [`../helper/PROTOCOL.md`](../helper/PROTOCOL.md#opening-the-app-on-a-target). The app is a
 unique `GApplication` with `HANDLES_COMMAND_LINE`, so a link opened while it
@@ -208,7 +208,7 @@ runs is forwarded to the running window and the second process exits.
 
 ```bash
 python3 -m tunaos_media_writer --fake-helper tests/fake_helper.py --target yellowfin:kde:linux/amd64
-python3 -m tunaos_media_writer 'tunaos-media-writer://build?target=yellowfin%3Agnome%3Alinux%2Famd64'  # to the running one
+python3 -m tunaos_media_writer 'bluefin-media-writer://build?target=yellowfin%3Agnome%3Alinux%2Famd64'  # to the running one
 ```
 
 ## Tests
@@ -230,9 +230,9 @@ with `-tags testdevices` (it then accepts the loop device through
 
 ```bash
 flatpak-builder --user --install-deps-from=flathub --force-clean \
-  --repo=repo build linux/org.tunaos.MediaWriter.yml
+  --repo=repo build linux/io.projectbluefin.MediaWriter.yml
 flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
-  repo TunaOS-Media-Writer-Linux-x86_64.flatpak org.tunaos.MediaWriter
+  repo Bluefin-Media-Writer-Linux-x86_64.flatpak io.projectbluefin.MediaWriter
 ```
 
 The helper module downloads Go modules, so it builds with `--share=network`

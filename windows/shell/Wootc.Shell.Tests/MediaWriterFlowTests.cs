@@ -55,7 +55,7 @@ public sealed class MediaWriterFlowTests : IDisposable
     {
         var launcher = Helper();
         var flow = Flow(launcher);
-        flow.OpenLink(LaunchLink.Parse($"tunaos-media-writer://build?target=bonito%3Agnome%3Alinux%2Famd64&cell={Uri.EscapeDataString(Cell)}&digest={Digest}"));
+        flow.OpenLink(LaunchLink.Parse($"bluefin-media-writer://build?target=bonito%3Agnome%3Alinux%2Famd64&cell={Uri.EscapeDataString(Cell)}&digest={Digest}"));
         Assert.False(flow.LinkRefused);
         await flow.LoadAsync();
 
@@ -90,7 +90,7 @@ public sealed class MediaWriterFlowTests : IDisposable
         });
         var flow = Flow(launcher);
         await flow.LoadAsync();
-        flow.OpenLink(LaunchLink.Parse($"tunaos-media-writer://build?target=bonito%3Agnome%3Alinux%2Famd64&cell={Uri.EscapeDataString(Cell)}&digest={Digest}"));
+        flow.OpenLink(LaunchLink.Parse($"bluefin-media-writer://build?target=bonito%3Agnome%3Alinux%2Famd64&cell={Uri.EscapeDataString(Cell)}&digest={Digest}"));
         await ChooseStickAndWrite(flow);
 
         Assert.Equal(WriterScreen.Failed, flow.Screen);
@@ -105,7 +105,7 @@ public sealed class MediaWriterFlowTests : IDisposable
     [Fact]
     public async Task ACellLinkWithoutTheFetcherShowsTheHelpersErrorAndWritesNothing()
     {
-        const string missing = "The installer-image fetcher that comes with this app is missing. Please reinstall TunaOS Media Writer.";
+        const string missing = "The installer-image fetcher that comes with this app is missing. Please reinstall Bluefin Media Writer.";
         var launcher = Helper(run =>
         {
             if (run.Subcommand[0] != "medium") return null;
@@ -114,7 +114,7 @@ public sealed class MediaWriterFlowTests : IDisposable
         });
         var flow = Flow(launcher);
         await flow.LoadAsync();
-        flow.OpenLink(LaunchLink.Parse($"tunaos-media-writer://build?target=bonito%3Agnome%3Alinux%2Famd64&cell={Uri.EscapeDataString(Cell)}"));
+        flow.OpenLink(LaunchLink.Parse($"bluefin-media-writer://build?target=bonito%3Agnome%3Alinux%2Famd64&cell={Uri.EscapeDataString(Cell)}"));
         await ChooseStickAndWrite(flow);
 
         Assert.Equal(WriterScreen.Failed, flow.Screen);
@@ -145,7 +145,7 @@ public sealed class MediaWriterFlowTests : IDisposable
         var flow = Flow(Helper());
         await flow.LoadAsync();
         flow.SelectImage("bonito:gnome:linux/amd64");
-        flow.OpenLink(LaunchLink.Parse("tunaos-media-writer://build?target=marlin%3Agnome%3Alinux%2Famd64"));
+        flow.OpenLink(LaunchLink.Parse("bluefin-media-writer://build?target=marlin%3Agnome%3Alinux%2Famd64"));
 
         Assert.True(flow.LinkRefused);
         Assert.Contains("does not offer marlin:gnome:linux/amd64", flow.LinkMessage);
@@ -188,7 +188,7 @@ public sealed class MediaWriterFlowTests : IDisposable
         flow.Continue();
         var write = flow.WriteAsync();
         await writing.Task.WaitAsync(TimeSpan.FromSeconds(10));
-        flow.OpenLink(LaunchLink.Parse("tunaos-media-writer://build?target=bonito%3Agnome%3Alinux%2Famd64"));
+        flow.OpenLink(LaunchLink.Parse("bluefin-media-writer://build?target=bonito%3Agnome%3Alinux%2Famd64"));
 
         Assert.True(flow.LinkRefused);
         Assert.Equal(WriterScreen.Working, flow.Screen);

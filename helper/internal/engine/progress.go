@@ -8,7 +8,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/tuna-os/media-writer/helper/internal/protocol"
+	"github.com/projectbluefin/media-writer/helper/internal/protocol"
 )
 
 // The engine's console contract (tacklebox cmd/purebuild main.go):

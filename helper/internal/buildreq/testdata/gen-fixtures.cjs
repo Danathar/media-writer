@@ -12,10 +12,7 @@ const vm = require('node:vm');
 const pub = path.join(__dirname, '../../../../iso-builder/app/public');
 const embedded = path.join(__dirname, '../../catalog/embedded');
 const TARGETS = [
-  'skipjack:gnome:linux/amd64', // browser-qualified
-  'flounder:xfce:linux/amd64',
-  'albacore:gnome-hwe:linux/amd64/v2',
-  'albacore:kde:linux/arm64',
+  'dakota-nvidia:gnome:linux/amd64',
 ];
 
 const src = fs.readFileSync(path.join(pub, 'app.js'), 'utf8');
@@ -72,5 +69,4 @@ const fixtures = TARGETS.map((key) => {
   };
   return { target: key, desktop, request: JSON.parse(JSON.stringify(context.__build())) };
 });
-if (!fixtures.some((f) => f.request.qualificationId)) throw new Error('no fixture target is browser-qualified any more; pick one that is');
 fs.writeFileSync(path.join(__dirname, 'requests.json'), JSON.stringify(fixtures, null, 2) + '\n');

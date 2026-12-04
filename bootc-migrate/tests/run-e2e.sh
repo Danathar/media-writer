@@ -386,7 +386,7 @@ wait_for_package_ssh() {
 app_way_back() {
     local action="$1" display
     case "$action" in probe) display=5 ;; go-back) display=6 ;; *) display=7 ;; esac
-    if ! ssh $SSH_OPTS root@localhost "flatpak info org.tunaos.MediaWriter >/dev/null 2>&1"; then
+    if ! ssh $SSH_OPTS root@localhost "flatpak info io.projectbluefin.MediaWriter >/dev/null 2>&1"; then
         ssh $SSH_OPTS root@localhost "cat > /var/tmp/app.flatpak" < "$E2E_APP_FLATPAK"
         ssh $SSH_OPTS root@localhost "cat > /var/tmp/app-way-back-driver.py" < tests/app-way-back-driver.py
         ssh $SSH_OPTS root@localhost \
@@ -404,11 +404,11 @@ app_way_back() {
         fi
         # A new display for each run: the display of an earlier run can
         # still hold its number, and then GTK finds no display.
-        run sh -c "flatpak run --command=gtk4-broadwayd org.tunaos.MediaWriter :'"$display"' >/var/tmp/broadway-'"$display"'.log 2>&1 &
+        run sh -c "flatpak run --command=gtk4-broadwayd io.projectbluefin.MediaWriter :'"$display"' >/var/tmp/broadway-'"$display"'.log 2>&1 &
             broadway=\$!
             sleep 3
             flatpak run --filesystem=/var/tmp --env=GDK_BACKEND=broadway --env=BROADWAY_DISPLAY=:'"$display"' \
-                --command=python3 org.tunaos.MediaWriter /var/tmp/app-way-back-driver.py '"$action"' --out /var/tmp/app-shots
+                --command=python3 io.projectbluefin.MediaWriter /var/tmp/app-way-back-driver.py '"$action"' --out /var/tmp/app-shots
             status=\$?
             kill \$broadway 2>/dev/null
             exit \$status"' \

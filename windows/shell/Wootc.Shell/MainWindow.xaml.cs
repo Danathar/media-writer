@@ -97,7 +97,7 @@ public sealed partial class MainWindow : Window, IE2EDriveView
         ApplyBrand(brand, BrandTheme.From(brand));
         writer = CreateWriter();
         policy = RegistryPolicySource.ReadMachinePolicy(OrganizationPolicy.PolicyKey(brandJson));
-        // A tunaos-media-writer:// link (the setup registers the scheme and
+        // A bluefin-media-writer:// link (the setup registers the scheme and
         // passes the link as the only argument) or --target opens the writer,
         // unless policy turns that mode off.
         modes = ModeDecision.Decide(policy, LaunchLink.FromArguments(Environment.GetCommandLineArgs().Skip(1).ToArray()));
@@ -131,7 +131,7 @@ public sealed partial class MainWindow : Window, IE2EDriveView
     // images and the helper's event files go to the user's cache.
     private static MediaWriterFlow CreateWriter()
     {
-        string cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TunaOS Media Writer");
+        string cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Bluefin Media Writer");
         var helper = new MediaHelperClient(Path.Combine(AppContext.BaseDirectory, MediaHelperClient.HelperFileName), new SystemHelperProcessLauncher(), Path.Combine(cache, "runs"));
         return new MediaWriterFlow(helper, cache, MediaWriterFlow.HostPlatform());
     }

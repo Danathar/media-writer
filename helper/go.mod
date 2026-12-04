@@ -1,4 +1,4 @@
-module github.com/tuna-os/media-writer/helper
+module github.com/projectbluefin/media-writer/helper
 
 go 1.27.4
 

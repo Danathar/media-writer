@@ -4,7 +4,7 @@
 // Copied from tuna-os/iso-builder desktop/macos/Tests/MediaWriterCoreTests/FlowControllerTests.swift
 // (b7774cf) under the Apache License, Version 2.0 (see LICENSE-APACHE-2.0 at
 // the root of this Swift package). Modified in Bootsahi: success needs `done`, exit 130, cells.
-// Distributed as part of Bootsahi (TunaOS Media Writer for macOS, GPL-3.0).
+// Distributed as part of Bootsahi (Bluefin Media Writer for macOS, GPL-3.0).
 
 import Foundation
 @testable import MediaWriterCore
@@ -81,7 +81,7 @@ final class WriteFlowControllerTests: XCTestCase {
         controller.send(.selectDesktop("kde"))
         controller.send(.continueToDestination)
         XCTAssertEqual(controller.state.step, .destination)
-        let out = directory.appendingPathComponent("My TunaOS.iso")
+        let out = directory.appendingPathComponent("My Bluefin.iso")
         controller.send(.saveISO(out))
         await waitUntil("done") { controller.state.step == .done }
         XCTAssertEqual(controller.state.outcome, .savedISO(out))
@@ -161,7 +161,7 @@ final class WriteFlowControllerTests: XCTestCase {
         let controller = makeController(["FAKE_HELPER_FAIL": "catalog"])
         controller.start()
         await waitUntil("catalog error") { controller.state.catalogError != nil }
-        XCTAssertEqual(controller.state.catalogError?.message, "Could not reach iso.tunaos.org.")
+        XCTAssertEqual(controller.state.catalogError?.message, "Could not reach projectbluefin.io.")
         controller.start() // catalog still nil and not loading: start() retries
         await waitUntil("reloaded") { !controller.state.loadingCatalog }
     }
@@ -220,7 +220,7 @@ final class WriteFlowControllerTests: XCTestCase {
     private let fakeManifest = "sha256:" + String(repeating: "a", count: 64)
 
     private func openCellLink(_ controller: FlowController, digest: String) async {
-        controller.open(link: URL(string: "tunaos-media-writer://build?target=yellowfin%3Akde%3Alinux%2Famd64"
+        controller.open(link: URL(string: "bluefin-media-writer://build?target=yellowfin%3Akde%3Alinux%2Famd64"
             + "&cell=ghcr.io%2Ftuna-os%2Finstaller-medium%3Ayellowfin-kde&digest=\(digest)")!)
         controller.start()
         await waitUntil("linked destination") { controller.state.step == .destination }

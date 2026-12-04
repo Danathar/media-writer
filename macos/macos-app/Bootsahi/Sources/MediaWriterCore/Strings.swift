@@ -4,7 +4,7 @@
 // Copied from tuna-os/iso-builder desktop/macos/Sources/MediaWriterCore/Strings.swift
 // (b7774cf) under the Apache License, Version 2.0 (see LICENSE-APACHE-2.0 at
 // the root of this Swift package). Modified in Bootsahi: cell strings.
-// Distributed as part of Bootsahi (TunaOS Media Writer for macOS, GPL-3.0).
+// Distributed as part of Bootsahi (Bluefin Media Writer for macOS, GPL-3.0).
 
 import Foundation
 
@@ -12,7 +12,7 @@ import Foundation
 /// main path free of jargon (no "OCI", "bootc", "EROFS", "ISO" only where the
 /// user explicitly asked for a file).
 public enum Strings {
-    public static let appName = "TunaOS Media Writer"
+    public static let appName = "Bluefin Media Writer"
 
     // Step titles (sidebar/header)
     public static let stepChoose = "Choose"
@@ -21,26 +21,26 @@ public enum Strings {
     public static let stepDone = "Done"
 
     // 1. Choose
-    public static let chooseTitle = "Choose your TunaOS"
+    public static let chooseTitle = "Choose your Bluefin"
     public static let chooseSubtitle = "Pick a desktop. You can change the base system below."
     public static let baseLabel = "Base system"
     public static let moreOptions = "More options"
     public static let computerTypeLabel = "Computer type"
     public static let continueButton = "Continue"
     public static let openRequestButton = "Open build request…"
-    public static let openRequestMessage = "Choose a build request exported from iso.tunaos.org."
+    public static let openRequestMessage = "Choose a build request exported from projectbluefin.io."
     public static let loadingCatalog = "Loading the list of available systems…"
     public static let catalogFailedTitle = "Couldn't load the list of systems"
     public static let retryButton = "Retry"
-    public static let requestUnreadable = "That file is not a TunaOS build request."
+    public static let requestUnreadable = "That file is not a Bluefin build request."
     public static let fromRequestLabel = "From build request"
 
-    // Links from iso.tunaos.org (--target / tunaos-media-writer://build?target=)
+    // Links from projectbluefin.io (--target / bluefin-media-writer://build?target=)
     public static let linkErrorTitle = "Couldn't open that link"
     public static let linkInvalid = "That link could not be read."
     public static let linkUnknownTarget = "The system in that link is not available."
     public static let linkBusy = "Finish or cancel the current job, then open the link again."
-    public static let linkBusyInstall = "Finish installing TunaOS on this Mac first, then open the link again."
+    public static let linkBusyInstall = "Finish installing Bluefin on this Mac first, then open the link again."
 
     // Prepared installer cells (…&cell=REF&digest=sha256:… links)
     public static func cellImage(_ reference: String) -> String {
@@ -83,7 +83,7 @@ public enum Strings {
     public static let phaseVerifying = "Verifying"
     public static let permissionHint = "macOS asks for your password so the app can write to the USB stick."
     public static let keepPluggedIn = "Keep the USB stick plugged in and your Mac awake."
-    public static let elevationPrompt = "TunaOS Media Writer needs your password to write to the USB stick."
+    public static let elevationPrompt = "Bluefin Media Writer needs your password to write to the USB stick."
 
     public static func bytesProgress(current: String, total: String) -> String {
         "\(current) of \(total)"
@@ -97,8 +97,8 @@ public enum Strings {
     public static let doneTitleISO = "Your ISO file is saved"
     public static let doneMessageISO = "Write it to a USB stick, then restart your computer and boot from it."
     public static let showInFinder = "Show in Finder"
-    public static let installDocsLink = "How to install TunaOS"
-    public static let installDocsURL = URL(string: "https://tunaos.org/docs")!
+    public static let installDocsLink = "How to install Bluefin"
+    public static let installDocsURL = URL(string: "https://projectbluefin.io/docs")!
     public static let startOver = "Make another"
     public static let quitButton = "Quit"
 

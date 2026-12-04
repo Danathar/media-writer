@@ -52,7 +52,7 @@ on:
       - "macos/scripts/build-app.sh"
       - "macos/scripts/make-dmg.sh"
       - ".github/workflows/macos-bootsahi-app-build.yml"
-  # release.yml takes TunaOS-Media-Writer-macOS.dmg and signing-macos from
+  # release.yml takes Bluefin-Media-Writer-macOS.dmg and signing-macos from
   # the `package` job (helper/PROTOCOL.md "Release assets").
   workflow_call:
     inputs:
@@ -73,7 +73,7 @@ on:
       MACOS_CERT_PASSWORD:
         required: false
       MACOS_SIGN_IDENTITY:
-        description: 'e.g. "Developer ID Application: TunaOS (TEAMID)"; default: first Developer ID identity in the .p12'
+        description: 'e.g. "Developer ID Application: Bluefin (TEAMID)"; default: first Developer ID identity in the .p12'
         required: false
       AC_API_KEY:
         description: "base64 App Store Connect API key (.p8) for notarytool"
@@ -283,9 +283,9 @@ jobs:
       - name: swift test
         run: swift test -v
 
-  # The shipped app: "TunaOS Media Writer.app" (Swift product Bootsahi) with
+  # The shipped app: "Bluefin Media Writer.app" (Swift product Bootsahi) with
   # tunaos-media-helper, tunaos-media-engine and tunaos-media-write-medium in
-  # Contents/MacOS, all universal, in TunaOS-Media-Writer-macOS.dmg. Same
+  # Contents/MacOS, all universal, in Bluefin-Media-Writer-macOS.dmg. Same
   # pre-6.2 toolchain and macOS 13 floor as `build`, asserted on the release
   # binary. Signing: Developer ID + notarization only when the secrets exist;
   # without them the app and dmg are ad-hoc signed and signing-macos.json says
@@ -297,8 +297,8 @@ jobs:
       MACOSX_DEPLOYMENT_TARGET: "13.0"
       HAS_SIGNING: ${{ secrets.MACOS_CERT_P12 != '' && secrets.MACOS_CERT_PASSWORD != '' }}
       HAS_NOTARY: ${{ secrets.AC_API_KEY != '' && secrets.AC_API_KEY_ID != '' && secrets.AC_API_ISSUER_ID != '' }}
-      APP: macos-app/Bootsahi/build/TunaOS Media Writer.app
-      DMG: macos-app/Bootsahi/build/TunaOS-Media-Writer-macOS.dmg
+      APP: macos-app/Bootsahi/build/Bluefin Media Writer.app
+      DMG: macos-app/Bootsahi/build/Bluefin-Media-Writer-macOS.dmg
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -369,8 +369,8 @@ jobs:
             [[ "$minos" == "13.0" ]] || { echo "::error::Bootsahi $arch built with minos=$minos, expected 13.0"; exit 1; }
           done
           plutil -p "$APP/Contents/Info.plist"
-          [[ "$(plutil -extract CFBundleDisplayName raw "$APP/Contents/Info.plist")" == "TunaOS Media Writer" ]]
-          [[ "$(plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw "$APP/Contents/Info.plist")" == tunaos-media-writer ]]
+          [[ "$(plutil -extract CFBundleDisplayName raw "$APP/Contents/Info.plist")" == "Bluefin Media Writer" ]]
+          [[ "$(plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw "$APP/Contents/Info.plist")" == bluefin-media-writer ]]
           for resource in catalog.json supported-models.json LICENSE-APACHE-2.0 LICENSE-GPL-3.0; do
             [[ -s "$APP/Contents/Resources/$resource" ]] || { echo "::error::Contents/Resources/$resource missing"; exit 1; }
           done
@@ -404,11 +404,11 @@ jobs:
           xcrun stapler staple "$DMG"
           xcrun stapler validate "$DMG"
           spctl -a -t open --context context:primary-signature -vv "$DMG"
-      - name: Upload TunaOS-Media-Writer-macOS.dmg
+      - name: Upload Bluefin-Media-Writer-macOS.dmg
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: TunaOS-Media-Writer-macOS.dmg
-          path: macos/macos-app/Bootsahi/build/TunaOS-Media-Writer-macOS.dmg
+          name: Bluefin-Media-Writer-macOS.dmg
+          path: macos/macos-app/Bootsahi/build/Bluefin-Media-Writer-macOS.dmg
           if-no-files-found: error
       # Release contract (helper/PROTOCOL.md "Release assets"): records what
       # this job actually did, never which secrets exist. Only a successful
@@ -436,7 +436,7 @@ jobs:
         if: always()
         run: |
           {
-            echo "## TunaOS Media Writer — macOS"
+            echo "## Bluefin Media Writer — macOS"
             echo
             echo "- Version: \`${VERSION:-?}\` (build ${BUILD_NUMBER:-?})"
             if [[ "${SIGNING_STATE:-adhoc}" == developer-id-notarized ]]; then
@@ -448,7 +448,7 @@ jobs:
             fi
             echo "- \`signing-macos.json\`: \`{\"macos\":\"${SIGNING_STATE:-adhoc}\"}\`"
             if [[ -f "$DMG" ]]; then
-              echo "- Artifact: \`TunaOS-Media-Writer-macOS.dmg\` ($(du -h "$DMG" | cut -f1), sha256 \`$(shasum -a 256 "$DMG" | cut -d' ' -f1)\`)"
+              echo "- Artifact: \`Bluefin-Media-Writer-macOS.dmg\` ($(du -h "$DMG" | cut -f1), sha256 \`$(shasum -a 256 "$DMG" | cut -d' ' -f1)\`)"
             fi
             if [[ -f build/helper-version.jsonl ]]; then
               echo "- Bundled helper: \`$(cat build/helper-version.jsonl)\`"

@@ -1,10 +1,10 @@
 # tunaos-media-helper
 
-The backend every TunaOS Media Writer app spawns for the "Write a USB
+The backend every Bluefin Media Writer app spawns for the "Write a USB
 installer" mode: it lists the catalog and safe drives, stages the prepared
 installer image (`medium`, tacklebox `write-medium`), and writes it to a USB
 stick with a read-back check. It also still builds a live ISO locally with
-the same tacklebox engine iso.tunaos.org uses (`build`).
+the same tacklebox engine projectbluefin.io uses (`build`).
 
 | Path | What |
 |---|---|
@@ -79,7 +79,7 @@ darwin/amd64, windows/amd64, linux/amd64 and linux/arm64 as
   https://ghcr.io` instead — for `--request` files too. Every digest pin is
   unchanged, so the engine verifies the same bytes, and native downloads do
   not spend the relay's bandwidth.
-- **Catalog.** Fetched from `--base-url` (default `https://iso.tunaos.org`);
+- **Catalog.** Fetched from `--base-url` (default `https://projectbluefin.io`);
   if that fails, the copy embedded at build time is used and a `log` warn
   says so. Refresh the embedded copy and the parity fixtures with
   `go generate ./...` in `helper/` (needs Node); CI warns when they lag

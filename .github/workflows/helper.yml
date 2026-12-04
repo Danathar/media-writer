@@ -1,6 +1,6 @@
 name: media-writer-helper
 
-# CI for helper/ — tunaos-media-helper, the backend every TunaOS Media
+# CI for helper/ — tunaos-media-helper, the backend every Bluefin Media
 # Writer GUI spawns (helper/PROTOCOL.md), and tunaos-media-engine, tacklebox's
 # cmd/purebuild built from the pin in helper/go.mod.
 #

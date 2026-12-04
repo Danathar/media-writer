@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A fake host for "Move this computer to TunaOS": one script installed
+"""A fake host for "Move this computer to Bluefin": one script installed
 under the names flatpak-spawn, pkexec, bootc, systemctl and (at
 <app-path>/libexec/) bootc-rebase, dispatching on the name it runs as.
 
@@ -49,7 +49,7 @@ def install(root: str) -> str:
     os.symlink(script, os.path.join(libexec, REBASE))
     info = os.path.join(root, "flatpak-info")
     with open(info, "w", encoding="utf-8") as fh:
-        fh.write(f"[Application]\nname=org.tunaos.MediaWriter\n\n[Instance]\napp-path={root}/app\n")
+        fh.write(f"[Application]\nname=io.projectbluefin.MediaWriter\n\n[Instance]\napp-path={root}/app\n")
     return info
 
 

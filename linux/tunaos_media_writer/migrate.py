@@ -1,4 +1,4 @@
-""""Move this computer to TunaOS" as a pure state machine, plus the parsers
+""""Move this computer to Bluefin" as a pure state machine, plus the parsers
 for what the host tools print. No GTK and no processes here; the
 MigrateController runs `bootc status` and `bootc-rebase` and feeds this.
 
@@ -153,15 +153,15 @@ class Offer:
 
     @property
     def title(self) -> str:
-        """The display rule in catalog/README.md: "TunaOS GNOME" for a
-        TunaOS image, the product name ("Bluefin") for any other."""
+        """The display rule in catalog/README.md: "Bluefin GNOME" for a
+        Bluefin image, the product name ("Bluefin") for any other."""
         if self.tunaos:
             return strings.OFFER_TITLE_TUNAOS.format(desktop=self.desktop_name or self.name)
         return self.name
 
     @property
     def subtitle(self) -> str:
-        """"Based on Fedora 44 · Bonito" for a TunaOS image, "GNOME, based
+        """"Based on Fedora 44 · Bonito" for a Bluefin image, "GNOME, based
         on Universal Blue (Fedora)" for any other."""
         based_on = strings.OFFER_BASED_ON.format(base=self.base) if self.base else ""
         if self.tunaos:

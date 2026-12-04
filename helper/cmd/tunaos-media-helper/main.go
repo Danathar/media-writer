@@ -1,4 +1,4 @@
-// Command tunaos-media-helper is the TunaOS Media Writer's backend: the
+// Command tunaos-media-helper is the Bluefin Media Writer's backend: the
 // macOS, Windows and Linux GUIs spawn it and read JSON Lines events. See
 // helper/PROTOCOL.md for the contract.
 package main
@@ -14,13 +14,13 @@ import (
 	"runtime/debug"
 	"strings"
 
-	"github.com/tuna-os/media-writer/helper/internal/buildreq"
-	"github.com/tuna-os/media-writer/helper/internal/catalog"
-	"github.com/tuna-os/media-writer/helper/internal/drives"
-	"github.com/tuna-os/media-writer/helper/internal/engine"
-	"github.com/tuna-os/media-writer/helper/internal/protocol"
-	"github.com/tuna-os/media-writer/helper/internal/registry"
-	"github.com/tuna-os/media-writer/helper/internal/writer"
+	"github.com/projectbluefin/media-writer/helper/internal/buildreq"
+	"github.com/projectbluefin/media-writer/helper/internal/catalog"
+	"github.com/projectbluefin/media-writer/helper/internal/drives"
+	"github.com/projectbluefin/media-writer/helper/internal/engine"
+	"github.com/projectbluefin/media-writer/helper/internal/protocol"
+	"github.com/projectbluefin/media-writer/helper/internal/registry"
+	"github.com/projectbluefin/media-writer/helper/internal/writer"
 )
 
 // version is the helper's semver; release builds set it with
@@ -101,7 +101,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 	case "build":
 		target := fs.String("target", "", "catalog target ID, e.g. yellowfin:gnome:linux/amd64")
-		request := fs.String("request", "", "build-request.json exported from iso.tunaos.org")
+		request := fs.String("request", "", "build-request.json exported from projectbluefin.io")
 		out := fs.String("out", "", "where to save the ISO")
 		workdir := fs.String("workdir", "", "parent directory for temporary files (default: the user cache directory)")
 		flatpaks := fs.String("flatpaks", "default", "default | none | comma-separated Flatpak IDs")

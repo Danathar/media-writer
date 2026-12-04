@@ -1,6 +1,6 @@
 """The main window: a start page that picks a mode, then one
 AdwNavigationView page per step of that mode, rendered from Flow (write a
-USB installer) or MigrateFlow (move this computer to TunaOS)."""
+USB installer) or MigrateFlow (move this computer to Bluefin)."""
 
 from __future__ import annotations
 
@@ -708,7 +708,7 @@ _MIGRATE_PAGES = {
 
 
 class MigratePages:
-    """The "Move this computer to TunaOS" pages, rendered from MigrateFlow.
+    """The "Move this computer to Bluefin" pages, rendered from MigrateFlow.
     Tool output stays under "Technical details" and "Show details"."""
 
     def __init__(self, window: MainWindow, flow: MigrateFlow, controller: MigrateController) -> None:
@@ -1090,7 +1090,7 @@ class MigratePages:
 def about(window: Gtk.Window, version: str) -> None:
     dialog = Adw.AboutDialog(
         application_name=strings.APP_NAME, application_icon=APP_ID, version=version,
-        website="https://tunaos.org", issue_url="https://github.com/tuna-os/media-writer/issues",
+        website="https://projectbluefin.io", issue_url="https://github.com/projectbluefin/media-writer/issues",
         license_type=Gtk.License.APACHE_2_0,
     )
     dialog.present(window)

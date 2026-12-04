@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "osName": "TunaOS",
-  "productName": "TunaOS Media Writer",
-  "appId": "org.tunaos.MediaWriter",
-  "urlScheme": "tunaos-media-writer",
-  "assetPrefix": "TunaOS-Media-Writer",
-  "homepage": "https://tunaos.org",
-  "catalogSite": "iso.tunaos.org",
-  "repository": "tuna-os/media-writer",
-  "policyKey": "TunaOS\\MediaWriter"
+  "osName": "Bluefin",
+  "productName": "Bluefin Media Writer",
+  "appId": "io.projectbluefin.MediaWriter",
+  "urlScheme": "bluefin-media-writer",
+  "assetPrefix": "Bluefin-Media-Writer",
+  "homepage": "https://projectbluefin.io",
+  "catalogSite": "projectbluefin.io",
+  "repository": "projectbluefin/media-writer",
+  "policyKey": "Bluefin\\MediaWriter"
 }

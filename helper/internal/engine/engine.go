@@ -25,9 +25,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/tuna-os/media-writer/helper/internal/protocol"
-	"github.com/tuna-os/media-writer/helper/internal/regcache"
-	"github.com/tuna-os/media-writer/helper/internal/registry"
+	"github.com/projectbluefin/media-writer/helper/internal/protocol"
+	"github.com/projectbluefin/media-writer/helper/internal/regcache"
+	"github.com/projectbluefin/media-writer/helper/internal/registry"
 )
 
 // BinaryName is the engine executable's name beside the helper.
@@ -39,7 +39,7 @@ const EnvEngine = "TUNAOS_MEDIA_ENGINE"
 // Locate finds the engine: $TUNAOS_MEDIA_ENGINE, then next to the helper
 // executable, then PATH.
 func Locate() (string, error) {
-	return locate(BinaryName, EnvEngine, "The image builder that comes with this app is missing. Please reinstall TunaOS Media Writer.")
+	return locate(BinaryName, EnvEngine, "The image builder that comes with this app is missing. Please reinstall Bluefin Media Writer.")
 }
 
 // locate finds a shipped binary by env override, then beside the helper
@@ -96,7 +96,7 @@ func DefaultWorkParent() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(dir, "org.tunaos.MediaWriter"), nil
+	return filepath.Join(dir, "io.projectbluefin.MediaWriter"), nil
 }
 
 // workDirRE matches the work directories Build makes (build-<key>; older
@@ -245,7 +245,7 @@ func Build(ctx context.Context, o Options) (Result, error) {
 	}
 	t.progress(protocol.PhaseDownload, protocol.UnitSteps, 0, 0, "Starting")
 	if err := cmd.Start(); err != nil {
-		return Result{}, protocol.Wrap(protocol.KindEngine, err, "The image builder that comes with this app could not be started. Please reinstall TunaOS Media Writer.")
+		return Result{}, protocol.Wrap(protocol.KindEngine, err, "The image builder that comes with this app could not be started. Please reinstall Bluefin Media Writer.")
 	}
 	var readers sync.WaitGroup
 	var mirrorMu sync.Mutex

@@ -7,7 +7,7 @@ import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # Appended: an installed copy on PYTHONPATH (CI runs the tests inside the
-# Flatpak against /app/share/tunaos-media-writer) wins over the checkout.
+# Flatpak against /app/share/bluefin-media-writer) wins over the checkout.
 sys.path.append(os.path.dirname(HERE))
 
 FAKE_HELPER = os.path.join(HERE, "fake_helper.py")

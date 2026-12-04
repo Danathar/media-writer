@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A stand-in for tunaos-media-helper that speaks protocol v1 (helper/PROTOCOL.md).
 
-Used by the unit tests and by `tunaos-media-writer --fake-helper PATH` for the
+Used by the unit tests and by `bluefin-media-writer --fake-helper PATH` for the
 UI smoke run. It never touches a real disk: its drives are regular files in
 $FAKE_HELPER_DIR, and `write --fd N` writes to whatever file the caller opened.
 
@@ -69,7 +69,7 @@ def maybe_fail(subcommand, at):
         return
     messages = {
         "network": "Could not reach ghcr.io. Check your internet connection.",
-        "storage": "This needs about 26 GB free in ~/.cache/tunaos-media-writer; there is 14 GB.",
+        "storage": "This needs about 26 GB free in ~/.cache/bluefin-media-writer; there is 14 GB.",
         "verify-mismatch": "What was read back from the USB stick does not match the ISO.",
         "device-changed": "The USB stick changed since it was selected.",
         "image-mismatch": "The published installer does not fit this system yet.",

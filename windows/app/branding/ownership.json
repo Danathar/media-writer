@@ -1,5 +1,5 @@
 {
   "distributor": "TunaOS",
-  "selfOwnedBrands": ["wootc", "tunaos"],
-  "wingetNamespaces": ["TunaOS"]
+  "selfOwnedBrands": ["wootc", "tunaos", "bluefin"],
+  "wingetNamespaces": ["TunaOS", "Bluefin"]
 }

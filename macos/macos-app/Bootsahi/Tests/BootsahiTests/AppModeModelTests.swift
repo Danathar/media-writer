@@ -3,14 +3,14 @@ import MediaWriterCore
 import XCTest
 @testable import Bootsahi
 
-/// The mode chooser's gate and where tunaos-media-writer:// links go.
+/// The mode chooser's gate and where bluefin-media-writer:// links go.
 ///
 /// The writer behind these is real (MediaWriterCore's FlowController on the
 /// fake helper); nothing here waits for it, because a link only selects a
 /// target and never starts a job.
 @MainActor
 final class AppModeModelTests: XCTestCase {
-    private let link = URL(string: "tunaos-media-writer://build?target=yellowfin%3Akde%3Alinux%2Famd64")!
+    private let link = URL(string: "bluefin-media-writer://build?target=yellowfin%3Akde%3Alinux%2Famd64")!
 
     private func makeWriter() throws -> FlowController {
         FlowController(
@@ -71,7 +71,7 @@ final class AppModeModelTests: XCTestCase {
     func testAMalformedLinkChangesNothing() throws {
         let writer = try makeWriter()
         let app = AppModeModel(screen: .chooser)
-        app.open(link: URL(string: "tunaos-media-writer://build?target=not-a-target")!,
+        app.open(link: URL(string: "bluefin-media-writer://build?target=not-a-target")!,
                  writer: writer, installStep: .welcome)
         XCTAssertEqual(app.screen, .chooser)
         XCTAssertEqual(app.linkRefusal, Strings.linkInvalid)

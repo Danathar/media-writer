@@ -256,7 +256,7 @@ jobs:
           set -eu
           [[ "$APP_RUN" =~ ^[0-9]+$ ]] || { echo "::error::app_flatpak_run is not a run id"; exit 1; }
           gh run download "$APP_RUN" --repo "$GITHUB_REPOSITORY" \
-            -n TunaOS-Media-Writer-Linux-x86_64.flatpak -D app-flatpak
+            -n Bluefin-Media-Writer-Linux-x86_64.flatpak -D app-flatpak
           ls -l app-flatpak
 
       - name: Run E2E cell
@@ -267,7 +267,7 @@ jobs:
           E2E_PACKAGE_CROSS_FAMILY: ${{ inputs.package_cross_family && '1' || '0' }}
           E2E_PACKAGE_UNDO: ${{ inputs.package_undo && '1' || '0' }}
           E2E_PACKAGE_COMMIT: ${{ inputs.package_commit && '1' || '0' }}
-          E2E_APP_FLATPAK: ${{ inputs.app_flatpak_run != '' && 'app-flatpak/TunaOS-Media-Writer-Linux-x86_64.flatpak' || '' }}
+          E2E_APP_FLATPAK: ${{ inputs.app_flatpak_run != '' && 'app-flatpak/Bluefin-Media-Writer-Linux-x86_64.flatpak' || '' }}
           FILESYSTEM: ${{ inputs.filesystem }}
           DISK_SIZE: ${{ inputs.disk_size }}
           E2E_MODE: ${{ inputs.mode }}

@@ -1,9 +1,9 @@
-"""Links from iso.tunaos.org that open the app on a catalog target.
+"""Links from projectbluefin.io that open the app on a catalog target.
 
 Two equivalent forms (see helper/PROTOCOL.md, "Opening the app on a target"):
 
-    tunaos-media-writer --target yellowfin:gnome:linux/amd64
-    tunaos-media-writer 'tunaos-media-writer://build?target=yellowfin%3Agnome%3Alinux%2Famd64'
+    bluefin-media-writer --target yellowfin:gnome:linux/amd64
+    bluefin-media-writer 'bluefin-media-writer://build?target=yellowfin%3Agnome%3Alinux%2Famd64'
 
 This module only checks the form. Whether the catalog offers the target is
 the flow's decision (Flow.open_target).
@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 from urllib.parse import parse_qs, urlsplit
 
-SCHEME = "tunaos-media-writer"
+SCHEME = "bluefin-media-writer"
 ACTION = "build"
 
 # base:desktop:os/arch[/variant], as the catalog's target ids are spelled.
@@ -35,7 +35,7 @@ def target_id(value: str) -> str:
 
 
 def target_from_uri(uri: str) -> str:
-    """The target id of a `tunaos-media-writer://build?target=ID` link."""
+    """The target id of a `bluefin-media-writer://build?target=ID` link."""
     parts = urlsplit(uri)
     if parts.scheme.lower() != SCHEME:
         raise LinkError(f"{uri!r} is not a {SCHEME}:// link")

@@ -5,11 +5,11 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleName</key>
-	<string>TunaOS Media Writer</string>
+	<string>Bluefin Media Writer</string>
 	<key>CFBundleDisplayName</key>
-	<string>TunaOS Media Writer</string>
+	<string>Bluefin Media Writer</string>
 	<key>CFBundleIdentifier</key>
-	<string>org.tunaos.MediaWriter</string>
+	<string>io.projectbluefin.MediaWriter</string>
 	<!-- The Swift product keeps its name; only what the user sees changes. -->
 	<key>CFBundleExecutable</key>
 	<string>Bootsahi</string>
@@ -33,17 +33,17 @@
 	<false/>
 	<key>NSHumanReadableCopyright</key>
 	<string>TunaOS contributors. GPL-3.0; parts Apache-2.0.</string>
-	<!-- tunaos-media-writer://build?target=ID[&cell=REF&digest=sha256:…] links from iso.tunaos.org (helper/PROTOCOL.md). -->
+	<!-- bluefin-media-writer://build?target=ID[&cell=REF&digest=sha256:…] links from projectbluefin.io (helper/PROTOCOL.md). -->
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>org.tunaos.MediaWriter.link</string>
+			<string>io.projectbluefin.MediaWriter.link</string>
 			<key>CFBundleTypeRole</key>
 			<string>Viewer</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>tunaos-media-writer</string>
+				<string>bluefin-media-writer</string>
 			</array>
 		</dict>
 	</array>

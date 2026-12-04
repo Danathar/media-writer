@@ -90,8 +90,8 @@ class GroupPolicyTemplates(unittest.TestCase):
         result = subprocess.run([sys.executable, str(ROOT / 'packaging/admx.py'), '--brand', 'tunaos', '--out', str(self.out)],
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertTrue((self.out / 'TunaOSMediaWriter.admx').is_file())
-        self.assertTrue((self.out / 'en-US/TunaOSMediaWriter.adml').is_file())
+        self.assertTrue((self.out / 'BluefinMediaWriter.admx').is_file())
+        self.assertTrue((self.out / 'en-US/BluefinMediaWriter.adml').is_file())
 
         fake = self.out / 'root'
         shutil.copytree(ROOT / 'app/branding/wootc', fake / 'app/branding/bad')

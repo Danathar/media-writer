@@ -13,9 +13,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tuna-os/media-writer/helper/internal/buildreq"
-	"github.com/tuna-os/media-writer/helper/internal/engine"
-	"github.com/tuna-os/media-writer/helper/internal/protocol"
+	"github.com/projectbluefin/media-writer/helper/internal/buildreq"
+	"github.com/projectbluefin/media-writer/helper/internal/engine"
+	"github.com/projectbluefin/media-writer/helper/internal/protocol"
 )
 
 // With FAKE_ENGINE set the test binary stands in for tunaos-media-engine:
@@ -168,8 +168,8 @@ func fakeEngine(t *testing.T) string {
 func TestBuildTarget(t *testing.T) {
 	seen := fakeEngine(t)
 	dir := t.TempDir()
-	out := filepath.Join(dir, "tunaos.iso")
-	code, evs := call(t, "build", "--target", "flounder:xfce:linux/amd64", "--out", out,
+	out := filepath.Join(dir, "bluefin.iso")
+	code, evs := call(t, "build", "--target", "dakota-nvidia:gnome:linux/amd64", "--out", out,
 		"--workdir", filepath.Join(dir, "work"), "--flatpaks", "org.mozilla.firefox", "--base-url", offline)
 	done := last(evs)
 	sum := sha256.Sum256([]byte("CD001"))
@@ -183,7 +183,7 @@ func TestBuildTarget(t *testing.T) {
 		t.Fatal(err)
 	}
 	opts := req["options"].(map[string]any)
-	if req["registry"] != "https://ghcr.io" || req["image"] != "ghcr.io/tuna-os/flounder:xfce" ||
+	if req["registry"] != "https://ghcr.io" || req["image"] != "ghcr.io/projectbluefin/dakota-nvidia:stable" ||
 		len(opts["flatpaks"].([]any)) != 1 || req["customImage"] != false || req["resolvedInputs"] == nil {
 		t.Fatalf("engine got %s", b)
 	}
@@ -265,7 +265,7 @@ func TestBuildStopsOnImageMismatchBeforeTheEngine(t *testing.T) {
 		gotRegistry = reg
 		return nil, buildreq.OverlayPin{}, protocol.Errorf(protocol.KindImageMismatch, "The live session files do not fit.")
 	}
-	code, evs := call(t, "build", "--target", "flounder:xfce:linux/amd64", "--out", filepath.Join(t.TempDir(), "x.iso"), "--base-url", offline)
+	code, evs := call(t, "build", "--target", "dakota-nvidia:gnome:linux/amd64", "--out", filepath.Join(t.TempDir(), "x.iso"), "--base-url", offline)
 	if code != protocol.ExitFailure || last(evs)["kind"] != "image-mismatch" || gotRegistry != "https://ghcr.io" {
 		t.Fatalf("%d %v (registry %q)", code, evs, gotRegistry)
 	}
@@ -284,7 +284,7 @@ func TestBuildUsesTheRepinnedRequest(t *testing.T) {
 		return b, buildreq.OverlayPin{From: "sha256:old", Base: "sha256:new", Overlay: "sha256:o"}, nil
 	}
 	dir := t.TempDir()
-	code, evs := call(t, "build", "--target", "flounder:xfce:linux/amd64", "--out", filepath.Join(dir, "x.iso"),
+	code, evs := call(t, "build", "--target", "dakota-nvidia:gnome:linux/amd64", "--out", filepath.Join(dir, "x.iso"),
 		"--workdir", filepath.Join(dir, "work"), "--base-url", offline)
 	if code != 0 {
 		t.Fatalf("%d %v", code, evs)

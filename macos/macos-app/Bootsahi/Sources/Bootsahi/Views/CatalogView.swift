@@ -52,7 +52,7 @@ struct CatalogView: View {
                     .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 3) {
-                    // Desktop first for TunaOS, the product name for any
+                    // Desktop first for Bluefin, the product name for any
                     // other (catalog/README.md "Display names").
                     HStack(spacing: 6) {
                         Text(entry.title)

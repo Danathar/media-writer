@@ -1,6 +1,6 @@
 # `tunaos-media-helper` protocol (version 1)
 
-The TunaOS Media Writer GUIs (macOS SwiftUI, Windows WinUI 3, Linux GTK4) never
+The Bluefin Media Writer GUIs (macOS SwiftUI, Windows WinUI 3, Linux GTK4) never
 build or write anything themselves. They spawn `tunaos-media-helper`, a Go CLI
 in [`helper/`](./) that wraps the tacklebox engine (the same engine the
 browser WASM build and `purebuild` use), and read its events.
@@ -47,7 +47,7 @@ Error kinds with extra fields:
 1. `version` →
    `{"event":"version","helper":"<semver>","engine":"<tacklebox module version>","protocol":1}`
 
-2. `catalog [--base-url https://iso.tunaos.org]` → fetches
+2. `catalog [--base-url https://projectbluefin.io]` → fetches
    `catalog-snapshot.json`, `builder-config.json` and `guided-catalog.json`
    from the base URL (falls back to a copy embedded at build time if offline,
    and says so with a `log` warn), and emits
@@ -148,7 +148,7 @@ GUI contract, not a helper subcommand; all three apps implement it the same
 way.
 
 ```
-tunaos-media-writer://build?target=yellowfin%3Agnome%3Alinux%2Famd64
+bluefin-media-writer://build?target=yellowfin%3Agnome%3Alinux%2Famd64
 <app> --target yellowfin:gnome:linux/amd64
 ```
 
@@ -171,7 +171,7 @@ tunaos-media-writer://build?target=yellowfin%3Agnome%3Alinux%2Famd64
   without one keep the old builder.
 - A link that arrives before the catalog has loaded is opened once it has.
 - Refused, with a visible message and nothing selected: anything that is not
-  `tunaos-media-writer://build` with exactly one `target`; an id not shaped
+  `bluefin-media-writer://build` with exactly one `target`; an id not shaped
   `base:desktop:os/arch[/variant]` (lower-case `a-z 0-9 . _ -`); an id the
   catalog does not offer; any link while a build or write is running.
 - Cell links add three refusals: more than one `cell` or `digest`; a
@@ -179,17 +179,17 @@ tunaos-media-writer://build?target=yellowfin%3Agnome%3Alinux%2Famd64
 
 | | Scheme registration | A link while the app runs |
 |---|---|---|
-| Linux | `MimeType=x-scheme-handler/tunaos-media-writer;` and `Exec=tunaos-media-writer %u` in the desktop file (Flatpak exports it) | `GApplication` is unique: the second launch forwards its command line to the running window and exits |
+| Linux | `MimeType=x-scheme-handler/bluefin-media-writer;` and `Exec=bluefin-media-writer %u` in the desktop file (Flatpak exports it) | `GApplication` is unique: the second launch forwards its command line to the running window and exits |
 | macOS | `CFBundleURLTypes` in `Info.plist`; SwiftUI `onOpenURL` | Launch Services delivers it to the running app's one window |
-| Windows | The MSI (and the setup) writes `HKLM\Software\Classes\tunaos-media-writer` (`URL Protocol`, `shell\open\command` = `"…\bundle\Wootc.Shell.exe" "%1"`); removal deletes the key while it still names that shell | A new instance (the app has no single-instance mode) |
+| Windows | The MSI (and the setup) writes `HKLM\Software\Classes\bluefin-media-writer` (`URL Protocol`, `shell\open\command` = `"…\bundle\Wootc.Shell.exe" "%1"`); removal deletes the key while it still names that shell | A new instance (the app has no single-instance mode) |
 
 ## Release assets
 
 `release.yml` publishes, under stable names the website links as
-`https://github.com/tuna-os/media-writer/releases/latest/download/<name>`:
-`TunaOS-Media-Writer-macOS.dmg`, `TunaOS-Media-Writer-Windows-x64.msi`,
-`TunaOS-Media-Writer-Linux-x86_64.flatpak`,
-`TunaOS-Media-Writer-Linux-aarch64.flatpak` (when built), `SHA256SUMS` (over
+`https://github.com/projectbluefin/media-writer/releases/latest/download/<name>`:
+`Bluefin-Media-Writer-macOS.dmg`, `Bluefin-Media-Writer-Windows-x64.msi`,
+`Bluefin-Media-Writer-Linux-x86_64.flatpak`,
+`Bluefin-Media-Writer-Linux-aarch64.flatpak` (when built), `SHA256SUMS` (over
 the app assets) and `signing.json`:
 
 ```

@@ -1,4 +1,4 @@
-""""Move this computer to TunaOS": parsers, MigrateFlow, and the
+""""Move this computer to Bluefin": parsers, MigrateFlow, and the
 MigrateController against a fake host (tests/fake_host.py) on a real GLib
 main loop. The controller runs its real command lines; only the host
 programs are fake."""
@@ -78,7 +78,7 @@ def test_offers_are_the_entries_with_a_linux_block():
     offers = load_offers()
     assert [(o.id, o.image_ref) for o in offers] == expected
     assert expected and len(expected) < len(entries)
-    # Every row of the list can be told apart (TunaOS GNOME on Fedora vs on AlmaLinux).
+    # Every row of the list can be told apart (Bluefin GNOME on Fedora vs on AlmaLinux).
     assert all(o.name for o in offers) and len({(o.title, o.subtitle) for o in offers}) == len(offers)
 
 
@@ -86,12 +86,12 @@ def test_offers_name_the_desktop_first_for_tunaos_and_the_product_otherwise():
     """The display rule in catalog/README.md."""
     by_id = {o.id: o for o in load_offers()}
     bonito, bluefin = by_id["bonito-gnome"], by_id["bluefin"]
-    assert (bonito.title, bonito.subtitle) == ("TunaOS GNOME", "Based on Fedora 44 · Bonito")
+    assert (bonito.title, bonito.subtitle) == ("Bluefin GNOME", "Based on Fedora 44 · Bonito")
     assert (bluefin.title, bluefin.subtitle) == ("Bluefin", "GNOME, based on Universal Blue (Fedora)")
     tuna = Offer("x", "Marlin", "", "", "ghcr.io/tuna-os/marlin:niri", desktop_name="Niri", base="Arch Linux")
-    assert (tuna.title, tuna.subtitle) == ("TunaOS Niri", "Based on Arch Linux · Marlin")
+    assert (tuna.title, tuna.subtitle) == ("Bluefin Niri", "Based on Arch Linux · Marlin")
     bare = Offer("x", "Marlin", "", "", "ghcr.io/tuna-os/marlin:niri")
-    assert (bare.title, bare.subtitle) == ("TunaOS Marlin", "")
+    assert (bare.title, bare.subtitle) == ("Bluefin Marlin", "")
     other = Offer("x", "Dakota", "", "", DAKOTA, desktop_name="GNOME")
     assert (other.title, other.subtitle) == ("Dakota", "GNOME")
     assert Offer("x", "Dakota", "", "", DAKOTA, base="Fedora").subtitle == "Based on Fedora"

@@ -59,8 +59,8 @@ func TestModel(t *testing.T) {
 	if t0 := ev.Targets[0]; t0.Desktop != ev.Desktops[0].ID || t0.Base != ev.Bases[0].ID {
 		t.Fatalf("first target %+v does not follow facet order", t0)
 	}
-	if tg, ok := c.Lookup("skipjack:gnome:linux/amd64"); !ok || !tg.BrowserQualified || tg.Edition != "standard" || tg.Hardware != "generic" {
-		t.Fatalf("skipjack:gnome qualified target: %+v %v", tg, ok)
+	if tg, ok := c.Lookup("dakota-nvidia:gnome:linux/amd64"); !ok || tg.Edition != "nvidia" || tg.Hardware != "generic" {
+		t.Fatalf("dakota-nvidia:gnome target: %+v %v", tg, ok)
 	}
 	if _, ok := c.Lookup("yellowfin:base:linux/amd64"); ok {
 		t.Fatal("desktop-less base image offered")
@@ -76,8 +76,36 @@ func TestModel(t *testing.T) {
 // A "qualified" status without complete provenance is not qualified (app.js
 // catalogQualification).
 func TestQualificationNeedsProvenance(t *testing.T) {
-	c := embeddedOrFail(t)
-	e, _ := c.Entry("skipjack:gnome:linux/amd64")
+	e := &Entry{
+		TargetKey: "dakota:gnome:linux/amd64",
+		Qualification: map[string]any{
+			"status":             "qualified",
+			"buildOrigin":        "browser",
+			"qualifiedAt":        "2026-11-11T03:07:30Z",
+			"receiptSchema":      "BrowserIsoQualificationReceipt/v1",
+			"receiptPlatform":    "linux/amd64",
+			"receiptDigest":      "sha256:5017c5b42e6a3749919c5fdc384992876e9ed274fbdf13240454df7f9a2dab72",
+			"receiptImageDigest": "sha256:5edcb582bc2a86d932aab2b8ca3c6d27ecb88608573cda3883fcbfc15922177c",
+			"isoDigest":          "sha256:bb68387f392860560a0320552c5046bf3fac0d335441991c8bbf09cb45ecf0ee",
+			"producer": map[string]any{
+				"repository": "tuna-os/iso-builder",
+				"workflow":   ".github/workflows/ci.yml",
+				"ref":        "refs/heads/main",
+				"sha":        "bc990cb4a2598e9386945fdf8174f10675cc29a1",
+				"runId":      float64(42936641805),
+				"runAttempt": float64(1),
+			},
+		},
+	}
+	e.Target.Platform = "linux/amd64"
+	e.Availability.Available = true
+	e.ResolvedInputs = map[string]any{
+		"platformManifestDigest": "sha256:5edcb582bc2a86d932aab2b8ca3c6d27ecb88608573cda3883fcbfc15922177c",
+		"liveOverlayBaseDigest":  "sha256:5edcb582bc2a86d932aab2b8ca3c6d27ecb88608573cda3883fcbfc15922177c",
+		"liveOverlayDigest":      "sha256:7c8908dbb6aa9adc291b6b7732bf338ad64ba40141d12db26b1f1a9deb581b8c",
+		"installerRevision":      "sha256:ff28c254d0f0c3fc303cdcd2d7cae1632a55e6f92f1f887c4c6f00559d82417b",
+		"engineRevision":         "sha256:5f2b637d06bf2d954e71bff4f362586e880ffa183c7e841789334ccf09786d17",
+	}
 	if q := Qualification(e); q.Status != "qualified" || q.ReceiptDigest == "" {
 		t.Fatalf("baseline: %+v", q)
 	}

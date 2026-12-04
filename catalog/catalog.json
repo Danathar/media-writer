@@ -369,6 +369,69 @@
       }
     },
     {
+      "id": "dakota-nvidia",
+      "name": "Dakota NVIDIA",
+      "description": "Dakota with NVIDIA drivers. Experimental: not fully tested yet.",
+      "emoji": "🐬",
+      "base": "Universal Blue (Fedora, composefs)",
+      "desktop": "gnome",
+      "desktopName": "GNOME",
+      "family": "fedora",
+      "backend": "composefs",
+      "platforms": {
+        "windows-x86_64": {
+          "imageRef": "ghcr.io/projectbluefin/dakota-nvidia:stable",
+          "status": "experimental",
+          "bootloader": "systemd-boot"
+        },
+        "linux": {
+          "imageRef": "ghcr.io/projectbluefin/dakota-nvidia:stable"
+        }
+      }
+    },
+    {
+      "id": "dakota-gaming",
+      "name": "Dakota Gaming",
+      "description": "Dakota with gaming packages. Experimental: not fully tested yet.",
+      "emoji": "🐬",
+      "base": "Universal Blue (Fedora, composefs)",
+      "desktop": "gnome",
+      "desktopName": "GNOME",
+      "family": "fedora",
+      "backend": "composefs",
+      "platforms": {
+        "windows-x86_64": {
+          "imageRef": "ghcr.io/projectbluefin/dakota-gaming:stable",
+          "status": "experimental",
+          "bootloader": "systemd-boot"
+        },
+        "linux": {
+          "imageRef": "ghcr.io/projectbluefin/dakota-gaming:stable"
+        }
+      }
+    },
+    {
+      "id": "dakota-nvidia-gaming",
+      "name": "Dakota NVIDIA Gaming",
+      "description": "Dakota with NVIDIA drivers and gaming packages. Experimental: not fully tested yet.",
+      "emoji": "🐬",
+      "base": "Universal Blue (Fedora, composefs)",
+      "desktop": "gnome",
+      "desktopName": "GNOME",
+      "family": "fedora",
+      "backend": "composefs",
+      "platforms": {
+        "windows-x86_64": {
+          "imageRef": "ghcr.io/projectbluefin/dakota-nvidia-gaming:stable",
+          "status": "experimental",
+          "bootloader": "systemd-boot"
+        },
+        "linux": {
+          "imageRef": "ghcr.io/projectbluefin/dakota-nvidia-gaming:stable"
+        }
+      }
+    },
+    {
       "id": "ohio",
       "name": "Ohio",
       "description": "Dakota with Tuna Desktop instead of GNOME Shell.",

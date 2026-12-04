@@ -5,21 +5,21 @@
 // (b7774cf) under the Apache License, Version 2.0 (see LICENSE-APACHE-2.0 at
 // the root of this Swift package). Modified in Bootsahi: the target id check
 // needs no regular expression, and `parse` returns target, cell and digest.
-// Distributed as part of Bootsahi (TunaOS Media Writer for macOS, GPL-3.0).
+// Distributed as part of Bootsahi (Bluefin Media Writer for macOS, GPL-3.0).
 
 import Foundation
 
-/// Links from iso.tunaos.org that open the app on a catalog target
+/// Links from projectbluefin.io that open the app on a catalog target
 /// (helper/PROTOCOL.md, "Opening the app on a target"):
 ///
 ///     Bootsahi --target yellowfin:gnome:linux/amd64
-///     tunaos-media-writer://build?target=yellowfin%3Agnome%3Alinux%2Famd64
-///     tunaos-media-writer://build?target=…&cell=REF&digest=sha256:…
+///     bluefin-media-writer://build?target=yellowfin%3Agnome%3Alinux%2Famd64
+///     bluefin-media-writer://build?target=…&cell=REF&digest=sha256:…
 ///
 /// Only the form is checked here; whether the catalog offers the target is
 /// `FlowAction.openTarget`'s decision.
 public enum LaunchLink {
-    public static let scheme = "tunaos-media-writer"
+    public static let scheme = "bluefin-media-writer"
     public static let action = "build"
 
     public enum Failure: Error, Equatable {
@@ -86,7 +86,7 @@ public enum LaunchLink {
         isLowerAlnum(scalar) || scalar.value == 0x2E || scalar.value == 0x5F || scalar.value == 0x2D // . _ -
     }
 
-    /// The target id of a `tunaos-media-writer://build?target=ID` link.
+    /// The target id of a `bluefin-media-writer://build?target=ID` link.
     public static func targetID(from url: URL) throws -> String {
         guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
               parts.scheme?.lowercased() == scheme

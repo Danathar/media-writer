@@ -37,9 +37,9 @@ const PREBUILT = {
   [`${QUALIFIED_BASE}-gnome`]: { url: `https://download.tunaos.org/live-isos/${QUALIFIED_BASE}-gnome-latest.iso`, size: 7_000_000_000 },
 };
 const WRITER = { version: "1.0.0", assets: {
-  macos: { url: "https://github.com/tuna-os/media-writer/releases/download/media-writer-v1.0.0/TunaOS-Media-Writer-macOS.dmg" },
-  "windows-x64": { url: "https://github.com/tuna-os/media-writer/releases/download/media-writer-v1.0.0/TunaOS-Media-Writer-Windows-x64.msi" },
-  "linux-x86_64": { url: "https://github.com/tuna-os/media-writer/releases/download/media-writer-v1.0.0/TunaOS-Media-Writer-Linux-x86_64.flatpak" },
+  macos: { url: "https://github.com/projectbluefin/media-writer/releases/download/media-writer-v1.0.0/Bluefin-Media-Writer-macOS.dmg" },
+  "windows-x64": { url: "https://github.com/projectbluefin/media-writer/releases/download/media-writer-v1.0.0/Bluefin-Media-Writer-Windows-x64.msi" },
+  "linux-x86_64": { url: "https://github.com/projectbluefin/media-writer/releases/download/media-writer-v1.0.0/Bluefin-Media-Writer-Linux-x86_64.flatpak" },
 } };
 
 async function open(page, { prebuilt = PREBUILT, mediaWriter = null, deviceMemory = 16, freeGB = 100, url = "/", platform = "Linux", architecture = null, catalog = "unqualified", mobile = false } = {}) {
@@ -112,7 +112,7 @@ test.describe("one-click download view", () => {
       await page.locator("#quick-base").selectOption(QUALIFIED_BASE);
       expect((await route(page)).kind).toBe("app");
       await expect(page.locator("#quick-app-download")).toHaveAttribute("href", WRITER.assets["linux-x86_64"].url);
-      await expect(page.locator("#quick-app-download")).toHaveText("Get TunaOS Media Writer for Linux");
+      await expect(page.locator("#quick-app-download")).toHaveText("Get Bluefin Media Writer for Linux");
       await expect(page.locator("#quick-app-reason")).toContainText(why === "too little memory" ? "memory" : "storage");
       await expect(page.locator("#quick-app-other a")).toHaveText(["macOS", "Windows"]);
       // Stock Ubuntu has no Flatpak: the one-time setup, and no ISO to fall
@@ -145,7 +145,7 @@ test.describe("one-click download view", () => {
     await page.locator("#introspect").click();
     await expect(page.locator("#fallbackcard")).toBeVisible();
     await expect(page.locator("#fallback-app-link")).toHaveAttribute("href", WRITER.assets["linux-x86_64"].url);
-    await expect(page.locator("#fallback-app-link")).toHaveText("TunaOS Media Writer for Linux");
+    await expect(page.locator("#fallback-app-link")).toHaveText("Bluefin Media Writer for Linux");
   });
 
   test("one click builds with each desktop's default apps, never the previous desktop's", async ({ page }) => {
@@ -199,7 +199,7 @@ test("the first-launch hint follows the release's recorded signing, per OS", asy
   signed.assets["windows-x64"].signed = false;
   await open(page, { prebuilt: {}, mediaWriter: signed, platform: "macOS" });
   await settled(page);
-  await expect(page.locator("#quick-app-download")).toHaveText("Get TunaOS Media Writer for macOS");
+  await expect(page.locator("#quick-app-download")).toHaveText("Get Bluefin Media Writer for macOS");
   await expect(page.locator("#quick-app-hint")).toBeHidden();
   await open(page, { prebuilt: {}, mediaWriter: signed, platform: "Windows" });
   await settled(page);
@@ -234,7 +234,7 @@ test("macOS: the unsigned app opens from Privacy & Security, and Apple Silicon i
   await expect(note).toBeHidden();
 });
 
-test.describe("TunaOS Media Writer beside every route", () => {
+test.describe("Bluefin Media Writer beside every route", () => {
   test.describe.configure({ timeout: 60_000 });
   const app = page => page.locator("#quick-app");
 
@@ -246,10 +246,10 @@ test.describe("TunaOS Media Writer beside every route", () => {
     await expect(page.locator("#quick-download")).toBeVisible();
     await expect(app(page)).toBeVisible();
     await expect(app(page)).toHaveClass(/is-secondary/);
-    await expect(page.locator("#quick-app-title")).toHaveText("Or skip the ISO file: TunaOS Media Writer downloads TunaOS and writes the USB stick for you.");
+    await expect(page.locator("#quick-app-title")).toHaveText("Or skip the ISO file: Bluefin Media Writer downloads TunaOS and writes the USB stick for you.");
     await expect(page.locator("#quick-app-reason")).toBeHidden();
     await expect(page.locator("#quick-app-download")).toHaveAttribute("href", WRITER.assets["linux-x86_64"].url);
-    await expect(page.locator("#quick-app-open")).toHaveAttribute("href", `tunaos-media-writer://build?target=${QUALIFIED_BASE}%3Agnome%3Alinux%2Famd64`);
+    await expect(page.locator("#quick-app-open")).toHaveAttribute("href", `bluefin-media-writer://build?target=${QUALIFIED_BASE}%3Agnome%3Alinux%2Famd64`);
     await expect(app(page)).toContainText("Already installed? Open in Media Writer. Otherwise install it, then choose Open in Media Writer again.");
     // The primary route's note stays under the primary button.
     expect(await page.evaluate(() => document.getElementById("quick-under").nextElementSibling.id)).toBe("quick-app");
@@ -264,9 +264,9 @@ test.describe("TunaOS Media Writer beside every route", () => {
     expect((await route(page)).kind).toBe("prebuilt");
     await expect(page.locator("#quick-prebuilt")).toBeVisible();
     await expect(app(page)).toBeVisible();
-    await expect(page.locator("#quick-app-open")).toHaveAttribute("href", `tunaos-media-writer://build?target=${DEFAULT_BASE}%3Agnome%3Alinux%2Famd64`);
+    await expect(page.locator("#quick-app-open")).toHaveAttribute("href", `bluefin-media-writer://build?target=${DEFAULT_BASE}%3Agnome%3Alinux%2Famd64`);
     await pickDesktop(page, "KDE Plasma");
-    await expect(page.locator("#quick-app-open")).toHaveAttribute("href", `tunaos-media-writer://build?target=${DEFAULT_BASE}%3Akde%3Alinux%2Famd64`);
+    await expect(page.locator("#quick-app-open")).toHaveAttribute("href", `bluefin-media-writer://build?target=${DEFAULT_BASE}%3Akde%3Alinux%2Famd64`);
   });
 
   test("without a release for this OS there is no app action", async ({ page }) => {
@@ -318,7 +318,7 @@ test.describe("a tunaos.org ?image= link", () => {
       expect(await route(page)).toMatchObject({ desktop: "kde", base: "bonito" });
       await expect(checked(page)).toHaveValue("kde");
       await expect(page.locator("#quick-base")).toHaveValue("bonito");
-      await expect(page.locator("#quick-app-open")).toHaveAttribute("href", "tunaos-media-writer://build?target=bonito%3Akde%3Alinux%2Famd64");
+      await expect(page.locator("#quick-app-open")).toHaveAttribute("href", "bluefin-media-writer://build?target=bonito%3Akde%3Alinux%2Famd64");
       // The link stays shareable; Customize starts the full builder from it.
       expect(new URL(page.url()).search).toBe(`?${query}`);
       await page.locator("#quick-customize").click();
@@ -351,8 +351,8 @@ test.describe("the USB path, in plain words", () => {
       await open(page, options);
       await settled(page);
       await expect(page.locator("#quick-usb")).toHaveText("You need a USB stick of 16 GB or larger; everything on it is erased.");
-      await expect(page.locator("#quick-erase")).toHaveText("Installing erases the computer’s drive. Want to keep Windows? TunaOS Media Writer can install TunaOS next to it.");
-      await expect(page.locator("#quick-erase a")).toHaveAttribute("href", "https://github.com/tuna-os/media-writer/releases/latest/download/TunaOS-Media-Writer-Windows-x64.msi");
+      await expect(page.locator("#quick-erase")).toHaveText("Installing erases the computer’s drive. Want to keep Windows? Bluefin Media Writer can install TunaOS next to it.");
+      await expect(page.locator("#quick-erase a")).toHaveAttribute("href", "https://github.com/projectbluefin/media-writer/releases/latest/download/Bluefin-Media-Writer-Windows-x64.msi");
     }
   });
 

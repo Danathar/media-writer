@@ -118,14 +118,14 @@ extension CatalogEntry {
 
     var isTunaOS: Bool { imgref.hasPrefix(Self.tunaOSRegistry) }
 
-    /// "TunaOS GNOME" for a TunaOS image; the product name ("Bluefin") for
+    /// "Bluefin GNOME" for a Bluefin image; the product name ("Bluefin") for
     /// any other.
     var title: String {
         let codeName = nonEmpty(name) ?? variant.capitalized
-        return isTunaOS ? "TunaOS \(nonEmpty(desktopName) ?? codeName)" : codeName
+        return isTunaOS ? "Bluefin \(nonEmpty(desktopName) ?? codeName)" : codeName
     }
 
-    /// "Based on Fedora 44 · Bonito" for a TunaOS image; "GNOME, based on
+    /// "Based on Fedora 44 · Bonito" for a Bluefin image; "GNOME, based on
     /// Universal Blue (Fedora)" for any other.
     var subtitle: String {
         let shownDesktop = nonEmpty(desktopName)

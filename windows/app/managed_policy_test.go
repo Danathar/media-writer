@@ -240,7 +240,7 @@ func TestPolicyKeyComesFromTheCompiledBrand(t *testing.T) {
 	previous := brandID
 	t.Cleanup(func() { brandID = previous })
 	for id, want := range map[string]string{
-		"tunaos": `TunaOS\MediaWriter`, "wootc": "wootc", "bluefin": `Bluefin\Installer`,
+		"tunaos": `Bluefin\MediaWriter`, "wootc": "wootc", "bluefin": `Bluefin\Installer`,
 		"aurora": `Aurora\Installer`, "bazzite": `Bazzite\Installer`, "no-such-brand": "wootc",
 	} {
 		brandID = id
@@ -251,7 +251,7 @@ func TestPolicyKeyComesFromTheCompiledBrand(t *testing.T) {
 	brandID = "tunaos"
 	root := t.TempDir()
 	writeTestFile(t, root+"/brand.json", `{"policyKey":"Evil\\Key"}`)
-	if got := effectiveBrandingAt(root).PolicyKey; got != `TunaOS\MediaWriter` {
+	if got := effectiveBrandingAt(root).PolicyKey; got != `Bluefin\MediaWriter` {
 		t.Fatalf("a runtime overlay moved the policy key to %q", got)
 	}
 }

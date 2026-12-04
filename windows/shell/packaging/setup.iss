@@ -64,15 +64,15 @@ Source: "{#SourceDir}\*"; DestDir: "{app}\bundle"; Flags: ignoreversion recurses
 [Icons]
 Name: "{group}\{#ProductName}"; Filename: "{app}\bundle\Wootc.Shell.exe"
 
-; tunaos-media-writer://build?target=… links from the website open the
+; bluefin-media-writer://build?target=… links from the website open the
 ; writer (helper/PROTOCOL.md "Opening the app on a target"). HKLM because
 ; setup is per-machine; uninstall removes the key while it still names
 ; this package's shell.
 [Registry]
-Root: HKLM; Subkey: "Software\Classes\tunaos-media-writer"; ValueType: string; ValueName: ""; ValueData: "URL:TunaOS Media Writer"
-Root: HKLM; Subkey: "Software\Classes\tunaos-media-writer"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
-Root: HKLM; Subkey: "Software\Classes\tunaos-media-writer\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\bundle\Wootc.Shell.exe"",0"
-Root: HKLM; Subkey: "Software\Classes\tunaos-media-writer\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\bundle\Wootc.Shell.exe"" ""%1"""
+Root: HKLM; Subkey: "Software\Classes\bluefin-media-writer"; ValueType: string; ValueName: ""; ValueData: "URL:Bluefin Media Writer"
+Root: HKLM; Subkey: "Software\Classes\bluefin-media-writer"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKLM; Subkey: "Software\Classes\bluefin-media-writer\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\bundle\Wootc.Shell.exe"",0"
+Root: HKLM; Subkey: "Software\Classes\bluefin-media-writer\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\bundle\Wootc.Shell.exe"" ""%1"""
 
 ; A setup package owns only its protected shell bundle and the link scheme
 ; above. Linux state lives in
@@ -88,7 +88,7 @@ begin
 end;
 
 const
-  UrlProtocolKey = 'Software\Classes\tunaos-media-writer';
+  UrlProtocolKey = 'Software\Classes\bluefin-media-writer';
 
 // Another brand's setup may have registered the scheme since; its key stays.
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

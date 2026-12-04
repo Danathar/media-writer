@@ -4,7 +4,7 @@
 // Copied from tuna-os/iso-builder desktop/macos/Sources/MediaWriterCore/HelperClient.swift
 // (b7774cf) under the Apache License, Version 2.0 (see LICENSE-APACHE-2.0 at
 // the root of this Swift package). Modified in Bootsahi: a run records its last `done` event, and success needs it.
-// Distributed as part of Bootsahi (TunaOS Media Writer for macOS, GPL-3.0).
+// Distributed as part of Bootsahi (Bluefin Media Writer for macOS, GPL-3.0).
 
 import Foundation
 
@@ -411,7 +411,7 @@ public struct HelperClient: Sendable {
 
     static func makeScratchDirectory() -> URL? {
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("org.tunaos.MediaWriter-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("io.projectbluefin.MediaWriter-\(UUID().uuidString)", isDirectory: true)
         do {
             try FileManager.default.createDirectory(
                 at: url, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])

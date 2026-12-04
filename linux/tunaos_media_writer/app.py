@@ -21,8 +21,8 @@ from .window import Adw, MainWindow, about, install_css
 
 def work_dir() -> str:
     """Where the ISO for a USB write is built; inside the Flatpak this is
-    ~/.var/app/org.tunaos.MediaWriter/cache."""
-    return os.path.join(GLib.get_user_cache_dir(), "tunaos-media-writer")
+    ~/.var/app/io.projectbluefin.MediaWriter/cache."""
+    return os.path.join(GLib.get_user_cache_dir(), "bluefin-media-writer")
 
 
 class Application(Adw.Application):

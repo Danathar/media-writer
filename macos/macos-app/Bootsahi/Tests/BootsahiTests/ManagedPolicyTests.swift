@@ -20,7 +20,7 @@ final class ManagedPolicyTests: XCTestCase {
 
     private let identity = "https://github.com/tuna-os/tunaOS/.github/workflows/reusable-build-image.yml@refs/heads/main"
     private let issuer = "https://token.actions.githubusercontent.com"
-    private let link = URL(string: "tunaos-media-writer://build?target=yellowfin%3Akde%3Alinux%2Famd64")!
+    private let link = URL(string: "bluefin-media-writer://build?target=yellowfin%3Akde%3Alinux%2Famd64")!
 
     private var repoRoot: URL {
         var url = URL(fileURLWithPath: #filePath)

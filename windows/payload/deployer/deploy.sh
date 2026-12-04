@@ -1733,6 +1733,103 @@ slurp_recipe_settings() {
     fisherman_settings_members "$tz" "$(locale_from_language_tag "$lang")" "$layout" "" ""
 }
 
+# ── Unified NVIDIA origin rewrite (matches projectbluefin/dakota origin.py) ──
+# An installation from dakota-nvidia works on both NVIDIA and non-NVIDIA
+# hardware. When no NVIDIA display GPU (PCI class 0x03xxxx, vendor 0x10de) is
+# present, rewrite deployed .origin container-image-reference to the matching
+# non-NVIDIA image so the first bootc upgrade rebases to the lighter image.
+has_nvidia_gpu() {
+    local pci_root="${1:-/sys/bus/pci/devices}"
+    [[ -d "$pci_root" ]] || return 1
+    local dev class_hex vendor
+    for dev in "$pci_root"/*; do
+        [[ -r "$dev/class" && -r "$dev/vendor" ]] || continue
+        class_hex=$(<"$dev/class")
+        class_hex="${class_hex//[[:space:]]/}"
+        [[ "$class_hex" =~ ^0[xX][0-9a-fA-F]+$ ]] || continue
+        (( (class_hex >> 16) == 0x03 )) || continue
+        vendor=$(<"$dev/vendor")
+        vendor="${vendor//[[:space:]]/}"
+        if [[ "${vendor,,}" == "0x10de" ]]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+non_nvidia_reference() {
+    local ref="$1"
+    local transport="" rest="$ref"
+    if [[ "$ref" == *"://"* ]]; then
+        transport="${ref%%://*}://"
+        rest="${ref#*://}"
+    fi
+    [[ "$rest" == *"/"* ]] || { printf '%s\n' "$ref"; return 0; }
+    local base="${rest%/*}" tail="${rest##*/}"
+    local repo="$tail" suffix=""
+    local at_pos=-1 colon_pos=-1 split_at=${#tail}
+    local tmp
+    if [[ "$tail" == *"@"* ]]; then
+        tmp="${tail%%@*}"
+        at_pos=${#tmp}
+        (( at_pos < split_at )) && split_at=$at_pos
+    fi
+    if [[ "$tail" == *":"* ]]; then
+        tmp="${tail%%:*}"
+        colon_pos=${#tmp}
+        (( colon_pos < split_at )) && split_at=$colon_pos
+    fi
+    repo="${tail:0:$split_at}"
+    suffix="${tail:$split_at}"
+    local stripped="$repo"
+    if [[ "$repo" =~ ^(.*)-nvidia-open(-.*)?$ ]]; then
+        stripped="${BASH_REMATCH[1]}${BASH_REMATCH[2]}"
+    elif [[ "$repo" =~ ^(.*)-nvidia(-.*)?$ ]]; then
+        stripped="${BASH_REMATCH[1]}${BASH_REMATCH[2]}"
+    fi
+    if [[ -z "$stripped" || "$stripped" == "$repo" ]]; then
+        printf '%s\n' "$ref"
+        return 0
+    fi
+    printf '%s%s/%s%s\n' "$transport" "$base" "$stripped" "$suffix"
+}
+
+rewrite_non_nvidia_origins() {
+    local fs_root="$1" pci_root="${2:-/sys/bus/pci/devices}"
+    if has_nvidia_gpu "$pci_root"; then
+        return 0
+    fi
+    local old_nullglob
+    old_nullglob=$(shopt -p nullglob || true)
+    shopt -s nullglob
+    local origin
+    for origin in "$fs_root"/state/deploy/*/*.origin "$fs_root"/ostree/deploy/*/deploy/*.origin; do
+        [[ -f "$origin" ]] || continue
+        local line old_ref new_ref changed=false
+        local tmp_file="${origin%/*}/.${origin##*/}.new"
+        : > "$tmp_file"
+        while IFS= read -r line || [[ -n "$line" ]]; do
+            if [[ "$changed" == false && "$line" =~ ^(container-image-reference[[:space:]]*=[[:space:]]*)([^[:space:]]+)(.*)$ ]]; then
+                old_ref="${BASH_REMATCH[2]}"
+                new_ref=$(non_nvidia_reference "$old_ref")
+                if [[ "$new_ref" != "$old_ref" ]]; then
+                    line="${BASH_REMATCH[1]}${new_ref}${BASH_REMATCH[3]}"
+                    changed=true
+                fi
+            fi
+            printf '%s\n' "$line" >> "$tmp_file"
+        done < "$origin"
+        if [[ "$changed" == true ]]; then
+            chmod --reference="$origin" "$tmp_file" 2>/dev/null || chmod 0644 "$tmp_file"
+            mv -f "$tmp_file" "$origin"
+            log "  non-NVIDIA GPU: rewrote ${origin#"$fs_root"} origin ${old_ref} -> ${new_ref}"
+        else
+            rm -f "$tmp_file"
+        fi
+    done
+    eval "$old_nullglob"
+}
+
 # ── Write fisherman recipe ──────────────────────────────────────────────────
 # Fisherman handles partitioning, formatting, bootc install to-filesystem,
 # and kernel cmdline injection. We just point it at the loop device.
@@ -1955,6 +2052,8 @@ if [[ -n "$VERIFY_ROOT" ]]; then
     else
         DEPLOY_ROOT="/mnt/verify"
     fi
+
+    rewrite_non_nvidia_origins /mnt/verify /sys/bus/pci/devices
 
     # OSTree keeps the persistent /var at
     #   /ostree/deploy/<stateroot>/var

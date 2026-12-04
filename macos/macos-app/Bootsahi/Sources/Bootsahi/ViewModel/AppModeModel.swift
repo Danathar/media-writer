@@ -1,12 +1,12 @@
 import Foundation
 import MediaWriterCore
 
-/// Which half of TunaOS Media Writer is on screen: the welcome page, the mode
+/// Which half of Bluefin Media Writer is on screen: the welcome page, the mode
 /// chooser, the Mac install (InstallFlowViewModel, unchanged) or the USB
 /// installer writer (MediaWriterCore's FlowController).
 ///
 /// The two flows keep their own state; this only decides which one the
-/// window shows, and routes tunaos-media-writer:// links into the writer.
+/// window shows, and routes bluefin-media-writer:// links into the writer.
 @MainActor
 final class AppModeModel: ObservableObject {
     enum Screen: Equatable {
@@ -108,7 +108,7 @@ final class AppModeModel: ObservableObject {
         }
     }
 
-    /// A tunaos-media-writer:// link (helper/PROTOCOL.md "Opening the app on
+    /// A bluefin-media-writer:// link (helper/PROTOCOL.md "Opening the app on
     /// a target"). A well-formed link switches to the writer, which selects
     /// the target and waits on the USB-stick step; it never starts a write.
     /// A malformed link changes nothing, and neither does any link while the

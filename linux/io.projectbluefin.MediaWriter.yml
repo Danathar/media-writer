@@ -1,10 +1,10 @@
-id: org.tunaos.MediaWriter
+id: io.projectbluefin.MediaWriter
 runtime: org.gnome.Platform
 runtime-version: '51'
 sdk: org.gnome.Sdk
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.golang
-command: tunaos-media-writer
+command: bluefin-media-writer
 finish-args:
   - --share=ipc
   - --socket=wayland
@@ -26,12 +26,12 @@ finish-args:
   # Default folder for "Save the installer as a file…"; other folders go
   # through the file chooser portal.
   - --filesystem=xdg-download
-  # "Move this computer to TunaOS": host commands (bootc status, pkexec
+  # "Move this computer to Bluefin": host commands (bootc status, pkexec
   # bootc-rebase, systemctl reboot) run outside the sandbox through
   # flatpak-spawn --host.
   - --talk-name=org.freedesktop.Flatpak
 cleanup:
-  - /share/tunaos-media-writer/**/__pycache__/*.opt-*.pyc
+  - /share/bluefin-media-writer/**/__pycache__/*.opt-*.pyc
 modules:
   # The helper and its sibling engine (tacklebox cmd/purebuild at the pin in
   # helper/go.mod). Module downloads need the network at build time.
@@ -65,7 +65,7 @@ modules:
         dest: iso-builder/safedrives
 
   # bootc-rebase (bootc-migrate/ in this repository) for "Move this computer
-  # to TunaOS". It runs on the host (flatpak-spawn --host pkexec <app-path>/
+  # to Bluefin". It runs on the host (flatpak-spawn --host pkexec <app-path>/
   # libexec/bootc-rebase), not on this runtime, so it is a static musl binary
   # with vendored OpenSSL, as the bootc-migrate musl release is. It is built
   # from the in-repo tree, so the app ships the bootc-rebase of its own
@@ -153,18 +153,18 @@ modules:
         sha256: af15016b12ee0e63c54c6142c4dd141a6cdbd98cba2ccecbc1e1ab22eadc7353
         dest: rust-std-musl
 
-  - name: tunaos-media-writer
+  - name: bluefin-media-writer
     buildsystem: simple
     build-commands:
-      - install -Dm755 bin/tunaos-media-writer /app/bin/tunaos-media-writer
-      - install -Dm644 -t /app/share/tunaos-media-writer/tunaos_media_writer tunaos_media_writer/*.py
+      - install -Dm755 bin/bluefin-media-writer /app/bin/bluefin-media-writer
+      - install -Dm644 -t /app/share/bluefin-media-writer/tunaos_media_writer tunaos_media_writer/*.py
       # The Migrate offers: the repository's catalog/catalog.json itself, not
       # the checked-in copy (tests/test_migrate.py keeps that copy equal).
-      - install -Dm644 catalog.json /app/share/tunaos-media-writer/tunaos_media_writer/data/catalog.json
-      - python3 -m compileall -q /app/share/tunaos-media-writer
-      - install -Dm644 data/org.tunaos.MediaWriter.desktop /app/share/applications/org.tunaos.MediaWriter.desktop
-      - install -Dm644 data/org.tunaos.MediaWriter.metainfo.xml /app/share/metainfo/org.tunaos.MediaWriter.metainfo.xml
-      - install -Dm644 icon.svg /app/share/icons/hicolor/scalable/apps/org.tunaos.MediaWriter.svg
+      - install -Dm644 catalog.json /app/share/bluefin-media-writer/tunaos_media_writer/data/catalog.json
+      - python3 -m compileall -q /app/share/bluefin-media-writer
+      - install -Dm644 data/io.projectbluefin.MediaWriter.desktop /app/share/applications/io.projectbluefin.MediaWriter.desktop
+      - install -Dm644 data/io.projectbluefin.MediaWriter.metainfo.xml /app/share/metainfo/io.projectbluefin.MediaWriter.metainfo.xml
+      - install -Dm644 icon.svg /app/share/icons/hicolor/scalable/apps/io.projectbluefin.MediaWriter.svg
     sources:
       - type: dir
         path: tunaos_media_writer
@@ -173,7 +173,7 @@ modules:
         path: data
         dest: data
       - type: file
-        path: bin/tunaos-media-writer
+        path: bin/bluefin-media-writer
         dest: bin
       # The product icon is shared by every app (brand/README.md).
       - type: file
