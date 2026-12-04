@@ -17,11 +17,8 @@ import (
 	"time"
 )
 
-// Refresh the embedded fallback copies from ../iso-builder/app/public, then
-// regenerate the BuildRequest parity fixtures from app.js against those exact
-// copies (order matters: the fixtures must be computed from the documents
-// embedded here).
-//go:generate go run ./gen ../../../iso-builder/app/public embedded
+// Regenerate the BuildRequest parity fixtures from app.js against the
+// documents embedded here.
 //go:generate node ../buildreq/testdata/gen-fixtures.cjs
 
 //go:embed embedded/catalog-snapshot.json embedded/builder-config.json embedded/guided-catalog.json
