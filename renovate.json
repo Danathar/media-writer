@@ -6,7 +6,7 @@
   "forkProcessing": "enabled",
   "packageRules": [
     {
-      "description": "Third-party GitHub Actions updates wait three days after release, then Renovate automerges them. The hive also merges Renovate PRs once the required checks pass, because mergeraptor is a trusted bot.",
+      "description": "Third-party GitHub Actions updates wait three days after release, then Renovate automerges them. The hive also merges Renovate PRs once the required checks pass, because mergeraptor is a trusted bot. This repo pins actions by tag and verifies them with .github/workflows/actions.lock (gh actions-lock), so Renovate keeps tags instead of switching to commit SHAs; an action bump also needs `gh actions-lock` re-run, or the required lockfile check stays red.",
       "matchManagers": [
         "github-actions"
       ],
@@ -21,7 +21,7 @@
         "pinDigest"
       ],
       "groupName": "github-actions-third-party-non-major",
-      "pinDigests": true,
+      "pinDigests": false,
       "minimumReleaseAge": "3 days",
       "automerge": true
     },
@@ -41,7 +41,7 @@
         "pinDigest"
       ],
       "groupName": "github-actions-first-party-non-major",
-      "pinDigests": true,
+      "pinDigests": false,
       "schedule": [
         "at any time"
       ],
