@@ -45,6 +45,9 @@ which shows every screen of every app.
 [`docs/migrators.md`](docs/migrators.md) sets the steps, the three switch
 modes and the status of each app.
 
+Every PR review follows the checklist in
+[`docs/review-rubric.md`](docs/review-rubric.md).
+
 ## Make your own
 
 Fork this repository, edit `brand/brand.json`, and run

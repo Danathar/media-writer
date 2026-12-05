@@ -34,6 +34,7 @@ look at it first.
 
 - A claim counts only with a run id and with pictures that you opened. Mark each
   unproven item as unproven. Use "proven", "unproven" and "not run".
+- Every PR review follows the rubric in [`docs/review-rubric.md`](docs/review-rubric.md).
 - A publish needs the owner's explicit OK for each request. This covers
   `release.yml`, `windows-release.yml`, `windows-winget-publish.yml` and
   `bootc-migrate-release.yml`.
