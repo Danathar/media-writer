@@ -1,4 +1,4 @@
-# Bluefin Media Writer — Linux
+# Escape Hatch — Linux
 
 GTK4 + libadwaita app (Python 3 + PyGObject), shipped as a Flatpak bundle
 `Bluefin-Media-Writer-Linux-<arch>.flatpak` with app id `io.projectbluefin.MediaWriter`.
