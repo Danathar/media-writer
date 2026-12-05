@@ -157,6 +157,7 @@ install() {
     inst /usr/lib/wootc/migration/wootc-folder-flags
     inst /usr/lib/wootc/migration/wootc-steam-bridge
     inst /usr/lib/wootc/migration/wootc-import-browser
+    inst_simple /usr/lib/wootc/migration/lib/wootc-chooser.sh || return 1
     inst /usr/lib/wootc/migration/wootc-convert-dir
     inst /usr/lib/wootc/migration/org.tunaos.wootc.policy
     inst /usr/lib/wootc/migration/wootc-esp-own || return 1

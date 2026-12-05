@@ -147,6 +147,8 @@ RUN for bin in wootc-json-check wootc-ntfs-state-write conmon crun podman skopeo
         { echo "FATAL: first-boot evidence collector missing from initramfs"; exit 1; } && \
     lsinitrd /out/deployer-initramfs.img | grep -q "usr/lib/wootc/migration/lib/wootc_import_safety.py" || \
         { echo "FATAL: import safety helper missing from initramfs"; exit 1; } && \
+    lsinitrd /out/deployer-initramfs.img | grep -q "usr/lib/wootc/migration/lib/wootc-chooser.sh" || \
+        { echo "FATAL: migration chooser helper missing from initramfs"; exit 1; } && \
     lsinitrd /out/deployer-initramfs.img | grep -q "usr/lib/wootc/migration/lib/app-flatpaks.json" || \
         { echo "FATAL: Windows-app Flatpak map missing from initramfs (no selected app could be installed)"; exit 1; } && \
     lsinitrd /out/deployer-initramfs.img | grep -q "usr/lib/wootc/migration/wootc-cfs-boot" || \

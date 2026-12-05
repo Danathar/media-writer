@@ -2712,6 +2712,8 @@ QGAEOF
     # Required by file/Steam/office importers even if optional ESP tooling fails.
     install -D -m644 /usr/lib/wootc/migration/lib/wootc_import_safety.py \
         "$DEPLOY_ROOT/var/usrlocal/lib/wootc/wootc_import_safety.py"
+    install -D -m644 /usr/lib/wootc/migration/lib/wootc-chooser.sh \
+        "$DEPLOY_ROOT/var/usrlocal/lib/wootc/wootc-chooser.sh"
     install -m755 /usr/lib/wootc/migration/wootc-copy-windows-documents \
         "$DEPLOY_ROOT/var/usrlocal/bin/wootc-copy-windows-documents"
     # Nothing the running system needs may go under $DEPLOY_ROOT/usr: on a
