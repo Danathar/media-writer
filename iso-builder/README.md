@@ -247,7 +247,7 @@ for the drive-management lifecycle and safety model.
 
 *Note: You need `CLOUDFLARE_API_TOKEN` in your environment, with the Workers and Pages deployment scope.*
 
-Normally this is automatic: the `deploy` job in `.github/workflows/iso-builder-ci.yml` deploys both surfaces on every push to `main`. Its final step checks the app response, compares the served engine digest with the tested artifact, and checks relay `/healthz`. A failed check stops the run; rollback remains manual. For checks after a manual deploy and rollback steps, see [`runbooks/deploy-and-rollback.md`](runbooks/deploy-and-rollback.md).
+Normally this is automatic, but a gate holds it: the `deploy` job in `.github/workflows/iso-builder-ci.yml` deploys both surfaces on a push to `main`. It runs only when the repository variable `ISO_BUILDER_DEPLOY_ENABLED` is `true` (#109). This repository holds no Cloudflare token yet, so the gate keeps `main` green until a maintainer sets the variable and the secrets. The deploy's final step checks the app response, compares the served engine digest with the tested artifact, and checks relay `/healthz`. A failed check stops the run; rollback remains manual. For checks after a manual deploy and rollback steps, see [`runbooks/deploy-and-rollback.md`](runbooks/deploy-and-rollback.md).
 
 ---
 

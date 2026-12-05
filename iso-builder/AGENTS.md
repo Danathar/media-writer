@@ -99,12 +99,16 @@ Everything else groups on `head_ref || ref`, after tacklebox piled up 26+ stale
 Renovate-rebase runs and starved the shared macOS/Windows pool
 ([tacklebox#139](https://github.com/tuna-os/tacklebox/issues/139)).
 
-## Deploys are automatic on `main`
+## Deploys need an opt-in on `main`
 
 The `deploy` job publishes **both** `iso.tunaos.org` (`app/`) and
-`relay.tunaos.org` (`worker/`) via wrangler on every push to `main`. A change
-to `worker/cors-shim.js` is a production change to the relay every browser
-build depends on.
+`relay.tunaos.org` (`worker/`) via wrangler. It runs on a push to `main` only
+when the repository variable `ISO_BUILDER_DEPLOY_ENABLED` is `true` (#109).
+This repository holds no Cloudflare token, and the checked-in wrangler configs
+still name the legacy domains, so the gate keeps `main` green and stops an
+accidental publish. A change to `worker/cors-shim.js` is a production change to
+the relay every browser build depends on. A maintainer sets the variable only
+after the domains, the worker names and the secrets are intentional.
 
 ## Checks
 

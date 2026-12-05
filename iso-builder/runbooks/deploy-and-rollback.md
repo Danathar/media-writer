@@ -9,7 +9,8 @@ when a deploy makes either of them worse.
 | `relay.tunaos.org` | `ghcr-shim` | `worker/` (`wrangler.toml`, `cors-shim.js`) | The CORS relay for GHCR, Flathub search, repology search and Frostyard DDI artifacts |
 
 Both are deployed by the `deploy` job in `.github/workflows/iso-builder-ci.yml`, which runs
-only on a push to `main` and only after the `wasm` and `e2e` jobs pass. Both can
+only on a push to `main`, only after the `wasm` and `e2e` jobs pass, and only when the
+repository variable `ISO_BUILDER_DEPLOY_ENABLED` is `true` (#109). Both can
 also be deployed by hand with `npm ci && npx --no-install wrangler deploy` from
 `app/` or `worker/`.
 
