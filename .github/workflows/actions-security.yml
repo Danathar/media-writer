@@ -4,6 +4,8 @@ name: actions-security
 # repository root, and zizmor scans every workflow.
 on:
   pull_request:
+  # Required checks must also run in the merge queue.
+  merge_group:
   push:
     branches:
       - main
