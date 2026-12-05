@@ -113,6 +113,20 @@
       "enabled": false
     },
     {
+      "description": "These modules use the local safedrives directory, not a published version.",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchPackageNames": [
+        "github.com/tuna-os/iso-builder/safedrives"
+      ],
+      "matchFileNames": [
+        "helper/go.mod",
+        "iso-builder/native/go.mod"
+      ],
+      "enabled": false
+    },
+    {
       "description": "From bootc-migrate/renovate.json: composefs and composefs-oci release in lockstep; one without the other does not compile.",
       "matchManagers": [
         "cargo"
