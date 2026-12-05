@@ -2493,7 +2493,8 @@ uninstall_check() {
     local un_out
     if [ "$REPLACE_WINDOWS" = true ]; then
         # "Give the space back": the Linux room goes, root.disk stays.
-        un_out=$(qga_powershell 'cmd.exe /d /c "C:\wootc\wootc.exe uninstall -remove-partition 2>&1"' 2>&1 || true)
+        # Partition removal and extending C: can take minutes (run 47516625850).
+        un_out=$(WOOTC_QGA_CALL_TIMEOUT=900 qga_powershell 'cmd.exe /d /c "C:\wootc\wootc.exe uninstall -remove-partition 2>&1"' 2>&1 || true)
     else
         un_out=$(qga_powershell 'cmd.exe /d /c "C:\wootc\wootc.exe uninstall 2>&1"' 2>&1 || true)
     fi
