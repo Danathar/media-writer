@@ -1,0 +1,127 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "local>projectbluefin/renovate-config"
+  ],
+  "forkProcessing": "enabled",
+  "packageRules": [
+    {
+      "description": "Third-party GitHub Actions updates wait three days after release, then Renovate automerges them. The hive also merges Renovate PRs once the required checks pass, because mergeraptor is a trusted bot. This repo pins actions by tag and verifies them with .github/workflows/actions.lock (gh actions-lock), so Renovate keeps tags instead of switching to commit SHAs; an action bump also needs `gh actions-lock` re-run, or the required lockfile check stays red.",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchPackageNames": [
+        "!projectbluefin/**"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest",
+        "pin",
+        "pinDigest"
+      ],
+      "groupName": "github-actions-third-party-non-major",
+      "pinDigests": false,
+      "minimumReleaseAge": "3 days",
+      "automerge": true
+    },
+    {
+      "description": "First-party projectbluefin/** actions merge right away and open at any time.",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchPackageNames": [
+        "projectbluefin/**"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest",
+        "pin",
+        "pinDigest"
+      ],
+      "groupName": "github-actions-first-party-non-major",
+      "pinDigests": false,
+      "schedule": [
+        "at any time"
+      ],
+      "automerge": true
+    },
+    {
+      "description": "Majors never automerge. They get the needs-owner-merge label, so the hive leaves them for a person.",
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "automerge": false,
+      "addLabels": [
+        "needs-owner-merge"
+      ]
+    },
+    {
+      "description": "Workflows that build, sign or publish releases are human-merge paths in the hive. Give their updates their own branches, so a pin-only update to them is a PR of its own that the hive's pin-only exception can merge. Renovate doesn't merge these itself, because its own merge would skip the hive's hold on these files.",
+      "matchFileNames": [
+        ".github/workflows/release.yml",
+        ".github/workflows/bootc-migrate-release.yml",
+        ".github/workflows/bootc-migrate-catalog.yml",
+        ".github/workflows/windows-release.yml",
+        ".github/workflows/windows-boot-assets.yml",
+        ".github/workflows/windows-winget-publish.yml",
+        ".github/workflows/windows-pages.yml",
+        ".github/workflows/windows-e2e-gui.yml",
+        ".github/workflows/macos-build-bootstrap-image.yml",
+        ".github/workflows/screenshots.yml"
+      ],
+      "additionalBranchPrefix": "human-merge-paths-",
+      "automerge": false
+    },
+    {
+      "description": "From windows/renovate.json: Fedora base image majors are not proposed at all. The fedora:46/rawhide image's dnf repos serve fc45-built packages with a keyring mismatch, which breaks container builds.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "registry.fedoraproject.org/fedora",
+        "quay.io/fedora/fedora",
+        "quay.io/fedora/fedora-bootc"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "From windows/renovate.json: experiment evidence records measured inputs, so its historical dependencies stay unchanged.",
+      "matchFileNames": [
+        "**/docs/experiments/evidence/**"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "From windows/renovate.json: these workflows pin the ubuntu-24.04 runner on purpose, because the package-runtime tests pin noble qemu/ovmf packages. Bump together with that host data, not alone.",
+      "matchDatasources": [
+        "github-runners"
+      ],
+      "matchPackageNames": [
+        "ubuntu"
+      ],
+      "matchFileNames": [
+        ".github/workflows/windows-linux-package-execute.yml",
+        ".github/workflows/windows-linux-package-runtime.yml",
+        ".github/workflows/windows-offline-image-bundle.yml",
+        ".github/workflows/windows-offline-release-plan.yml"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "From bootc-migrate/renovate.json: composefs and composefs-oci release in lockstep; one without the other does not compile.",
+      "matchManagers": [
+        "cargo"
+      ],
+      "matchPackageNames": [
+        "composefs",
+        "composefs-oci"
+      ],
+      "groupName": "composefs crates"
+    }
+  ]
+}
