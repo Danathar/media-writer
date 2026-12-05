@@ -2788,6 +2788,12 @@ if [ -n "$SNAPSHOT_OUT" ]; then
     prime_snapshot || exit 1
     exit 0
 fi
+# Eject before setup on the BitLocker axis. The deployer's reboot supplies
+# the restart Windows requests before the fixture enrolls a TPM protector.
+if [ "${WOOTC_E2E_BITLOCKER:-off}" = on ]; then
+    bitlocker_eject_installer_media || { capture_vm_diagnostics; exit 1; }
+fi
+
 
 # ALWAYS reset the OEM attempt — not only on --skip-install. On a fresh
 # install the autounattend first-logon setup autostarts, and the harness's
