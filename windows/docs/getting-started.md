@@ -6,36 +6,38 @@ Their appearance and available choices depend on your Windows settings.
 
 ## 1. Download
 
-**[⬇ Download TunaOS-Installer.exe](https://github.com/tuna-os/wootc/releases/latest/download/TunaOS-Installer.exe)**
-from the latest release, `v0.1.0-alpha.2`. It is the native setup for the
-WinUI shell and its protected engine. The engine downloads the boot files during
-the install, so this one file is enough. The native shell does not need WebView2.
+**[⬇ Download Bluefin-Media-Writer-Windows-x64.msi](https://github.com/projectbluefin/media-writer/releases/latest/download/Bluefin-Media-Writer-Windows-x64.msi)**
+from the latest [release](https://github.com/projectbluefin/media-writer/releases/latest) of Bluefin Media Writer.
+The MSI installs the WinUI shell and its protected engine. The engine downloads
+the boot files during the install, so this one file is enough. The native
+shell does not need WebView2.
 
-The release also has `wootc-Installer-Setup.exe`, `Bazzite-Installer-Setup.exe`,
+The last release in the old wootc repository, `v0.1.0-alpha.2`, also has
+`wootc-Installer-Setup.exe`, `Bazzite-Installer-Setup.exe`,
 `Bluefin-Installer-Setup.exe` and `Aurora-Installer-Setup.exe`, with
 `native-SHA256SUMS`. Each setup is also there under the name that earlier
 releases used, for example `TunaOS-Installer.exe` and `wootc.exe`.
-`wootc-legacy.exe`, the Wails build, shipped in this release only and is gone from source (#346).
+`wootc-legacy.exe`, the Wails build, shipped in that release only and is gone from source ([#346](https://github.com/tuna-os/wootc/issues/346)).
 **Older tags such as `v0.1.0-alpha.1` have only the Wails executables.**
 See the [native shell status](winui-shell.md) and [verification matrix](status.md)
 before you test a preview or source build.
 
-Save the chosen executable anywhere — Downloads is fine. Verify it before
+Save the chosen installer anywhere — Downloads is fine. Verify it before
 you run it, then use only the instructions for that tag and frontend.
 Distribution-specific builds select their own image. Check offline/preloaded
 behavior for the particular package; do not assume it from the brand name.
 The planned winget command is `winget install TunaOS.wootc`.
 It is not an installation route until Microsoft's package review is complete.
 
-To check an older published download, compare its `SHA256SUMS` entry with
-PowerShell's output:
+To check the current MSI, compare the release's `SHA256SUMS` entry with
+PowerShell's output for the file you downloaded:
 
 ```powershell
-Get-FileHash .\wootc.exe -Algorithm SHA256
+Get-FileHash .\Bluefin-Media-Writer-Windows-x64.msi -Algorithm SHA256
 ```
 
-For a native setup, use that package's actual filename and its release's
-`native-SHA256SUMS`. A checksum match does not identify the publisher.
+For an older published download, use that package's actual filename and its
+release's checksum file. A checksum match does not identify the publisher.
 Current engine source also authenticates a signed manifest for boot artifacts;
 that is separate from a Windows executable's publisher signature.
 
