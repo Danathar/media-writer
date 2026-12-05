@@ -1,4 +1,4 @@
-name: CI
+name: windows CI
 
 # One workflow for lint, the fast tier and every path-scoped build/test lane
 # (formerly ci.yml, ci-tests.yml and lint.yml: three runs and three `changes`
