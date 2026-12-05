@@ -301,9 +301,16 @@ workflow attaches `native-SHA256SUMS` beside the setup assets.
 Package cleanup and Linux uninstall need separate, clearly named ownership.
 
 The install does not depend on an external runtime after it arms.
-Recovery tasks run the protected engine from the installed native bundle.
-The Apps entry for the Linux install uses that bundle too. Shell removal does
-not remove Linux data or silently change headless ownership.
+Recovery tasks use a copy of the engine staged with the Linux install.
+
+At recovery start, the engine checks the tasks. It recreates a missing task
+or repairs a task whose executable path changed. It leaves tasks with other
+identity differences in place and reports an error. Recovery continues.
+When a recorded hash exists, it checks the staged engine against that hash first.
+If neither task can start, this check cannot run until recovery starts again.
+
+The Apps entry for the Linux install uses the staged engine too. Shell removal
+does not remove Linux data or silently change headless ownership.
 The setup installer refuses an existing destination; an upgrade must remove
 the prior native package first. Do not remove Linux data merely because a
 user removes the shell.
