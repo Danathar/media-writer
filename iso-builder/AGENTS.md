@@ -101,11 +101,11 @@ Renovate-rebase runs and starved the shared macOS/Windows pool
 
 ## Deploys need an opt-in on `main`
 
-The `deploy` job publishes **both** `iso.tunaos.org` (`app/`) and
+The `deploy` job targets **both** `projectbluefin.io` (`app/`) and
 `relay.tunaos.org` (`worker/`) via wrangler. It runs on a push to `main` only
 when the repository variable `ISO_BUILDER_DEPLOY_ENABLED` is `true` (#109).
 This repository holds no Cloudflare token, and the checked-in wrangler configs
-still name the legacy domains, so the gate keeps `main` green and stops an
+still need their domains and worker names confirmed, so the gate keeps `main` green and stops an
 accidental publish. A change to `worker/cors-shim.js` is a production change to
 the relay every browser build depends on. A maintainer sets the variable only
 after the domains, the worker names and the secrets are intentional.
