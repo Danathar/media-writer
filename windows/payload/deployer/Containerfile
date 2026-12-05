@@ -7,7 +7,7 @@
 
 # Pin fedora:45 — the fedora:46 image's dnf repos serve fc45-built packages with a
 # keyring mismatch, breaking the build (tuna-os/wootc#135). Re-bump once fixed.
-FROM quay.io/fedora/fedora:45 AS builder
+FROM quay.io/fedora/fedora:45@sha256:fe6ef4b1c3ea4d14ef8e6c3ea7f37626a77929d2fd763bda45753361509823ef AS builder
 
 # ── Install system packages ─────────────────────────────────────────────────
 RUN dnf install -y \
@@ -27,7 +27,7 @@ RUN dnf install -y \
 
 # ── Build fisherman statically ──────────────────────────────────────────────
 # Fisherman is a Go binary — build it statically so it needs no runtime deps.
-FROM docker.io/library/golang:1.27 AS gobuilder
+FROM docker.io/library/golang:1.27@sha256:6c84d962396dfb090cedb41e7ec9e9f979888641bb159a317a2bcb11c4f99bd5 AS gobuilder
 COPY fisherman /src/fisherman
 COPY payload/ntfs-state-write /src/ntfs-state-write
 COPY payload/json-check /src/json-check
