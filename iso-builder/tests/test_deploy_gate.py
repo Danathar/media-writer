@@ -8,19 +8,48 @@ job therefore runs only when the repository variable ISO_BUILDER_DEPLOY_ENABLED
 is 'true', on a push to main, and never on workflow_dispatch.
 """
 from pathlib import Path
+import pytest
 import yaml
 
 WORKFLOW = yaml.safe_load((Path(__file__).parents[2] / '.github/workflows/iso-builder-ci.yml').read_text())
 JOB = WORKFLOW['jobs']['deploy']
 
 
-def test_deploy_requires_the_opt_in_variable():
-    assert "vars.ISO_BUILDER_DEPLOY_ENABLED == 'true'" in JOB['if']
+GATE = (
+    "github.ref == 'refs/heads/main'",
+    "github.event_name == 'push'",
+    "vars.ISO_BUILDER_DEPLOY_ENABLED == 'true'",
+)
 
 
-def test_deploy_still_requires_main_and_push():
-    assert "github.ref == 'refs/heads/main'" in JOB['if']
-    assert "github.event_name == 'push'" in JOB['if']
+def gate_terms(condition):
+    """Split a condition that must be a plain `a && b && c` chain."""
+    expr = str(condition).strip()
+    if expr.startswith('${{') and expr.endswith('}}'):
+        expr = expr[3:-2].strip()
+    return [term.strip() for term in expr.split('&&')], expr
+
+
+def assert_gate(condition):
+    """Fail unless the condition is exactly the three GATE terms joined by &&."""
+    terms, expr = gate_terms(condition)
+    assert '||' not in expr
+    assert terms == list(GATE)
+
+
+def test_deploy_condition_is_exactly_the_three_required_terms():
+    assert_gate(JOB['if'])
+
+
+@pytest.mark.parametrize('loose', [
+    # The same words joined with || would run the deploy without the opt-in.
+    ' || '.join(GATE),
+    # A trailing || clause reopens the deploy to manual dispatch.
+    ' && '.join(GATE) + " || github.event_name == 'workflow_dispatch'",
+])
+def test_gate_check_rejects_a_looser_condition(loose):
+    with pytest.raises(AssertionError):
+        assert_gate(loose)
 
 
 def test_deploy_waits_for_e2e_and_wasm():
