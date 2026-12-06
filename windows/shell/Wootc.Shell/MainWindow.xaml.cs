@@ -101,7 +101,13 @@ public sealed partial class MainWindow : Window, IE2EDriveView
         Title = $"{brand.ProductName} — Preview";
         ProductName.Text = brand.ProductName;
         DistributionName.Text = brand.Name;
-        ApplyBrand(brand, BrandTheme.From(brand));
+        var brandTheme = BrandTheme.From(brand);
+        ApplyBrand(brand, brandTheme);
+        // The system setting can change while the window is open. A desktop
+        // app has no CoreWindow, so AccessibilitySettings.HighContrastChanged
+        // throws on subscribe (0x80070490); UISettings.ColorValuesChanged is
+        // raised when high contrast turns on or off and works without one.
+        uiSettings.ColorValuesChanged += (_, _) => DispatcherQueue.TryEnqueue(() => { if (!closing) { ResetPalette(); ApplyBrand(brand, brandTheme); } });
         writer = CreateWriter();
         policy = RegistryPolicySource.ReadMachinePolicy(OrganizationPolicy.PolicyKey(brandJson));
         // A bluefin-media-writer:// link (the setup registers the scheme and
@@ -191,7 +197,7 @@ public sealed partial class MainWindow : Window, IE2EDriveView
     private void ApplyBrand(Branding brand, BrandTheme theme)
     {
         string palette = "system";
-        if (new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast) palette = "high-contrast";
+        if (highContrast) palette = "high-contrast";
         else if (theme.HasPalette)
         {
             ApplyPalette(theme);
@@ -233,6 +239,37 @@ public sealed partial class MainWindow : Window, IE2EDriveView
         }
     }
 
+    private TextBlock[] BrandedText => new[] { ProductName, DistributionName, PolicyTurnedOff, PreviewStatus, StatusTitle, StatusBody, SystemStep, SystemTitle, SystemIntro, SystemProblem, AccountStep, AccountTitle, AccountIntro, LinuxReplaceWindowsDetail, InstallBlockedReason, ReviewStep, ReviewTitle, InstallGateStatus, ManageNote, InstallRecoveryText, ConnectionStatus, StartupRouteText, StartupObservations };
+
+    // The lightweight-styling keys that feed AccentButtonStyle's states for
+    // every accent button (Next, Install, Restart now) in the card.
+    private static readonly string[] AccentFillKeys = { "AccentButtonBackground", "AccentButtonBackgroundPointerOver", "AccentButtonBackgroundPressed", "AccentButtonBorderBrush", "AccentButtonBorderBrushPointerOver", "AccentButtonBorderBrushPressed" };
+    private static readonly string[] AccentLabelKeys = { "AccentButtonForeground", "AccentButtonForegroundPointerOver", "AccentButtonForegroundPressed" };
+
+    // What ApplyPalette set, so ResetPalette undoes only that.
+    private bool groundApplied;
+    private bool accentApplied;
+
+    // Undo ApplyPalette so the system palette shows again. Clearing the local
+    // values lets the XAML styles' theme resources apply, and those follow
+    // later theme and high contrast changes.
+    private void ResetPalette()
+    {
+        if (groundApplied)
+        {
+            BrandRoot.ClearValue(Panel.BackgroundProperty);
+            BrandRoot.RequestedTheme = ElementTheme.Default;
+            BrandCard.ClearValue(Border.BackgroundProperty);
+            foreach (var block in BrandedText) block.ClearValue(TextBlock.ForegroundProperty);
+            groundApplied = false;
+        }
+        if (accentApplied)
+        {
+            foreach (string key in AccentFillKeys.Concat(AccentLabelKeys)) BrandRoot.Resources.Remove(key);
+            accentApplied = false;
+        }
+    }
+
     private void ApplyPalette(BrandTheme theme)
     {
         static SolidColorBrush Brush(BrandColor color) => new(ColorHelper.FromArgb(255, color.R, color.G, color.B));
@@ -242,21 +279,16 @@ public sealed partial class MainWindow : Window, IE2EDriveView
             BrandRoot.Background = Brush(background);
             BrandCard.Background = Brush(theme.Card!.Value);
             var text = Brush(theme.Text!.Value);
-            foreach (var block in new[] { ProductName, DistributionName, PolicyTurnedOff, PreviewStatus, StatusTitle, StatusBody,
-                SystemStep, SystemTitle, SystemIntro, SystemProblem, AccountStep, AccountTitle, AccountIntro, LinuxReplaceWindowsDetail, InstallBlockedReason, ReviewStep, ReviewTitle, InstallGateStatus,
-                ManageNote, InstallRecoveryText, ConnectionStatus, StartupRouteText, StartupObservations })
-                block.Foreground = text;
+            foreach (var block in BrandedText) block.Foreground = text;
+            groundApplied = true;
         }
         if (theme.Accent is { } accent)
         {
-            // Lightweight styling: these keys feed AccentButtonStyle's states
-            // for every accent button (Next, Install, Restart now) in the card.
             var fill = Brush(accent);
             var label = Brush(theme.AccentText!.Value);
-            foreach (string key in new[] { "AccentButtonBackground", "AccentButtonBackgroundPointerOver", "AccentButtonBackgroundPressed", "AccentButtonBorderBrush", "AccentButtonBorderBrushPointerOver", "AccentButtonBorderBrushPressed" })
-                BrandRoot.Resources[key] = fill;
-            foreach (string key in new[] { "AccentButtonForeground", "AccentButtonForegroundPointerOver", "AccentButtonForegroundPressed" })
-                BrandRoot.Resources[key] = label;
+            foreach (string key in AccentFillKeys) BrandRoot.Resources[key] = fill;
+            foreach (string key in AccentLabelKeys) BrandRoot.Resources[key] = label;
+            accentApplied = true;
         }
     }
 
@@ -995,7 +1027,12 @@ public sealed partial class MainWindow : Window, IE2EDriveView
     // without the ellipsis that says a dialog follows.
     private static string ActionVerb(string label) => label.TrimEnd('…', '.', ' ');
 
-    private readonly bool highContrast = new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast;
+    // Kept in a field: a WinRT UISettings only raises ColorValuesChanged
+    // while the object that subscribed is still alive.
+    private readonly Windows.UI.ViewManagement.UISettings uiSettings = new();
+    private readonly Windows.UI.ViewManagement.AccessibilitySettings accessibility = new();
+
+    private bool highContrast => accessibility.HighContrast;
 
     private static void Show(UIElement element, bool shown) => element.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
 
