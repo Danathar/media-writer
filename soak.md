@@ -1,0 +1,11 @@
+# Native GUI soak ledger
+
+Current eligible streak: **0 days**. Valid: **false**.
+
+No soak start recorded
+
+Only completed UTC days count. Every scheduled attempt is retained. Wails, missing proof, and branch runs do not qualify.
+
+| UTC date | Source / attempt | Verdict | Native artifact | Auto release | Diagnosis / exclusion |
+|---|---|---|---|---|---|
+| 2026-12-09 | [93ca5cad43f0 / 48414123763:1](https://github.com/Danathar/media-writer/actions/runs/48414123763) | failure | unproven / — | — | Native semantic proof missing |
