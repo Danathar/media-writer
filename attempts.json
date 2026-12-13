@@ -50,5 +50,18 @@
     "eligible": false,
     "reason": "Native semantic proof missing",
     "autoReleaseTag": null
+  },
+  {
+    "runId": 49172148008,
+    "runAttempt": 1,
+    "date": "2026-12-13",
+    "startedAt": "2026-12-13T22:23:59Z",
+    "sourceSha": "93ca5cad43f0c03b716173d5ff4d207184aa400c",
+    "event": "schedule",
+    "verdict": "failure",
+    "runUrl": "https://github.com/Danathar/media-writer/actions/runs/49172148008",
+    "eligible": false,
+    "reason": "Native semantic proof missing",
+    "autoReleaseTag": null
   }
 ]
